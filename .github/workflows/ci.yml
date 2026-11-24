@@ -1,0 +1,61 @@
+name: FileWorks CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Set up Rust
+        run: rustup update stable
+
+      - name: Select stable toolchain
+        run: rustup default stable
+
+      - name: Install Rust components
+        run: rustup component add rustfmt clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check compilation
+        run: cargo check --locked --all-targets
+
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run tests with summary
+        run: python scripts/test.py
+
+      - name: Build release binary
+        run: cargo build --locked --release
+
+      - name: Verify CLI version
+        run: cargo run --locked --release -- --version
+
+      - name: Verify CLI scanner
+        run: cargo run --locked --release -- scan src --ext rs --list
