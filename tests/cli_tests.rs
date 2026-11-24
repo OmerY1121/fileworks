@@ -62,7 +62,10 @@ fn displays_version() {
     let output = binary().arg("--version").output().unwrap();
 
     assert!(output.status.success());
-    assert!(stdout(&output).contains("FileWorks 0.1.0"));
+    assert_eq!(
+        stdout(&output).trim(),
+        format!("FileWorks {}", fileworks::VERSION)
+    );
 }
 
 #[test]
@@ -148,4 +151,197 @@ fn handles_nonexistent_directory() {
         .unwrap();
 
     assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn hashes_file_with_default_algorithm() {
+    let fixture = Fixture::new();
+    let path = fixture.0.join("hash.txt");
+
+    fs::write(&path, b"abc").unwrap();
+
+    let output = binary().arg("hash").arg(&path).output().unwrap();
+
+    assert!(output.status.success());
+    assert!(stdout(&output).contains("Algorithm: blake3"));
+    assert!(
+        stdout(&output)
+            .contains("6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85")
+    );
+}
+
+#[test]
+fn hashes_file_with_sha256() {
+    let fixture = Fixture::new();
+    let path = fixture.0.join("hash.txt");
+
+    fs::write(&path, b"abc").unwrap();
+
+    let output = binary()
+        .arg("hash")
+        .arg(&path)
+        .args(["--algorithm", "sha256"])
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    assert!(stdout(&output).contains("Algorithm: sha256"));
+    assert!(
+        stdout(&output)
+            .contains("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    );
+}
+
+#[test]
+fn rejects_unknown_hash_algorithm() {
+    let fixture = Fixture::new();
+
+    let output = binary()
+        .arg("hash")
+        .arg(fixture.0.join("one.txt"))
+        .args(["--algorithm", "invalid"])
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn rejects_missing_hash_path() {
+    let output = binary().arg("hash").output().unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn compares_identical_files_from_cli() {
+    let fixture = Fixture::new();
+    let copy = fixture.0.join("copy.txt");
+
+    fs::write(&copy, b"123").unwrap();
+
+    let output = binary()
+        .arg("compare")
+        .arg(fixture.0.join("one.txt"))
+        .arg(&copy)
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    assert!(stdout(&output).contains("Result: Identical"));
+}
+
+#[test]
+fn compares_different_files_from_cli() {
+    let fixture = Fixture::new();
+
+    let output = binary()
+        .arg("compare")
+        .arg(fixture.0.join("one.txt"))
+        .arg(fixture.0.join("two.pdf"))
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    assert!(stdout(&output).contains("Result: Different"));
+}
+
+#[test]
+fn handles_missing_comparison_file() {
+    let fixture = Fixture::new();
+
+    let output = binary()
+        .arg("compare")
+        .arg(fixture.0.join("one.txt"))
+        .arg(fixture.0.join("missing.txt"))
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn finds_duplicates_from_cli() {
+    let fixture = Fixture::new();
+
+    fs::write(fixture.0.join("copy.txt"), b"123").unwrap();
+
+    let output = binary().arg("duplicates").arg(&fixture.0).output().unwrap();
+
+    assert!(output.status.success());
+
+    let text = stdout(&output);
+
+    assert!(text.contains("Duplicate groups: 1"));
+    assert!(text.contains("Redundant paths: 1"));
+    assert!(text.contains("Redundant logical size: 3 bytes"));
+    assert!(text.contains("one.txt"));
+    assert!(text.contains("copy.txt"));
+
+    assert_eq!(fs::read(fixture.0.join("copy.txt")).unwrap(), b"123");
+}
+
+#[test]
+fn duplicate_command_respects_filters() {
+    let fixture = Fixture::new();
+
+    fs::write(fixture.0.join("copy.txt"), b"123").unwrap();
+    fs::write(fixture.0.join("copy.pdf"), b"123").unwrap();
+
+    let output = binary()
+        .arg("duplicates")
+        .arg(&fixture.0)
+        .args(["--ext", "txt"])
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+
+    let text = stdout(&output);
+
+    assert!(text.contains("Scanned files: 2"));
+    assert!(text.contains("Duplicate groups: 1"));
+    assert!(!text.contains("copy.pdf"));
+}
+
+#[test]
+fn duplicate_command_handles_no_matches() {
+    let fixture = Fixture::new();
+
+    let output = binary().arg("duplicates").arg(&fixture.0).output().unwrap();
+
+    assert!(output.status.success());
+    assert!(stdout(&output).contains("Duplicate groups: 0"));
+}
+
+#[test]
+fn duplicate_command_supports_sha256() {
+    let fixture = Fixture::new();
+
+    fs::write(fixture.0.join("copy.txt"), b"123").unwrap();
+
+    let output = binary()
+        .arg("duplicates")
+        .arg(&fixture.0)
+        .args(["--algorithm", "sha256"])
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    assert!(stdout(&output).contains("Algorithm: sha256"));
+    assert!(stdout(&output).contains("Duplicate groups: 1"));
+}
+
+#[test]
+fn rejects_unknown_duplicate_option() {
+    let fixture = Fixture::new();
+
+    let output = binary()
+        .arg("duplicates")
+        .arg(&fixture.0)
+        .arg("--unknown")
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
 }

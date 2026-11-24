@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.0
+
+### Added
+
+- SHA-256 and BLAKE3 hashing.
+- Buffered file reading.
+- File metadata checks before and after reading.
+- Byte-level file comparison.
+- Duplicate detection using file size, hashes and content.
+- Redundant logical size reporting.
+- Hash, compare and duplicates CLI commands.
+- Additional integration and regression tests.
+
+### Changed
+
+- Shared file opening and verification logic.
+- Dynamic CLI version test.
+
+
 ## 0.1.0
 
 ### Added

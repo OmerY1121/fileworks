@@ -1,25 +1,23 @@
 # FileWorks
 
 FileWorks is a local-first file management and automation suite
-under development for Windows.
-
-The project currently provides a file scanning engine and a
-command-line interface. The core also runs on Linux.
+under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.1.0
+0.2.0
 
 ## Features
 
-- Recursive directory scanning
-- File metadata and size reporting
+- Directory scanning and file metadata
 - Extension, size and depth filters
-- Hidden file filtering
-- Symbolic link and reparse point handling
-- Scan error reporting
+- SHA-256 and BLAKE3 file hashing
+- Byte-level file comparison
+- Duplicate file detection
+- Redundant logical size reporting
+- Command-line interface
 
-Scanning does not modify file contents.
+File operations are currently read-only.
 
 ## Build
 
@@ -32,14 +30,16 @@ Requires Rust and Cargo.
     cargo run -- --help
     cargo run -- --version
     cargo run -- scan .
-    cargo run -- scan . --ext pdf --list
-    cargo run -- scan . --max-depth 2
+    cargo run -- hash document.pdf
+    cargo run -- hash document.pdf --algorithm sha256
+    cargo run -- compare first.zip second.zip
+    cargo run -- duplicates .
+    cargo run -- duplicates . --ext pdf
 
 ## Development
 
-See [development.md](docs/development.md) for development
-commands and [architecture.md](docs/architecture.md) for
-the project structure.
+See [development.md](docs/development.md) and
+[architecture.md](docs/architecture.md).
 
 ## Status
 
