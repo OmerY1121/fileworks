@@ -2,4 +2,15 @@
 
 ## 0.1.0
 
-- Initial project architecture.
+### Added
+
+- Initial Rust project structure.
+- Recursive file and directory scanner.
+- File metadata and attribute reporting.
+- Extension, size, depth and hidden file filters.
+- Command-line interface.
+- Scan error reporting.
+- Automated unit and integration tests.
+- Linux and Windows CI.
+- Test result summaries.
+- Initial project documentation.

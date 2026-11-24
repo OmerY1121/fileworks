@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 import sys
@@ -63,12 +64,34 @@ def main():
     print(f"Filtered    : {filtered}")
     print("=" * 42)
 
-    if exit_code != 0 or failed or not suites or not passed:
-        print("STATUS: FAILED OR INCOMPLETE")
-        return 1
+    success = (
+        exit_code == 0
+        and failed == 0
+        and suites > 0
+        and passed > 0
+    )
 
-    print("STATUS: ALL EXECUTED TESTS PASSED")
-    return 0
+    status = "PASSED" if success else "FAILED OR INCOMPLETE"
+
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+
+    if summary:
+        with open(summary, "a", encoding="utf-8") as file:
+            file.write(
+                f"## FileWorks tests\\n\\n"
+                f"| Result | Count |\\n"
+                f"| --- | ---: |\\n"
+                f"| Total | {total} |\\n"
+                f"| Passed | {passed} |\\n"
+                f"| Failed | {failed} |\\n"
+                f"| Ignored | {ignored} |\\n"
+                f"| Measured | {measured} |\\n"
+                f"| Filtered | {filtered} |\\n\\n"
+                f"**Status: {status}**\\n"
+            )
+
+    print(f"STATUS: {status}")
+    return 0 if success else 1
 
 
 if __name__ == "__main__":
