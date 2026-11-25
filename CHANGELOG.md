@@ -4,6 +4,36 @@
 
 ### Added
 
+- Tauri 2 desktop application.
+- Unified Fluent, Professional and Minimalist design.
+- Single and dual-pane file explorer.
+- File operations with conflict management.
+- Operation queue, progress and cancellation.
+- Hash tools, file comparison and duplicate detection.
+- Operation history, undo and recovery interface.
+- Persistent appearance and operation preferences.
+- Windows Explorer integration scripts.
+- Application icons and Windows NSIS installer.
+- Windows and Linux desktop CI.
+- Unified code validation and test reporting.
+
+### Testing
+
+- Expected Linux test suite: 297 tests.
+- 248 core tests and 49 desktop tests.
+- 49 additional tests since v0.3.0.
+
+### Known limitations
+
+- Recycle Bin integration remains disabled.
+- Real Windows GUI validation is pending.
+- Cross-volume directory moves are unsupported.
+- Full batch and directory undo are unsupported.
+- Concurrent operations across application instances are unsupported.
+- Windows executables are unsigned.
+
+This is a development prerelease.
+
 ## 0.3.0
 
 ### Added
