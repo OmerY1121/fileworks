@@ -324,6 +324,10 @@ fn run() -> Result<ExitCode, String> {
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = ops_cli::dispatch() {
+        std::process::exit(code);
+    }
+
     match run() {
         Ok(code) => code,
         Err(error) => {
@@ -333,3 +337,5 @@ fn main() -> ExitCode {
         }
     }
 }
+
+mod ops_cli;
