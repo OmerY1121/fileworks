@@ -1,0 +1,406 @@
+use super::hashing::{open_checked, verify_checked};
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyPlan {
+    pub source: PathBuf,
+    pub destination: PathBuf,
+    pub bytes: u64,
+}
+
+pub(super) fn validate_parent(path: &Path) -> io::Result<()> {
+    let metadata = fs::symlink_metadata(path)?;
+
+    if metadata.file_type().is_symlink() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Symbolic link destinations are not supported",
+        ));
+    }
+
+    if !metadata.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotADirectory,
+            "Destination parent is not a directory",
+        ));
+    }
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+
+        const REPARSE_POINT: u32 = 0x400;
+
+        if metadata.file_attributes() & REPARSE_POINT != 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Reparse point destinations are not supported",
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+pub(super) fn validate_destination(path: &Path) -> io::Result<()> {
+    if path.file_name().is_none() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Invalid destination file name",
+        ));
+    }
+
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Missing destination parent"))?;
+
+    validate_parent(parent)?;
+
+    match fs::symlink_metadata(path) {
+        Ok(_) => Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "Destination already exists",
+        )),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+pub fn plan_copy(source: impl AsRef<Path>, destination: impl AsRef<Path>) -> io::Result<CopyPlan> {
+    let source = std::path::absolute(source)?;
+    let destination = std::path::absolute(destination)?;
+
+    let (file, metadata) = open_checked(&source)?;
+
+    validate_destination(&destination)?;
+    verify_checked(&source, &file, &metadata)?;
+
+    Ok(CopyPlan {
+        source,
+        destination,
+        bytes: metadata.len(),
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyResult {
+    pub source: PathBuf,
+    pub destination: PathBuf,
+    pub bytes_copied: u64,
+    pub hash: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyPhase {
+    Copying,
+    Verifying,
+    Publishing,
+    Completed,
+}
+
+#[derive(Debug, Clone)]
+pub struct CopyProgress {
+    pub phase: CopyPhase,
+    pub bytes_copied: u64,
+    pub total_bytes: u64,
+    pub elapsed: std::time::Duration,
+    pub bytes_per_second: f64,
+    pub remaining_seconds: Option<f64>,
+}
+
+impl CopyProgress {
+    pub fn percentage(&self) -> f64 {
+        if self.total_bytes == 0 {
+            return 100.0;
+        }
+
+        (self.bytes_copied as f64 / self.total_bytes as f64 * 100.0).clamp(0.0, 100.0)
+    }
+}
+
+#[derive(Debug)]
+pub struct CopyCancelled;
+
+impl std::fmt::Display for CopyCancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Copy operation cancelled")
+    }
+}
+
+impl std::error::Error for CopyCancelled {}
+
+pub(super) fn check_cancel(cancel: &std::sync::atomic::AtomicBool) -> io::Result<()> {
+    use std::sync::atomic::Ordering;
+
+    if cancel.load(Ordering::Relaxed) {
+        Err(io::Error::other(CopyCancelled))
+    } else {
+        Ok(())
+    }
+}
+
+struct CancelReader<'a, R> {
+    reader: R,
+    cancel: &'a std::sync::atomic::AtomicBool,
+}
+
+impl<R: io::Read> io::Read for CancelReader<'_, R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        check_cancel(self.cancel)?;
+        self.reader.read(buffer)
+    }
+}
+
+pub fn execute_copy(plan: &CopyPlan) -> io::Result<CopyResult> {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+
+    execute_copy_with_progress(plan, &cancel, |_| {})
+}
+
+pub fn execute_copy_with_progress(
+    plan: &CopyPlan,
+    cancel: &std::sync::atomic::AtomicBool,
+    mut on_progress: impl FnMut(CopyProgress),
+) -> io::Result<CopyResult> {
+    use super::hashing::{BUFFER_SIZE, HashAlgorithm, hash_reader};
+    use std::io::{Read, Seek, SeekFrom, Write};
+    use std::time::Instant;
+
+    check_cancel(cancel)?;
+
+    let current = plan_copy(&plan.source, &plan.destination)?;
+
+    if current.bytes != plan.bytes {
+        return Err(io::Error::other("Source size changed since planning"));
+    }
+
+    let (mut source, metadata) = open_checked(&current.source)?;
+
+    if metadata.len() != current.bytes {
+        return Err(io::Error::other("Source size changed before copying"));
+    }
+
+    let parent = current
+        .destination
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Missing destination parent"))?;
+
+    let start = Instant::now();
+
+    let mut report = |phase: CopyPhase, bytes: u64| {
+        let elapsed = start.elapsed();
+        let seconds = elapsed.as_secs_f64();
+
+        let speed = if phase == CopyPhase::Copying && seconds > 0.0 {
+            bytes as f64 / seconds
+        } else {
+            0.0
+        };
+
+        let remaining = if speed > 0.0 {
+            Some(current.bytes.saturating_sub(bytes) as f64 / speed)
+        } else {
+            None
+        };
+
+        on_progress(CopyProgress {
+            phase,
+            bytes_copied: bytes,
+            total_bytes: current.bytes,
+            elapsed,
+            bytes_per_second: speed,
+            remaining_seconds: remaining,
+        });
+    };
+
+    report(CopyPhase::Copying, 0);
+    check_cancel(cancel)?;
+
+    let mut temporary = tempfile::Builder::new()
+        .prefix(".fileworks-")
+        .suffix(".part")
+        .tempfile_in(parent)?;
+
+    let mut buffer = vec![0u8; BUFFER_SIZE];
+    let mut bytes_copied = 0u64;
+
+    while bytes_copied < current.bytes {
+        check_cancel(cancel)?;
+
+        let remaining = current.bytes - bytes_copied;
+
+        let limit = remaining.min(BUFFER_SIZE as u64) as usize;
+
+        let count = match source.read(&mut buffer[..limit]) {
+            Ok(0) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "Incomplete file copy",
+                ));
+            }
+            Ok(count) => count,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+
+        check_cancel(cancel)?;
+
+        temporary.as_file_mut().write_all(&buffer[..count])?;
+
+        bytes_copied += count as u64;
+
+        report(CopyPhase::Copying, bytes_copied);
+    }
+
+    check_cancel(cancel)?;
+
+    verify_checked(&current.source, &source, &metadata)?;
+
+    report(CopyPhase::Verifying, bytes_copied);
+    check_cancel(cancel)?;
+
+    source.seek(SeekFrom::Start(0))?;
+
+    let source_hash = hash_reader(
+        CancelReader {
+            reader: &mut source,
+            cancel,
+        },
+        HashAlgorithm::Blake3,
+    )?;
+
+    temporary.as_file_mut().seek(SeekFrom::Start(0))?;
+
+    let copied_hash = hash_reader(
+        CancelReader {
+            reader: temporary.as_file_mut(),
+            cancel,
+        },
+        HashAlgorithm::Blake3,
+    )?;
+
+    if source_hash != copied_hash {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Copy verification failed",
+        ));
+    }
+
+    check_cancel(cancel)?;
+
+    temporary.as_file().sync_all()?;
+
+    verify_checked(&current.source, &source, &metadata)?;
+
+    validate_destination(&current.destination)?;
+
+    report(CopyPhase::Publishing, bytes_copied);
+    check_cancel(cancel)?;
+
+    temporary
+        .persist_noclobber(&current.destination)
+        .map_err(|error| error.error)?;
+
+    report(CopyPhase::Completed, bytes_copied);
+
+    Ok(CopyResult {
+        source: current.source,
+        destination: current.destination,
+        bytes_copied,
+        hash: copied_hash,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ConflictPolicy {
+    #[default]
+    Reject,
+    Skip,
+    Rename,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CopyDecision {
+    Planned(CopyPlan),
+    Skipped {
+        source: PathBuf,
+        destination: PathBuf,
+    },
+}
+
+const MAX_RENAME_ATTEMPTS: u32 = 10_000;
+
+fn numbered_destination(destination: &Path, number: u32) -> io::Result<PathBuf> {
+    let stem = destination
+        .file_stem()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid destination name"))?;
+
+    let mut name = stem.to_os_string();
+
+    name.push(format!(" ({number})"));
+
+    if let Some(extension) = destination.extension() {
+        name.push(".");
+        name.push(extension);
+    }
+
+    Ok(destination.with_file_name(name))
+}
+
+pub fn plan_copy_with_policy(
+    source: impl AsRef<Path>,
+    destination: impl AsRef<Path>,
+    policy: ConflictPolicy,
+) -> io::Result<CopyDecision> {
+    let source = std::path::absolute(source)?;
+    let destination = std::path::absolute(destination)?;
+
+    match plan_copy(&source, &destination) {
+        Ok(plan) => {
+            return Ok(CopyDecision::Planned(plan));
+        }
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            if policy == ConflictPolicy::Reject {
+                return Err(error);
+            }
+        }
+        Err(error) => return Err(error),
+    }
+
+    match policy {
+        ConflictPolicy::Reject => Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "Destination already exists",
+        )),
+
+        ConflictPolicy::Skip => Ok(CopyDecision::Skipped {
+            source,
+            destination,
+        }),
+
+        ConflictPolicy::Rename => {
+            for number in 1..=MAX_RENAME_ATTEMPTS {
+                let candidate = numbered_destination(&destination, number)?;
+
+                match plan_copy(&source, &candidate) {
+                    Ok(plan) => {
+                        return Ok(CopyDecision::Planned(plan));
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                        continue;
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+
+            Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "Could not find an available destination name",
+            ))
+        }
+    }
+}
