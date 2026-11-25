@@ -1,0 +1,153 @@
+name: FileWorks Desktop CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'dev/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  PYTHONUTF8: "1"
+
+jobs:
+  validate:
+    name: Validate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+          - windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Rust toolchain
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup component add rustfmt clippy
+
+      - name: Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Validate all code and tests
+        run: python scripts/check_all.py
+
+      - name: Validate Explorer PowerShell syntax
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          $path = (Resolve-Path `
+            "desktop/windows/explorer-integration.ps1").Path
+
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            $path, [ref]$tokens, [ref]$errors
+          ) | Out-Null
+
+          if ($errors.Count -gt 0) {
+            $errors | Write-Output
+            exit 1
+          }
+
+  package-windows:
+    name: Windows x64 Installer
+    needs: validate
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version 2.12.6 --locked
+
+      - name: Build Windows application and installer
+        working-directory: desktop
+        run: >
+          cargo tauri build
+          --target x86_64-pc-windows-msvc
+          --bundles nsis
+          -- --locked
+
+      - name: Collect distribution files
+        shell: pwsh
+        run: |
+          $release = "desktop/src-tauri/target/x86_64-pc-windows-msvc/release"
+
+          $app = Join-Path $release "fileworks-desktop.exe"
+
+          if (-not (Test-Path $app)) {
+            $app = Join-Path $release "FileWorks.exe"
+          }
+
+          if (-not (Test-Path $app)) {
+            throw "Application executable not found"
+          }
+
+          $installers = @(
+            Get-ChildItem "$release/bundle/nsis" -Filter "*.exe"
+          )
+
+          if ($installers.Count -eq 0) {
+            throw "Windows installer not found"
+          }
+
+          New-Item -ItemType Directory -Force dist | Out-Null
+
+          Copy-Item $app "dist/fileworks-desktop.exe"
+
+          foreach ($installer in $installers) {
+            Copy-Item $installer.FullName dist/
+          }
+
+          Copy-Item `
+            desktop/windows/explorer-integration.ps1 dist/
+
+          Get-ChildItem dist -File | ForEach-Object {
+            $hash = (Get-FileHash `
+              $_.FullName -Algorithm SHA256).Hash.ToLower()
+
+            "$hash  $($_.Name)"
+          } | Set-Content dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FileWorks-Windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

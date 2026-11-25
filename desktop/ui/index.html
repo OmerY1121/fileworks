@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+    <title>FileWorks</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+    <script src="explorer.js" defer></script>
+    <script src="file_ops.js" defer></script>
+    <script src="tools.js" defer></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon" data-icon="folder"></div>
+                <div>
+                    <strong>FileWorks</strong>
+                    <small>Desktop workspace</small>
+                </div>
+            </div>
+
+            <div class="section-label">WORKSPACE</div>
+            <nav id="navigation" aria-label="Workspace"></nav>
+
+            <div class="sidebar-footer">
+                <span id="version">v0.4.0</span>
+                <small id="connection">Connecting...</small>
+            </div>
+        </aside>
+
+        <main class="workspace">
+            <header class="topbar">
+                <div>
+                    <div class="eyebrow">WORKSPACE</div>
+                    <h1 id="page-title">File Explorer</h1>
+                </div>
+
+                <button id="theme-toggle"
+                        class="icon-button"
+                        aria-label="Change theme">
+                    <span data-icon="sun"></span>
+                </button>
+            </header>
+
+
+    <section id="explorer-view">
+        <div class="toolbar">
+            <button id="dual-toggle"
+                    aria-pressed="false">
+                <span data-icon="columns"></span>
+                <span>Dual pane</span>
+            </button>
+        </div>
+
+        <div class="toolbar actions">
+            <button disabled data-file-operation="copy">
+                <span data-icon="copy"></span> Copy
+            </button>
+            <button disabled data-file-operation="move">
+                <span data-icon="scissors"></span> Move
+            </button>
+            <button disabled data-file-operation="rename">
+                <span data-icon="edit"></span> Rename
+            </button>
+            <button id="trash-button" disabled>
+                <span data-icon="trash"></span> Trash
+            </button>
+        </div>
+
+        <div id="operation-message" class="operation-message" role="status" hidden></div>
+<div id="panels" class="panels">
+
+    <article id="primary-panel"
+             class="file-panel" >
+        <header class="panel-header">
+            <span data-icon="folder"></span>
+            Primary workspace
+        </header>
+
+        <div class="panel-navigation">
+            <div class="navigation-buttons">
+                <button data-action="back"
+                        data-icon="back"
+                        title="Go back"
+                        aria-label="Go back"></button>
+
+                <button data-action="up"
+                        data-icon="up"
+                        title="Parent directory"
+                        aria-label="Parent directory"></button>
+
+                <button data-action="refresh"
+                        title="Refresh"
+                        aria-label="Refresh">↻</button>
+
+                <button data-action="open"
+                        disabled>Open</button>
+            </div>
+
+            <form class="path-form">
+                <input class="path-input"
+                       aria-label="Directory path"
+                       placeholder="Enter directory path"
+                       autocomplete="off"
+                       spellcheck="false">
+
+                <button type="submit">Go</button>
+            </form>
+        </div>
+
+        <div class="file-heading">
+            <span>Name</span>
+            <span>Size</span>
+            <span>Modified</span>
+        </div>
+
+        <div class="file-list"></div>
+        <div class="panel-status"
+             aria-live="polite">No directory selected</div>
+    </article>
+
+    <article id="secondary-panel"
+             class="file-panel" hidden>
+        <header class="panel-header">
+            <span data-icon="folder"></span>
+            Secondary workspace
+        </header>
+
+        <div class="panel-navigation">
+            <div class="navigation-buttons">
+                <button data-action="back"
+                        data-icon="back"
+                        title="Go back"
+                        aria-label="Go back"></button>
+
+                <button data-action="up"
+                        data-icon="up"
+                        title="Parent directory"
+                        aria-label="Parent directory"></button>
+
+                <button data-action="refresh"
+                        title="Refresh"
+                        aria-label="Refresh">↻</button>
+
+                <button data-action="open"
+                        disabled>Open</button>
+            </div>
+
+            <form class="path-form">
+                <input class="path-input"
+                       aria-label="Directory path"
+                       placeholder="Enter directory path"
+                       autocomplete="off"
+                       spellcheck="false">
+
+                <button type="submit">Go</button>
+            </form>
+        </div>
+
+        <div class="file-heading">
+            <span>Name</span>
+            <span>Size</span>
+            <span>Modified</span>
+        </div>
+
+        <div class="file-list"></div>
+        <div class="panel-status"
+             aria-live="polite">No directory selected</div>
+    </article>
+
+        </div>
+    </section>
+
+
+<section id="hash-view" class="tool-view" hidden>
+    <form id="hash-form" class="tool-card">
+        <h2>File checksum</h2>
+        <p>Calculate and verify a file's digital fingerprint.</p>
+
+        <label for="hash-path">File path</label>
+        <div class="tool-input-row">
+            <input id="hash-path" required autocomplete="off">
+            <button type="button"
+                    data-use-selection="hash-path">
+                Use selected file
+            </button>
+        </div>
+
+        <label for="hash-algorithm">Algorithm</label>
+        <select id="hash-algorithm">
+            <option value="blake3">BLAKE3</option>
+            <option value="sha256">SHA-256</option>
+        </select>
+
+        <label for="expected-hash">Expected hash (optional)</label>
+        <input id="expected-hash" autocomplete="off"
+               spellcheck="false">
+
+        <button class="primary-button" type="submit">
+            Calculate hash
+        </button>
+    </form>
+
+    <div class="tool-card">
+        <div class="tool-result-header">
+            <h2>Result</h2>
+            <button id="copy-hash" disabled>Copy hash</button>
+        </div>
+        <pre id="hash-result"
+             aria-live="polite">No hash calculated.</pre>
+    </div>
+</section>
+
+<section id="compare-view" class="tool-view" hidden>
+    <form id="compare-form" class="tool-card">
+        <h2>File comparison</h2>
+        <p>Check whether two files have identical contents.</p>
+
+        <label for="compare-first">First file</label>
+        <div class="tool-input-row">
+            <input id="compare-first" required>
+            <button type="button"
+                    data-use-selection="compare-first">
+                Use selected file
+            </button>
+        </div>
+
+        <label for="compare-second">Second file</label>
+        <div class="tool-input-row">
+            <input id="compare-second" required>
+            <button type="button"
+                    data-use-selection="compare-second">
+                Use selected file
+            </button>
+        </div>
+
+        <button class="primary-button" type="submit">
+            Compare files
+        </button>
+    </form>
+
+    <div class="tool-card">
+        <h2>Comparison result</h2>
+        <pre id="compare-result"
+             aria-live="polite">No comparison performed.</pre>
+    </div>
+</section>
+
+<section id="duplicates-view" class="tool-view" hidden>
+    <form id="duplicates-form" class="tool-card">
+        <h2>Duplicate finder</h2>
+        <p>Find matching files without deleting or modifying them.</p>
+
+        <label for="duplicates-root">Directory</label>
+        <div class="tool-input-row">
+            <input id="duplicates-root" required>
+            <button type="button" id="use-current-directory">
+                Use current directory
+            </button>
+        </div>
+
+        <label for="duplicates-algorithm">Algorithm</label>
+        <select id="duplicates-algorithm">
+            <option value="blake3">BLAKE3</option>
+            <option value="sha256">SHA-256</option>
+        </select>
+
+        <button type="submit" class="primary-button">
+            Scan for duplicates
+        </button>
+    </form>
+
+    <div class="tool-card">
+        <h2>Scan summary</h2>
+        <pre id="duplicates-result"
+             aria-live="polite">No scan performed.</pre>
+        <div id="duplicate-groups"></div>
+    </div>
+</section>
+
+<section id="module-view" hidden>
+                <div class="module-card">
+                    <span id="module-icon"></span>
+                    <h2 id="module-title"></h2>
+                    <p id="module-description"></p>
+                </div>
+            </section>
+
+            <section id="settings-view" hidden>
+                <div class="settings-card">
+                    <h2>Appearance</h2>
+                    <p>Choose your workspace theme.</p>
+
+                    <div class="theme-options">
+                        <button data-theme-choice="system">
+                            System
+                        </button>
+                        <button data-theme-choice="light">
+                            Light
+                        </button>
+                        <button data-theme-choice="dark">
+                            Dark
+                        </button>
+                    </div>
+                </div>
+
+    <div class="settings-card">
+        <h2>File Explorer</h2>
+
+        <label class="settings-checkbox">
+            <input type="checkbox" id="settings-dual-pane">
+            Enable dual pane
+        </label>
+    </div>
+
+    <div class="settings-card">
+        <h2>File operations</h2>
+        <p>Default conflict policy for individual file copies.</p>
+
+        <div class="settings-fields">
+            <label for="default-copy-policy">Conflict policy</label>
+
+            <select id="default-copy-policy">
+                <option value="reject">Reject</option>
+                <option value="skip">Skip</option>
+                <option value="rename">Rename automatically</option>
+            </select>
+        </div>
+
+        <p>Overwrite always requires explicit selection and a backup path.</p>
+    </div>
+
+    <div class="settings-card">
+        <h2>About FileWorks</h2>
+        <p>Version 0.4.0</p>
+        <p>Local-first file management and automation.</p>
+        <p>Development release. Use test files until platform validation is complete.</p>
+    </div>
+
+</section>
+
+            <footer class="statusbar">
+                <span id="workspace-status">No directory selected</span>
+                <span>FileWorks Core</span>
+            </footer>
+        </main>
+    </div>
+
+<dialog id="operation-dialog">
+    <form id="operation-form">
+        <h2 id="operation-title">File operation</h2>
+
+        <label for="operation-source">Source</label>
+        <input id="operation-source" readonly>
+
+        <label for="operation-destination">Destination</label>
+        <input id="operation-destination"
+               required autocomplete="off" spellcheck="false">
+
+
+        <div id="copy-policy-area" class="settings-fields" hidden>
+            <label for="copy-conflict-policy">
+                If the destination already exists
+            </label>
+
+            <select id="copy-conflict-policy">
+                <option value="reject">Reject</option>
+                <option value="skip">Skip</option>
+                <option value="rename">Rename automatically</option>
+                <option value="overwrite">Overwrite with backup</option>
+            </select>
+
+            <div id="copy-backup-area" class="settings-fields" hidden>
+                <label for="copy-backup-path">Backup file path</label>
+                <input id="copy-backup-path" autocomplete="off">
+                <p>Choose an unused path in the destination directory.
+                   The original file will be retained there.</p>
+            </div>
+        </div>
+
+        <p id="copy-policy-note">
+            Existing files will not be replaced.
+        </p>
+
+        <p>Queued operations use the selected paths when they start.</p>
+
+
+        <div class="dialog-actions">
+            <button id="operation-cancel"
+                    type="button">Cancel</button>
+            <button id="operation-confirm"
+                    class="primary-button"
+                    type="submit">Confirm</button>
+        </div>
+    </form>
+</dialog>
+
+
+<dialog id="trash-dialog">
+    <form id="trash-form">
+        <h2>Move to Recycle Bin</h2>
+        <p id="trash-source"></p>
+        <p>If Windows asks to permanently delete
+           this file, cancel the operation.</p>
+        <div class="dialog-actions">
+            <button id="trash-cancel" type="button">Cancel</button>
+            <button class="primary-button" type="submit">
+                Move to Recycle Bin
+            </button>
+        </div>
+    </form>
+</dialog>
+
+</body>
+</html>
+EOFcat > desktop/ui/index.html <<'EOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+    <title>FileWorks</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon" data-icon="folder"></div>
+                <div>
+                    <strong>FileWorks</strong>
+                    <small>Desktop workspace</small>
+                </div>
+            </div>
+
+            <div class="section-label">WORKSPACE</div>
+            <nav id="navigation" aria-label="Workspace"></nav>
+
+            <div class="sidebar-footer">
+                <span id="version">v0.4.0</span>
+                <small id="connection">Connecting...</small>
+            </div>
+        </aside>
+
+        <main class="workspace">
+            <header class="topbar">
+                <div>
+                    <div class="eyebrow">WORKSPACE</div>
+                    <h1 id="page-title">File Explorer</h1>
+                </div>
+
+                <button id="theme-toggle"
+                        class="icon-button"
+                        aria-label="Change theme">
+                    <span data-icon="sun"></span>
+                </button>
+            </header>
+
+            <section id="explorer-view">
+                <div class="toolbar">
+                    <button disabled data-icon="back"
+                            title="Go back"></button>
+                    <button disabled data-icon="up"
+                            title="Parent directory"></button>
+                    <div class="address-bar">
+                        <span data-icon="folder"></span>
+                        <span>No directory selected</span>
+                    </div>
+                    <button id="dual-toggle"
+                            aria-pressed="false"
+                            title="Toggle dual pane">
+                        <span data-icon="columns"></span>
+                        <span>Dual pane</span>
+                    </button>
+                </div>
+
+                <div class="toolbar actions">
+                    <button disabled>
+                        <span data-icon="copy"></span> Copy
+                    </button>
+                    <button disabled>
+                        <span data-icon="scissors"></span> Move
+                    </button>
+                    <button disabled>
+                        <span data-icon="edit"></span> Rename
+                    </button>
+                    <button disabled>
+                        <span data-icon="trash"></span> Trash
+                    </button>
+                </div>
+
+                <div id="panels" class="panels">
+                    <article class="file-panel">
+                        <header class="panel-header">
+                            <span data-icon="folder"></span>
+                            Primary workspace
+                        </header>
+                        <div class="file-heading">
+                            <span>Name</span>
+                            <span>Size</span>
+                            <span>Modified</span>
+                        </div>
+                        <div class="empty-state">
+                            <span data-icon="folder"></span>
+                            <h2>No directory selected</h2>
+                            <p>Directory navigation will be available
+                               after backend integration.</p>
+                        </div>
+                    </article>
+
+                    <article id="secondary-panel"
+                             class="file-panel" hidden>
+                        <header class="panel-header">
+                            <span data-icon="folder"></span>
+                            Secondary workspace
+                        </header>
+                        <div class="file-heading">
+                            <span>Name</span>
+                            <span>Size</span>
+                            <span>Modified</span>
+                        </div>
+                        <div class="empty-state">
+                            <span data-icon="folder"></span>
+                            <h2>Secondary panel</h2>
+                            <p>No directory selected.</p>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section id="module-view" hidden>
+                <div class="module-card">
+                    <span id="module-icon"></span>
+                    <h2 id="module-title"></h2>
+                    <p id="module-description"></p>
+                </div>
+            </section>
+
+            <section id="settings-view" hidden>
+                <div class="settings-card">
+                    <h2>Appearance</h2>
+                    <p>Choose your workspace theme.</p>
+
+                    <div class="theme-options">
+                        <button data-theme-choice="system">
+                            System
+                        </button>
+                        <button data-theme-choice="light">
+                            Light
+                        </button>
+                        <button data-theme-choice="dark">
+                            Dark
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <footer class="statusbar">
+                <span id="workspace-status">No directory selected</span>
+                <span>FileWorks Core</span>
+            </footer>
+        </main>
+    </div>
+</body>
+</html>
