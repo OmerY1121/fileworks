@@ -1,0 +1,257 @@
+import re
+import unittest
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UI = ROOT / "desktop/ui"
+
+SCRIPT_ORDER = [
+    "app.js",
+    "explorer.js",
+    "file_ops.js",
+    "tools.js",
+    "history.js",
+    "recycle.js",
+]
+
+
+class Document(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = Counter()
+        self.tags = Counter()
+        self.closed = Counter()
+        self.scripts = []
+        self.references = []
+        self.doctypes = 0
+
+    def handle_decl(self, decl):
+        if decl.lower() == "doctype html":
+            self.doctypes += 1
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        self.tags[tag] += 1
+
+        if "id" in attrs:
+            self.ids[attrs["id"]] += 1
+
+        if tag == "script" and "src" in attrs:
+            self.scripts.append(attrs["src"])
+
+        for attribute in ("for", "data-use-selection"):
+            if attribute in attrs:
+                self.references.append(attrs[attribute])
+
+    def handle_endtag(self, tag):
+        self.closed[tag] += 1
+
+
+def validate(html, scripts):
+    doc = Document()
+    doc.feed(html)
+    doc.close()
+
+    errors = []
+
+    if doc.doctypes != 1:
+        errors.append("Invalid HTML document count")
+
+    for tag in ("html", "head", "body"):
+        if doc.tags[tag] != 1 or doc.closed[tag] != 1:
+            errors.append(f"Invalid document element: {tag}")
+
+    if not html.rstrip().lower().endswith("</html>"):
+        errors.append("Unexpected content after HTML document")
+
+    if re.search(r"EOFcat|<<['\"]?EOF", html):
+        errors.append("Unexpected terminal command in HTML")
+
+    for name, count in doc.ids.items():
+        if count != 1:
+            errors.append(f"Duplicate ID: {name}")
+
+    if doc.scripts != SCRIPT_ORDER:
+        errors.append("Invalid script loading order")
+
+    if set(scripts) != set(doc.scripts):
+        errors.append("Missing or unlinked script")
+
+    for name in doc.references:
+        if name not in doc.ids:
+            errors.append(f"Missing HTML reference: {name}")
+
+    for filename, text in scripts.items():
+        required = set(re.findall(
+            r'byId\(\s*["\']([^"\']+)["\']\s*\)',
+            text
+        ))
+
+        required.update(re.findall(
+            r'getElementById\(\s*["\']([^"\']+)["\']\s*\)',
+            text
+        ))
+
+        for name in sorted(required):
+            if name not in doc.ids:
+                errors.append(
+                    f"{filename}: Missing ID {name}"
+                )
+
+    app = scripts.get("app.js", "")
+
+    pages = re.search(
+        r'const toolPages\s*=\s*\[([^\]]*)\]',
+        app
+    )
+
+    if not pages:
+        errors.append("Missing tool navigation")
+    else:
+        names = re.findall(
+            r'["\']([^"\']+)["\']',
+            pages.group(1)
+        )
+
+        expected = {
+            "hash", "compare", "duplicates",
+            "queue", "history", "recovery"
+        }
+
+        if set(names) != expected:
+            errors.append("Incomplete tool navigation")
+
+        for name in names:
+            if f"{name}-view" not in doc.ids:
+                errors.append(f"Missing view: {name}")
+
+    tools = scripts.get("tools.js", "")
+
+    for form, result in re.findall(
+        r'bindTool\(\s*"([^"]+)",\s*"([^"]+)"',
+        tools
+    ):
+        for name in (form, result):
+            if name not in doc.ids:
+                errors.append(f"Missing tool element: {name}")
+
+    return errors
+
+
+class FrontendTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (UI / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+        cls.scripts = {
+            path.name: path.read_text(encoding="utf-8")
+            for path in UI.glob("*.js")
+        }
+
+    def test_current_frontend(self):
+        errors = validate(self.html, self.scripts)
+        self.assertEqual(errors, [], "\n".join(errors))
+
+    def test_duplicate_document_is_rejected(self):
+        errors = validate(
+            self.html + self.html,
+            self.scripts
+        )
+        self.assertIn("Invalid HTML document count", errors)
+
+    def test_duplicate_id_is_rejected(self):
+        html = self.html.replace(
+            "</body>",
+            '<div id="queue-list"></div></body>',
+            1
+        )
+
+        self.assertIn(
+            "Duplicate ID: queue-list",
+            validate(html, self.scripts)
+        )
+
+    def test_missing_queue_element_is_rejected(self):
+        html = self.html.replace(
+            'id="queue-list"',
+            'id="broken-queue"',
+            1
+        )
+
+        self.assertIn(
+            "file_ops.js: Missing ID queue-list",
+            validate(html, self.scripts)
+        )
+
+    def test_missing_script_is_rejected(self):
+        html = self.html.replace(
+            '<script src="history.js" defer></script>',
+            "",
+            1
+        )
+
+        self.assertIn(
+            "Missing or unlinked script",
+            validate(html, self.scripts)
+        )
+
+    def test_terminal_content_is_rejected(self):
+        html = self.html + "\nEOFcat > index.html"
+
+        self.assertIn(
+            "Unexpected terminal command in HTML",
+            validate(html, self.scripts)
+        )
+
+    def test_missing_view_is_rejected(self):
+        html = self.html.replace(
+            'id="recovery-view"',
+            'id="broken-recovery"',
+            1
+        )
+
+        self.assertIn(
+            "Missing view: recovery",
+            validate(html, self.scripts)
+        )
+
+    def test_incomplete_navigation_is_rejected(self):
+        scripts = dict(self.scripts)
+
+        scripts["app.js"] = scripts["app.js"].replace(
+            '"queue", "history", "recovery"',
+            '"queue", "history"',
+            1
+        )
+
+        self.assertIn(
+            "Incomplete tool navigation",
+            validate(self.html, scripts)
+        )
+
+
+if __name__ == "__main__":
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(
+        FrontendTests
+    )
+
+    result = unittest.TextTestRunner(
+        verbosity=2
+    ).run(suite)
+
+    total = result.testsRun
+    failed = len(result.failures) + len(result.errors)
+
+    print("\n" + "=" * 45)
+    print("       FRONTEND REGRESSION SUMMARY")
+    print("=" * 45)
+    print(f"Total tests : {total}")
+    print(f"Passed      : {total - failed}")
+    print(f"Failed      : {failed}")
+    print("=" * 45)
+
+    raise SystemExit(0 if result.wasSuccessful() else 1)

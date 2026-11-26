@@ -11,6 +11,7 @@ fn main() {
             app_version,
             explorer::home_directory,
             explorer::list_directory,
+            file_ops::capture_source_identity,
             file_ops::execute_file_operation,
             progress::get_operation_progress,
             progress::cancel_file_operation,
@@ -40,3 +41,5 @@ mod history;
 mod recycle;
 
 mod startup;
+
+mod process_lock;

@@ -54,7 +54,7 @@ fn validate_directory(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn directory_identity(path: &Path) -> io::Result<FileIdentity> {
+pub fn directory_identity(path: &Path) -> io::Result<FileIdentity> {
     validate_directory(path)?;
 
     let mut options = OpenOptions::new();

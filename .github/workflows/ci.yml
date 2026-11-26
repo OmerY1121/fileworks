@@ -1,8 +1,6 @@
 name: FileWorks CI
 
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -38,6 +36,14 @@ jobs:
 
       - name: Install Rust components
         run: rustup component add rustfmt clippy
+
+      - name: Restore Core Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: core-validation
+          workspaces: |
+            . -> target
+          cache-on-failure: "false"
 
       - name: Check formatting
         run: cargo fmt --all -- --check

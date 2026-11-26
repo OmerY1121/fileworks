@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopyPlan {
+    pub source_identity: super::identity::FileIdentity,
     pub source: PathBuf,
     pub destination: PathBuf,
     pub bytes: u64,
@@ -78,6 +79,7 @@ pub fn plan_copy(source: impl AsRef<Path>, destination: impl AsRef<Path>) -> io:
     verify_checked(&source, &file, &metadata)?;
 
     Ok(CopyPlan {
+        source_identity: super::identity::identity_from_handle(&file)?,
         source,
         destination,
         bytes: metadata.len(),
@@ -176,7 +178,15 @@ pub fn execute_copy_with_progress(
         return Err(io::Error::other("Source size changed since planning"));
     }
 
+    if current.source_identity != plan.source_identity {
+        return Err(io::Error::other("Source identity changed since planning"));
+    }
+
     let (mut source, metadata) = open_checked(&current.source)?;
+
+    if super::identity::identity_from_handle(&source)? != plan.source_identity {
+        return Err(io::Error::other("Source identity changed before copying"));
+    }
 
     if metadata.len() != current.bytes {
         return Err(io::Error::other("Source size changed before copying"));

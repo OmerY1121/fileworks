@@ -10,6 +10,8 @@
     <script src="explorer.js" defer></script>
     <script src="file_ops.js" defer></script>
     <script src="tools.js" defer></script>
+    <script src="history.js" defer></script>
+    <script src="recycle.js" defer></script>
 </head>
 <body>
     <div class="app-shell">
@@ -26,7 +28,7 @@
             <nav id="navigation" aria-label="Workspace"></nav>
 
             <div class="sidebar-footer">
-                <span id="version">v0.4.0</span>
+                <span id="version">v0.4.1</span>
                 <small id="connection">Connecting...</small>
             </div>
         </aside>
@@ -281,6 +283,94 @@
     </div>
 </section>
 
+<section id="queue-view" class="tool-view" hidden>
+    <div class="tool-card">
+        <div class="tool-result-header">
+            <h2>Operation Queue</h2>
+            <button id="clear-queue" type="button">
+                Clear finished
+            </button>
+        </div>
+
+        <p>Monitor active, pending and completed file operations.</p>
+
+        <p id="queue-empty" role="status">
+            No operations in the queue.
+        </p>
+
+        <div id="queue-list"></div>
+    </div>
+</section>
+
+<section id="history-view" class="tool-view" hidden>
+    <div class="tool-card">
+        <div class="tool-result-header">
+            <h2>Operation History</h2>
+            <button id="refresh-history" type="button">
+                Refresh
+            </button>
+        </div>
+
+        <p>Review recorded file operations.</p>
+
+        <label for="history-search">Search operations</label>
+        <input id="history-search" type="search"
+               placeholder="Search by path, ID or status">
+
+        <p id="history-status" role="status">
+            No history loaded.
+        </p>
+
+        <div id="history-list"></div>
+    </div>
+</section>
+
+<section id="recovery-view" class="tool-view" hidden>
+    <form id="recovery-form" class="tool-card">
+        <h2>Operation Recovery</h2>
+
+        <p>Select an operation from History to inspect
+           or recover it.</p>
+
+        <label for="recovery-id">Operation ID</label>
+        <input id="recovery-id" readonly>
+
+        <pre id="recovery-context">No operation selected.</pre>
+
+        <label for="recovery-action">Available action</label>
+
+        <select id="recovery-action" required>
+            <option value="">Select an operation first</option>
+        </select>
+
+        <div id="recovery-target-area" hidden>
+            <label for="recovery-target">
+                Unused recovery destination path
+            </label>
+
+            <input id="recovery-target"
+                   autocomplete="off" spellcheck="false">
+        </div>
+
+        <label id="recovery-confirm-area" hidden>
+            <input id="recovery-confirm" type="checkbox">
+            I confirm this recovery operation.
+        </label>
+
+        <button id="execute-recovery"
+                class="primary-button"
+                type="submit" disabled>
+            Execute action
+        </button>
+    </form>
+
+    <div class="tool-card">
+        <h2>Recovery result</h2>
+        <pre id="recovery-result"
+             aria-live="polite">No action performed.</pre>
+    </div>
+</section>
+
 <section id="module-view" hidden>
                 <div class="module-card">
                     <span id="module-icon"></span>
@@ -335,7 +425,7 @@
 
     <div class="settings-card">
         <h2>About FileWorks</h2>
-        <p>Version 0.4.0</p>
+        <p>Version 0.4.1</p>
         <p>Local-first file management and automation.</p>
         <p>Development release. Use test files until platform validation is complete.</p>
     </div>
@@ -414,157 +504,5 @@
     </form>
 </dialog>
 
-</body>
-</html>
-EOFcat > desktop/ui/index.html <<'EOF'
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-    <title>FileWorks</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="app.js" defer></script>
-</head>
-<body>
-    <div class="app-shell">
-        <aside class="sidebar">
-            <div class="brand">
-                <div class="brand-icon" data-icon="folder"></div>
-                <div>
-                    <strong>FileWorks</strong>
-                    <small>Desktop workspace</small>
-                </div>
-            </div>
-
-            <div class="section-label">WORKSPACE</div>
-            <nav id="navigation" aria-label="Workspace"></nav>
-
-            <div class="sidebar-footer">
-                <span id="version">v0.4.0</span>
-                <small id="connection">Connecting...</small>
-            </div>
-        </aside>
-
-        <main class="workspace">
-            <header class="topbar">
-                <div>
-                    <div class="eyebrow">WORKSPACE</div>
-                    <h1 id="page-title">File Explorer</h1>
-                </div>
-
-                <button id="theme-toggle"
-                        class="icon-button"
-                        aria-label="Change theme">
-                    <span data-icon="sun"></span>
-                </button>
-            </header>
-
-            <section id="explorer-view">
-                <div class="toolbar">
-                    <button disabled data-icon="back"
-                            title="Go back"></button>
-                    <button disabled data-icon="up"
-                            title="Parent directory"></button>
-                    <div class="address-bar">
-                        <span data-icon="folder"></span>
-                        <span>No directory selected</span>
-                    </div>
-                    <button id="dual-toggle"
-                            aria-pressed="false"
-                            title="Toggle dual pane">
-                        <span data-icon="columns"></span>
-                        <span>Dual pane</span>
-                    </button>
-                </div>
-
-                <div class="toolbar actions">
-                    <button disabled>
-                        <span data-icon="copy"></span> Copy
-                    </button>
-                    <button disabled>
-                        <span data-icon="scissors"></span> Move
-                    </button>
-                    <button disabled>
-                        <span data-icon="edit"></span> Rename
-                    </button>
-                    <button disabled>
-                        <span data-icon="trash"></span> Trash
-                    </button>
-                </div>
-
-                <div id="panels" class="panels">
-                    <article class="file-panel">
-                        <header class="panel-header">
-                            <span data-icon="folder"></span>
-                            Primary workspace
-                        </header>
-                        <div class="file-heading">
-                            <span>Name</span>
-                            <span>Size</span>
-                            <span>Modified</span>
-                        </div>
-                        <div class="empty-state">
-                            <span data-icon="folder"></span>
-                            <h2>No directory selected</h2>
-                            <p>Directory navigation will be available
-                               after backend integration.</p>
-                        </div>
-                    </article>
-
-                    <article id="secondary-panel"
-                             class="file-panel" hidden>
-                        <header class="panel-header">
-                            <span data-icon="folder"></span>
-                            Secondary workspace
-                        </header>
-                        <div class="file-heading">
-                            <span>Name</span>
-                            <span>Size</span>
-                            <span>Modified</span>
-                        </div>
-                        <div class="empty-state">
-                            <span data-icon="folder"></span>
-                            <h2>Secondary panel</h2>
-                            <p>No directory selected.</p>
-                        </div>
-                    </article>
-                </div>
-            </section>
-
-            <section id="module-view" hidden>
-                <div class="module-card">
-                    <span id="module-icon"></span>
-                    <h2 id="module-title"></h2>
-                    <p id="module-description"></p>
-                </div>
-            </section>
-
-            <section id="settings-view" hidden>
-                <div class="settings-card">
-                    <h2>Appearance</h2>
-                    <p>Choose your workspace theme.</p>
-
-                    <div class="theme-options">
-                        <button data-theme-choice="system">
-                            System
-                        </button>
-                        <button data-theme-choice="light">
-                            Light
-                        </button>
-                        <button data-theme-choice="dark">
-                            Dark
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <footer class="statusbar">
-                <span id="workspace-status">No directory selected</span>
-                <span>FileWorks Core</span>
-            </footer>
-        </main>
-    </div>
 </body>
 </html>

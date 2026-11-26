@@ -178,6 +178,7 @@ pub fn plan_directory_copy(
                 verify_checked(&source_path, &file, &metadata)?;
 
                 plan.files.push(CopyPlan {
+                    source_identity: super::identity::identity_from_handle(&file)?,
                     source: source_path,
                     destination: target_path,
                     bytes: metadata.len(),

@@ -45,6 +45,10 @@ for path in sorted((ROOT / "desktop/ui").rglob("*.js")):
         ["node", "--check", str(path)],
     )
 
+check("Frontend regression tests", [
+    sys.executable, "scripts/check_frontend.py",
+])
+
 check("Core compilation", [
     "cargo", "check", "--locked", "--all-targets",
 ])

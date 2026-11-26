@@ -4,11 +4,14 @@ on:
   push:
     branches:
       - main
-      - 'dev/**'
   pull_request:
     branches:
       - main
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -46,6 +49,15 @@ jobs:
           rustup default stable
           rustup component add rustfmt clippy
 
+      - name: Restore validation Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-validation
+          workspaces: |
+            . -> target
+            desktop/src-tauri -> target
+          cache-on-failure: "false"
+
       - name: Linux desktop dependencies
         if: runner.os == 'Linux'
         run: |
@@ -60,6 +72,15 @@ jobs:
 
       - name: Validate all code and tests
         run: python scripts/check_all.py
+
+      - name: Build Core release binary
+        run: cargo build --locked --release
+
+      - name: Verify CLI version
+        run: cargo run --locked --release -- --version
+
+      - name: Verify CLI scanner
+        run: cargo run --locked --release -- scan src --ext rs --list
 
       - name: Validate Explorer PowerShell syntax
         if: runner.os == 'Windows'
@@ -80,6 +101,7 @@ jobs:
           }
 
   package-windows:
+    if: github.event_name != 'pull_request'
     name: Windows x64 Installer
     needs: validate
     runs-on: windows-latest
@@ -93,13 +115,24 @@ jobs:
           rustup default stable
           rustup target add x86_64-pc-windows-msvc
 
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version 2.12.6 --locked
+      - name: Restore Windows release cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-release-x64
+          workspaces: |
+            desktop/src-tauri -> target
+          cache-on-failure: "false"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
       - name: Build Windows application and installer
         working-directory: desktop
         run: >
-          cargo tauri build
+          npm exec --yes --package=@tauri-apps/cli@2.12.6 --
+          tauri build
           --target x86_64-pc-windows-msvc
           --bundles nsis
           -- --locked
