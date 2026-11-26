@@ -5,7 +5,7 @@ under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.3.0
+0.4.0
 
 ## Features
 
@@ -81,3 +81,32 @@ Run `fileworks ops --help` for available commands.
 - Journal records are stored locally without encryption.
 
 This version is intended for development and testing.
+
+## Desktop application
+
+FileWorks Desktop uses Tauri 2 and the existing Rust core.
+
+### Features
+
+- Single and dual-pane file explorer
+- File and directory copy, move and rename
+- Reject, skip, rename and backup-based overwrite policies
+- Operation queue, copy progress and cancellation
+- SHA-256 and BLAKE3 tools
+- File comparison and duplicate detection
+- Persistent operation history, undo and recovery
+- Light, dark and system themes
+- Windows Explorer context menu integration
+- Windows x64 NSIS installer
+
+### Development checks
+
+Run `python3 scripts/check_all.py` to validate both packages.
+
+### Desktop limitations
+
+- Recycle Bin integration is disabled pending Windows validation.
+- Explorer context menu integration requires manual registration.
+- Windows GUI runtime validation remains pending.
+- Concurrent operations across application instances are unsupported.
+- Windows executables are unsigned.

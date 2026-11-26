@@ -1,0 +1,453 @@
+"use strict";
+
+const operationDialog = byId("operation-dialog");
+const operationButtons =
+    document.querySelectorAll("[data-file-operation]");
+
+const operationQueue = [];
+
+let operationRequest = null;
+let queueRunning = false;
+let jobCounter = 0;
+
+const defaultPolicy = byId("default-copy-policy");
+const policySelect = byId("copy-conflict-policy");
+
+const storedPolicy = readPreference(
+    "fileworks.copyPolicy", "reject"
+);
+
+defaultPolicy.value =
+    ["reject", "skip", "rename"].includes(storedPolicy)
+        ? storedPolicy : "reject";
+
+defaultPolicy.addEventListener("change", () => {
+    savePreference("fileworks.copyPolicy", defaultPolicy.value);
+});
+
+function updateCopyPolicy() {
+    const overwrite =
+        !byId("copy-policy-area").hidden &&
+        policySelect.value === "overwrite";
+
+    byId("copy-backup-area").hidden = !overwrite;
+    byId("copy-backup-path").required = overwrite;
+    byId("copy-backup-path").disabled = !overwrite;
+
+    byId("copy-policy-note").textContent = overwrite
+        ? "The original destination will be retained as a backup."
+        : "Existing files will not be replaced.";
+}
+
+policySelect.addEventListener("change", updateCopyPolicy);
+
+function updateOperationButtons() {
+    const panel = activeExplorerPanel;
+    const selected = panel?.selected;
+
+    const enabled = Boolean(
+        explorerInvoke &&
+        !window.fileworksTrashRunning &&
+        !window.fileworksRecoveryRunning &&
+        !panel?.busy &&
+        selected?.path &&
+        ["file", "directory"].includes(selected.kind)
+    );
+
+    operationButtons.forEach(button => {
+        button.disabled = !enabled;
+    });
+
+    document.dispatchEvent(
+        new Event("fileworks:operation-state")
+    );
+}
+
+function joinedPath(directory, name) {
+    const windows = /^[A-Za-z]:\\|^\\\\/.test(directory);
+    const separator = windows ? "\\" : "/";
+
+    return directory.endsWith(separator)
+        ? directory + name
+        : directory + separator + name;
+}
+
+function beginFileOperation(action) {
+    const panel = activeExplorerPanel;
+    const selected = panel?.selected;
+
+    if (!selected?.path || panel.busy ||
+        window.fileworksTrashRunning ||
+        window.fileworksRecoveryRunning) return;
+
+    operationRequest = {
+        action,
+        source: selected.path,
+        allowPolicy: action === "copy" && selected.kind === "file"
+    };
+
+    const title =
+        action[0].toUpperCase() + action.slice(1);
+
+    byId("operation-title").textContent =
+        `${title} ${selected.kind === "directory" ? "folder" : "file"}`;
+
+    byId("operation-confirm").textContent =
+        `Queue ${title.toLowerCase()}`;
+
+    byId("operation-source").value = selected.path;
+
+    const other = panel === explorerPanels.primary
+        ? explorerPanels.secondary
+        : explorerPanels.primary;
+
+    const destination = byId("operation-destination");
+
+    destination.value = action === "rename"
+        ? selected.path
+        : !other.element.hidden && other.current
+            ? joinedPath(other.current, selected.name)
+            : "";
+
+    byId("copy-policy-area").hidden =
+        !operationRequest.allowPolicy;
+
+    policySelect.value = operationRequest.allowPolicy
+        ? defaultPolicy.value : "reject";
+
+    byId("copy-backup-path").value = "";
+
+    updateCopyPolicy();
+    operationDialog.showModal();
+    destination.focus();
+}
+
+function showOperationMessage(message, completed) {
+    const element = byId("operation-message");
+
+    element.hidden = false;
+    element.textContent = message;
+    element.dataset.state =
+        completed ? "success" : "warning";
+}
+
+async function refreshExplorerPanels() {
+    for (const panel of Object.values(explorerPanels)) {
+        if (panel.current && !panel.busy) {
+            await panel.navigate(panel.current, false);
+        }
+    }
+}
+
+function createJobElement(job) {
+    const card = document.createElement("article");
+    card.className = "queue-item";
+
+    const header = document.createElement("div");
+    header.className = "queue-item-header";
+
+    const title = document.createElement("strong");
+    title.textContent = job.action.toUpperCase();
+
+    const cancel = document.createElement("button");
+    cancel.textContent = "Cancel";
+
+    cancel.addEventListener("click", () => cancelJob(job));
+
+    header.append(title, cancel);
+
+    const paths = document.createElement("div");
+    paths.className = "queue-path";
+    paths.textContent =
+        `${job.source} → ${job.destination}` +
+        (job.action === "copy" ? ` · ${job.policy}` : "") +
+        (job.backup ? ` · Backup: ${job.backup}` : "");
+
+    const bar = document.createElement("progress");
+    bar.className = "queue-progress";
+    bar.max = 100;
+    bar.value = 0;
+
+    const detail = document.createElement("div");
+    detail.className = "queue-detail";
+    detail.setAttribute("aria-live", "polite");
+
+    card.append(header, paths, bar, detail);
+
+    job.element = card;
+    job.cancelButton = cancel;
+    job.bar = bar;
+    job.detail = detail;
+
+    byId("queue-list").append(card);
+}
+
+function updateJob(job) {
+    job.element.dataset.state = job.state;
+
+    job.bar.hidden =
+        job.action !== "copy" ||
+        job.policy === "overwrite" ||
+        job.state === "cancelled";
+
+    job.bar.value =
+        job.state === "completed" ? 100
+            : job.progress?.percentage || 0;
+
+    const running = job.state === "running";
+
+    job.cancelButton.hidden =
+        job.state !== "queued" &&
+        !(running && job.action === "copy"
+            && job.policy !== "overwrite");
+
+    job.cancelButton.disabled = job.cancelRequested;
+
+    job.cancelButton.textContent = job.cancelRequested
+        ? "Cancelling..."
+        : "Cancel";
+
+    if (!running || !job.progress || job.policy === "overwrite") {
+        job.detail.textContent = job.message;
+        return;
+    }
+
+    const p = job.progress;
+
+    const lines = [
+        p.phase,
+        p.current_file,
+        `${p.percentage.toFixed(1)}% transferred`,
+        `${formatFileSize(p.transferred_bytes)} / ${formatFileSize(p.total_bytes)}`,
+        `Files: ${p.completed_files} / ${p.total_files}`
+    ];
+
+    if (p.bytes_per_second > 0) {
+        lines.push(`${formatFileSize(p.bytes_per_second)}/s`);
+    }
+
+    if (p.remaining_seconds !== null) {
+        lines.push(
+            `Estimated transfer time: ${Math.ceil(p.remaining_seconds)}s`
+        );
+    }
+
+    if (job.cancelRequested) {
+        lines.push("Cancellation requested");
+    }
+
+    job.detail.textContent =
+        lines.filter(Boolean).join("\n");
+}
+
+async function cancelJob(job) {
+    if (job.state === "queued") {
+        job.state = "cancelled";
+        job.message = "Cancelled before execution";
+        updateJob(job);
+        return;
+    }
+
+    if (
+        job.state !== "running" ||
+        job.action !== "copy" ||
+        job.policy === "overwrite" ||
+        job.cancelRequested
+    ) return;
+
+    job.cancelRequested = true;
+    updateJob(job);
+
+    try {
+        const accepted = await explorerInvoke(
+            "cancel_file_operation",
+            { jobId: job.id }
+        );
+
+        if (!accepted && job.state === "running") {
+            job.cancelRequested = false;
+            job.message = "Cancellation unavailable";
+        }
+    } catch {
+        job.cancelRequested = false;
+        job.message = "Cancellation request failed";
+    }
+
+    updateJob(job);
+}
+
+async function executeJob(job) {
+    job.state = "running";
+    job.message = job.policy === "overwrite"
+        ? "Preparing backup-based overwrite (not cancellable)..."
+        : "Preparing operation...";
+    updateJob(job);
+
+    let polling = false;
+
+    const timer = setInterval(async () => {
+        if (polling || job.state !== "running") return;
+
+        polling = true;
+
+        try {
+            const progress = await explorerInvoke(
+                "get_operation_progress",
+                { jobId: job.id }
+            );
+
+            if (progress && job.state === "running") {
+                job.progress = progress;
+                updateJob(job);
+            }
+        } catch {
+            // The operation result remains authoritative.
+        } finally {
+            polling = false;
+        }
+    }, 400);
+
+    try {
+        const result = await explorerInvoke(
+            "execute_file_operation",
+            {
+                jobId: job.id,
+                action: job.action,
+                source: job.source,
+                destination: job.destination,
+                policy: job.policy,
+                backup: job.backup
+            }
+        );
+
+        job.state = result.completed
+            ? "completed" : "incomplete";
+
+        job.message = result.message;
+    } catch (error) {
+        job.state = "incomplete";
+        job.message = String(error);
+    } finally {
+        clearInterval(timer);
+
+        updateJob(job);
+
+        showOperationMessage(
+            job.message,
+            job.state === "completed"
+        );
+
+        await refreshExplorerPanels();
+    }
+}
+
+async function runQueue() {
+    if (queueRunning) return;
+
+    queueRunning = true;
+    updateOperationButtons();
+
+    try {
+        while (true) {
+            const job = operationQueue.find(
+                item => item.state === "queued"
+            );
+
+            if (!job) break;
+
+            await executeJob(job);
+        }
+    } finally {
+        queueRunning = false;
+        updateOperationButtons();
+    }
+}
+
+function submitFileOperation(event) {
+    event.preventDefault();
+
+    if (!operationRequest || !explorerInvoke ||
+        window.fileworksTrashRunning ||
+        window.fileworksRecoveryRunning) return;
+
+    const destination =
+        byId("operation-destination").value;
+
+    if (!destination.trim()) return;
+
+    const policy = operationRequest.allowPolicy
+        ? policySelect.value : "reject";
+
+    const backup = policy === "overwrite"
+        ? byId("copy-backup-path").value : null;
+
+    if (policy === "overwrite" && !backup.trim()) return;
+
+    const job = {
+        ...operationRequest,
+        destination,
+        policy,
+        backup,
+        id: `job-${Date.now()}-${++jobCounter}`,
+        state: "queued",
+        message: "Waiting for execution",
+        progress: null,
+        cancelRequested: false
+    };
+
+    operationQueue.push(job);
+
+    createJobElement(job);
+    updateJob(job);
+
+    byId("queue-empty").hidden = true;
+
+    operationRequest = null;
+    operationDialog.close();
+
+    showOperationMessage("Operation added to queue.", true);
+
+    runQueue();
+}
+
+operationButtons.forEach(button => {
+    button.addEventListener("click", () => {
+        beginFileOperation(button.dataset.fileOperation);
+    });
+});
+
+byId("operation-form").addEventListener(
+    "submit", submitFileOperation
+);
+
+byId("operation-cancel").addEventListener("click", () => {
+    operationRequest = null;
+    operationDialog.close();
+});
+
+operationDialog.addEventListener("close", () => {
+    operationRequest = null;
+});
+
+byId("clear-queue").addEventListener("click", () => {
+    for (let i = operationQueue.length - 1; i >= 0; i--) {
+        const job = operationQueue[i];
+
+        if (["queued", "running"].includes(job.state)) {
+            continue;
+        }
+
+        job.element.remove();
+        operationQueue.splice(i, 1);
+    }
+
+    byId("queue-empty").hidden =
+        operationQueue.length !== 0;
+});
+
+document.addEventListener(
+    "fileworks:selection",
+    updateOperationButtons
+);
+
+updateOperationButtons();

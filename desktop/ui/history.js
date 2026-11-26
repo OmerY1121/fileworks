@@ -1,0 +1,255 @@
+"use strict";
+
+let historyEntries = [];
+let historyLoading = false;
+let recoveryRunning = false;
+
+const recoveryLabels = {
+    inspect: "Inspect operation",
+    "undo-copy": "Undo copy",
+    "undo-move": "Undo move",
+    "undo-overwrite": "Undo overwrite",
+    "finalize-move": "Finalize cross-volume move"
+};
+
+function updateRecoveryForm() {
+    const action = byId("recovery-action").value;
+
+    const needsTarget = [
+        "undo-copy",
+        "undo-overwrite",
+        "finalize-move"
+    ].includes(action);
+
+    const mutates = Boolean(action && action !== "inspect");
+
+    byId("recovery-target-area").hidden = !needsTarget;
+    byId("recovery-target").required = needsTarget;
+
+    byId("recovery-confirm-area").hidden = !mutates;
+    byId("recovery-confirm").required = mutates;
+
+    byId("execute-recovery").disabled =
+        !explorerInvoke ||
+        !action ||
+        recoveryRunning ||
+        (mutates && !byId("recovery-confirm").checked);
+}
+
+function selectHistoryEntry(entry) {
+    if (recoveryRunning) return;
+
+    byId("recovery-id").value = entry.id;
+
+    byId("recovery-context").textContent = [
+        `Operation: ${entry.kind}`,
+        `Status: ${entry.outcome}`,
+        `Source: ${entry.source}`,
+        entry.destination
+            ? `Destination: ${entry.destination}` : "",
+        entry.backup
+            ? `Backup: ${entry.backup}` : ""
+    ].filter(Boolean).join("\n");
+
+    const select = byId("recovery-action");
+
+    select.replaceChildren();
+
+    for (const action of entry.actions) {
+        const option = document.createElement("option");
+        option.value = action;
+        option.textContent = recoveryLabels[action] || action;
+        select.append(option);
+    }
+
+    byId("recovery-target").value = "";
+    byId("recovery-confirm").checked = false;
+
+    byId("recovery-result").textContent =
+        "No action performed.";
+
+    selectPage("recovery");
+    updateRecoveryForm();
+}
+
+function renderHistory() {
+    const list = byId("history-list");
+
+    list.replaceChildren();
+
+    const query = byId("history-search").value.toLowerCase();
+
+    const entries = historyEntries.filter(entry =>
+        [
+            entry.id,
+            entry.kind,
+            entry.outcome,
+            entry.source,
+            entry.destination || "",
+            entry.backup || ""
+        ].join(" ").toLowerCase().includes(query)
+    );
+
+    byId("history-status").textContent =
+        `${entries.length} of ${historyEntries.length} records`;
+
+    for (const entry of entries) {
+        const card = document.createElement("article");
+
+        card.className = "history-item";
+        card.dataset.outcome = entry.outcome;
+
+        const header = document.createElement("div");
+        header.className = "tool-result-header";
+
+        const title = document.createElement("strong");
+        title.textContent = `${entry.kind} · ${entry.outcome}`;
+
+        const button = document.createElement("button");
+
+        button.textContent =
+            entry.actions.length > 1 ? "Inspect / Recover" : "Inspect";
+
+        button.addEventListener("click", () => {
+            selectHistoryEntry(entry);
+        });
+
+        header.append(title, button);
+        card.append(header);
+
+        for (const line of [
+            entry.source,
+            entry.destination ? `→ ${entry.destination}` : "",
+            entry.backup ? `Backup: ${entry.backup}` : "",
+            new Date(entry.started_at * 1000).toLocaleString(),
+            entry.id,
+            entry.message || ""
+        ]) {
+            if (!line) continue;
+
+            const text = document.createElement("p");
+            text.textContent = line;
+            card.append(text);
+        }
+
+        list.append(card);
+    }
+}
+
+async function loadHistory() {
+    if (!explorerInvoke) {
+        byId("history-status").textContent =
+            "History is available in the desktop application.";
+        return;
+    }
+
+    if (historyLoading) return;
+
+    historyLoading = true;
+    byId("refresh-history").disabled = true;
+
+    try {
+        historyEntries = await explorerInvoke(
+            "list_operation_history"
+        );
+
+        renderHistory();
+    } catch (error) {
+        byId("history-status").textContent = `Error: ${error}`;
+    } finally {
+        historyLoading = false;
+        byId("refresh-history").disabled = false;
+    }
+}
+
+byId("recovery-form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!explorerInvoke || recoveryRunning ||
+        window.fileworksTrashRunning) return;
+
+    const action = byId("recovery-action").value;
+    const result = byId("recovery-result");
+
+    if (!action) return;
+
+    if (action !== "inspect") {
+        if (!byId("recovery-confirm").checked) return;
+
+        if (queueRunning) {
+            result.textContent =
+                "Finish the operation queue before starting recovery.";
+            return;
+        }
+    }
+
+    recoveryRunning = true;
+    window.fileworksRecoveryRunning = true;
+    updateOperationButtons();
+    updateRecoveryForm();
+
+    const request = {
+        id: byId("recovery-id").value,
+        action,
+        target: byId("recovery-target").value
+    };
+
+    const controls = byId("recovery-form")
+        .querySelectorAll("input, select");
+
+    controls.forEach(control => control.disabled = true);
+
+    result.textContent = "Processing...";
+
+    try {
+        const response = await explorerInvoke(
+            "run_history_action",
+            request
+        );
+
+        result.textContent =
+            `${response.completed ? "Completed" : "Incomplete"}\n\n` +
+            response.message;
+
+        if (action !== "inspect") {
+            await refreshExplorerPanels();
+        }
+
+        await loadHistory();
+    } catch (error) {
+        result.textContent = `Error: ${error}`;
+    } finally {
+        controls.forEach(control => control.disabled = false);
+
+        recoveryRunning = false;
+        window.fileworksRecoveryRunning = false;
+        updateOperationButtons();
+        byId("recovery-confirm").checked = false;
+
+        updateRecoveryForm();
+    }
+});
+
+byId("recovery-action").addEventListener("change", () => {
+    byId("recovery-confirm").checked = false;
+    updateRecoveryForm();
+});
+
+byId("recovery-confirm").addEventListener(
+    "change", updateRecoveryForm
+);
+
+byId("refresh-history").addEventListener("click", loadHistory);
+
+byId("history-search").addEventListener("input", renderHistory);
+
+byId("navigation").addEventListener("click", () => {
+    if (activePage === "history") {
+        loadHistory();
+    }
+});
+
+byId("refresh-history").disabled = !explorerInvoke;
+
+updateRecoveryForm();
+loadHistory();
