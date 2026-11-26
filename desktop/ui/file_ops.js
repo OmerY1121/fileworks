@@ -8,6 +8,7 @@ const operationQueue = [];
 
 let operationRequest = null;
 let queueRunning = false;
+let preparingOperation = false;
 let jobCounter = 0;
 
 const defaultPolicy = byId("default-copy-policy");
@@ -311,12 +312,15 @@ async function executeJob(job) {
         const result = await explorerInvoke(
             "execute_file_operation",
             {
-                jobId: job.id,
-                action: job.action,
-                source: job.source,
-                destination: job.destination,
-                policy: job.policy,
-                backup: job.backup
+                request: {
+                    jobId: job.id,
+                    action: job.action,
+                    source: job.source,
+                    expectedIdentity: job.expectedIdentity,
+                    destination: job.destination,
+                    policy: job.policy,
+                    backup: job.backup
+                }
             }
         );
 
@@ -363,10 +367,10 @@ async function runQueue() {
     }
 }
 
-function submitFileOperation(event) {
+async function submitFileOperation(event) {
     event.preventDefault();
 
-    if (!operationRequest || !explorerInvoke ||
+    if (preparingOperation || !operationRequest || !explorerInvoke ||
         window.fileworksTrashRunning ||
         window.fileworksRecoveryRunning) return;
 
@@ -383,8 +387,36 @@ function submitFileOperation(event) {
 
     if (policy === "overwrite" && !backup.trim()) return;
 
+    const request = operationRequest;
+    let expectedIdentity;
+
+    preparingOperation = true;
+    byId("operation-confirm").disabled = true;
+
+    try {
+        expectedIdentity = await explorerInvoke(
+            "capture_source_identity",
+            { source: request.source }
+        );
+    } catch (error) {
+        if (operationRequest === request) {
+            operationDialog.close();
+            showOperationMessage(String(error), false);
+        }
+        return;
+    } finally {
+        preparingOperation = false;
+        byId("operation-confirm").disabled = false;
+    }
+
+    if (operationRequest !== request ||
+        !operationDialog.open ||
+        window.fileworksTrashRunning ||
+        window.fileworksRecoveryRunning) return;
+
     const job = {
-        ...operationRequest,
+        ...request,
+        expectedIdentity,
         destination,
         policy,
         backup,

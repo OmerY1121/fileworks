@@ -50,7 +50,7 @@ pub fn plan_move(
 ) -> io::Result<MoveDecision> {
     match plan_copy_with_policy(source, destination, policy)? {
         CopyDecision::Planned(copy_plan) => Ok(MoveDecision::Planned(MovePlan {
-            identity: super::identity::file_identity(&copy_plan.source)?,
+            identity: copy_plan.source_identity.clone(),
             copy_plan,
         })),
 

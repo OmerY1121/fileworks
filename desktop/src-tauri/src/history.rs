@@ -290,6 +290,8 @@ pub async fn run_history_action(
             .try_lock()
             .map_err(|_| "Operation engine is busy. Try again later.".to_owned())?;
 
+        let _process_guard = super::process_lock::acquire(&root)?;
+
         apply_action(&root, &id, &action, Path::new(&target))
     })
     .await

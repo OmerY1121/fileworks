@@ -5,7 +5,7 @@ under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.4.0
+0.4.1
 
 ## Features
 
@@ -17,7 +17,7 @@ under development for Windows. The core also runs on Linux.
 - Redundant logical size reporting
 - Command-line interface
 
-File operations are currently read-only.
+FileWorks supports journaled file operations.
 
 ## Build
 
@@ -108,5 +108,5 @@ Run `python3 scripts/check_all.py` to validate both packages.
 - Recycle Bin integration is disabled pending Windows validation.
 - Explorer context menu integration requires manual registration.
 - Windows GUI runtime validation remains pending.
-- Concurrent operations across application instances are unsupported.
+- Desktop operations sharing the same journal are protected by a process lock. External applications and CLI operations are not covered.
 - Windows executables are unsigned.

@@ -312,16 +312,72 @@ fn parse_copy_policy(value: &str, backup: Option<&str>) -> Result<CopyConflictPo
     }
 }
 
+fn source_identity(path: &Path) -> io::Result<String> {
+    if !path.is_absolute() {
+        return Err(invalid("Absolute source path required"));
+    }
+
+    let metadata = fs::symlink_metadata(path)?;
+
+    if super::explorer::is_link(&metadata) {
+        return Err(invalid("Unsupported source link"));
+    }
+
+    let identity = if metadata.is_file() {
+        fileworks::core::identity::file_identity(path)?
+    } else if metadata.is_dir() {
+        directory_move::directory_identity(path)?
+    } else {
+        return Err(invalid("Unsupported source type"));
+    };
+
+    Ok(format!("{identity:?}"))
+}
+
+fn verify_source(path: &Path, expected: &str) -> io::Result<()> {
+    if source_identity(path)? != expected {
+        return Err(invalid("Source changed after queueing. Select it again."));
+    }
+
+    Ok(())
+}
+
 #[tauri::command]
-pub async fn execute_file_operation(
-    app: tauri::AppHandle,
+pub async fn capture_source_identity(source: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        source_identity(Path::new(&source)).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OperationRequest {
     job_id: String,
     action: Action,
     source: String,
+    expected_identity: String,
     destination: String,
     policy: String,
     backup: Option<String>,
+}
+
+#[tauri::command]
+pub async fn execute_file_operation(
+    app: tauri::AppHandle,
+    request: OperationRequest,
 ) -> Result<OperationResponse, String> {
+    let OperationRequest {
+        job_id,
+        action,
+        source,
+        expected_identity,
+        destination,
+        policy,
+        backup,
+    } = request;
+
     let journal_path = app
         .path()
         .app_local_data_dir()
@@ -339,6 +395,10 @@ pub async fn execute_file_operation(
         let _guard = OPERATION_LOCK
             .lock()
             .map_err(|_| "Operation lock unavailable".to_owned())?;
+
+        let _process_guard = super::process_lock::acquire(&journal_path)?;
+
+        verify_source(Path::new(&source), &expected_identity).map_err(|error| error.to_string())?;
 
         perform_with_policy(
             &journal_path,
@@ -778,5 +838,56 @@ mod tests {
             parse_copy_policy("reject", None).unwrap(),
             CopyConflictPolicy::Reject
         );
+    }
+}
+
+#[cfg(test)]
+mod queue_identity_tests {
+    use super::*;
+
+    #[test]
+    fn accepts_unchanged_source() {
+        let fixture = tempfile::tempdir().unwrap();
+        let source = fixture.path().join("source.txt");
+
+        fs::write(&source, b"abc").unwrap();
+
+        let identity = source_identity(&source).unwrap();
+
+        assert!(verify_source(&source, &identity).is_ok());
+    }
+
+    #[test]
+    fn rejects_replaced_file() {
+        let fixture = tempfile::tempdir().unwrap();
+        let source = fixture.path().join("source.txt");
+        let original = fixture.path().join("original.txt");
+
+        fs::write(&source, b"abc").unwrap();
+
+        let identity = source_identity(&source).unwrap();
+
+        fs::rename(&source, &original).unwrap();
+        fs::write(&source, b"xyz").unwrap();
+
+        assert!(verify_source(&source, &identity).is_err());
+        assert_eq!(fs::read(&source).unwrap(), b"xyz");
+    }
+
+    #[test]
+    fn rejects_replaced_directory() {
+        let fixture = tempfile::tempdir().unwrap();
+        let source = fixture.path().join("source");
+        let original = fixture.path().join("original");
+
+        fs::create_dir(&source).unwrap();
+
+        let identity = source_identity(&source).unwrap();
+
+        fs::rename(&source, &original).unwrap();
+        fs::create_dir(&source).unwrap();
+
+        assert!(verify_source(&source, &identity).is_err());
+        assert!(original.exists());
     }
 }

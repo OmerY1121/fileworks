@@ -1447,3 +1447,23 @@ fn reports_completion_for_empty_directory_tree() {
     assert_eq!(last.percentage(), 100.0);
     assert!(target.join("nested").is_dir());
 }
+
+#[test]
+fn rejects_same_size_replacement_after_copy_planning() {
+    use fileworks::core::operations::execute_copy;
+
+    let fixture = Fixture::new();
+    let source = fixture.write("source.txt", b"abc");
+    let destination = fixture.0.join("copy.txt");
+    let original = fixture.0.join("original.txt");
+
+    let plan = plan_copy(&source, &destination).unwrap();
+
+    fs::rename(&source, &original).unwrap();
+    fs::write(&source, b"xyz").unwrap();
+
+    assert!(execute_copy(&plan).is_err());
+    assert!(!destination.exists());
+    assert_eq!(fs::read(&source).unwrap(), b"xyz");
+    assert_eq!(fs::read(&original).unwrap(), b"abc");
+}

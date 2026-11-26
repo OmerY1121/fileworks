@@ -78,7 +78,7 @@ function selectPage(id) {
     byId("explorer-view").hidden = id !== "explorer";
     byId("settings-view").hidden = id !== "settings";
 
-    const toolPages = ["hash", "compare", "duplicates"];
+    const toolPages = ["hash", "compare", "duplicates", "queue", "history", "recovery"];
 
     for (const page of toolPages) {
         byId(`${page}-view`).hidden = page !== id;
@@ -99,7 +99,9 @@ function selectPage(id) {
             ? "No directory selected"
             : id === "settings"
                 ? "Workspace preferences"
-                : "Module preview";
+                : toolPages.includes(id)
+                    ? module[1]
+                    : "Module preview";
 
     document.querySelectorAll(".nav-button").forEach(button => {
         const active = button.dataset.page === activePage;

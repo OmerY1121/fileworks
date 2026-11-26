@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.4.1
+
+### Fixed
+
+- Malformed HTML and duplicate element IDs.
+- Missing Operation Queue interface and navigation.
+- Missing History and Recovery interfaces.
+- Missing frontend script integration.
+- Source identity validation in copy plans.
+- Source identity validation for queued operations.
+- Duplicate operation submissions.
+- Concurrent desktop operations using the same journal.
+
+### Improved
+
+- Rust build caching for Linux and Windows.
+- Separate validation and release build caches.
+- Prebuilt Tauri CLI installation.
+- Reduced duplicate CI execution.
+- Cancellation of obsolete pull request checks.
+
+### Testing
+
+- Added source replacement regression tests.
+- Added cross-process operation lock tests.
+- Added eight frontend regression tests.
+- Integrated frontend validation into the unified checker.
+
+### Known limitations
+
+- Real Windows GUI validation remains pending.
+- Recycle Bin integration remains disabled.
+- External filesystem changes are not fully prevented.
+- Windows executables remain unsigned.
+
+This is a development prerelease.
+
 ## 0.4.0
 
 ### Added

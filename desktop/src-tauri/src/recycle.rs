@@ -205,6 +205,8 @@ pub async fn recycle_file(app: tauri::AppHandle, source: String) -> Result<Strin
                 .try_lock()
                 .map_err(|_| "Operation engine is busy".to_owned())?;
 
+            let _process_guard = crate::process_lock::acquire(&root)?;
+
             let result = engine::perform(&root, std::path::Path::new(&source), recycle_native)?;
 
             if result.completed {
