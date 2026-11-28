@@ -643,7 +643,35 @@ fn records_automatic_manifest_destination() {
 
     assert_eq!(entry.start.kind, OperationKind::ArchiveManifestCreate);
 
-    assert_eq!(entry.start.destination, Some(destination));
+    let recorded_destination = entry
+        .start
+        .destination
+        .expect("Manifest destination must be recorded");
+
+    let expected_destination = fixture
+        .path()
+        .join("original")
+        .join("archive.zip.fwmanifest.json");
+
+    assert!(expected_destination.is_file());
+    assert!(recorded_destination.is_file());
+    assert!(destination.is_file());
+
+    let expected = std::fs::canonicalize(&expected_destination).unwrap();
+
+    assert_eq!(
+        std::fs::canonicalize(&recorded_destination).unwrap(),
+        expected
+    );
+
+    assert_eq!(std::fs::canonicalize(&destination).unwrap(), expected);
+
+    assert!(record.warning.is_none());
+
+    assert_eq!(
+        entry.finish.unwrap().outcome,
+        fileworks::core::journal::OperationOutcome::Completed
+    );
 }
 
 mod archive_lifecycle_tests {
