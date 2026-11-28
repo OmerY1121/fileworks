@@ -1,1 +1,1 @@
-{}
+{"archive-dialog":{"identifier":"archive-dialog","description":"Native file and folder selection","local":true,"windows":["main"],"permissions":["dialog:allow-open","dialog:allow-save"]}}

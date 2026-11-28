@@ -35,6 +35,7 @@ const modules = [
     ["compare", "Compare", "files", "Compare file contents and directories."],
     ["duplicates", "Duplicates", "copy", "Find duplicate files."],
     ["hash", "Hash Tools", "hash", "Calculate and verify file hashes."],
+    ["archive-studio", "Archive Studio", "files", "Create, inspect and verify archives."],
     ["queue", "Operation Queue", "queue", "Monitor file operations."],
     ["history", "History", "history", "Review recorded operations."],
     ["recovery", "Recovery", "recovery", "Inspect and recover file operations."],
@@ -78,7 +79,7 @@ function selectPage(id) {
     byId("explorer-view").hidden = id !== "explorer";
     byId("settings-view").hidden = id !== "settings";
 
-    const toolPages = ["hash", "compare", "duplicates", "queue", "history", "recovery"];
+    const toolPages = ["hash", "compare", "duplicates", "archive-studio", "queue", "history", "recovery"];
 
     for (const page of toolPages) {
         byId(`${page}-view`).hidden = page !== id;

@@ -216,3 +216,122 @@ fn reports_corrupted_operation_record() {
 
     assert!(journal.entries().is_err());
 }
+
+#[test]
+fn archive_journal_preserves_multiple_inputs_after_reopen() {
+    let fixture = tempfile::tempdir().unwrap();
+
+    let inputs = vec![
+        fixture.path().join("first.txt"),
+        fixture.path().join("second.txt"),
+    ];
+
+    let destination = fixture.path().join("backup.zip");
+
+    let root = fixture.path().join("journal");
+
+    let id = {
+        let journal = Journal::open(&root).unwrap();
+
+        let id = journal
+            .begin_archive(OperationKind::ArchiveCreate, &inputs, Some(&destination))
+            .unwrap();
+
+        journal
+            .finish(
+                &id,
+                OperationOutcome::Completed,
+                None,
+                Some("Archive completed".into()),
+            )
+            .unwrap();
+
+        id
+    };
+
+    let journal = Journal::open(&root).unwrap();
+    let entry = journal.get(&id).unwrap();
+
+    assert_eq!(entry.start.kind, OperationKind::ArchiveCreate);
+    assert_eq!(entry.start.archive_inputs, inputs);
+    assert_eq!(entry.start.destination, Some(destination));
+
+    assert_eq!(entry.finish.unwrap().outcome, OperationOutcome::Completed);
+}
+
+#[test]
+fn archive_journal_preserves_unresolved_operations() {
+    let fixture = tempfile::tempdir().unwrap();
+
+    let journal = Journal::open(fixture.path()).unwrap();
+
+    let id = journal
+        .begin_archive(
+            OperationKind::ArchiveExtract,
+            &[fixture.path().join("backup.zip")],
+            Some(&fixture.path().join("output")),
+        )
+        .unwrap();
+
+    let unresolved = journal.unresolved().unwrap();
+
+    assert_eq!(unresolved.len(), 1);
+    assert_eq!(unresolved[0].start.id, id);
+    assert!(unresolved[0].unresolved());
+}
+
+#[test]
+fn archive_journal_rejects_invalid_records() {
+    let fixture = tempfile::tempdir().unwrap();
+    let journal = Journal::open(fixture.path()).unwrap();
+
+    assert!(
+        journal
+            .begin_archive(OperationKind::ArchiveCreate, &[], None,)
+            .is_err()
+    );
+
+    assert!(
+        journal
+            .begin_archive(
+                OperationKind::Copy,
+                &[fixture.path().join("source.txt")],
+                None,
+            )
+            .is_err()
+    );
+
+    let excessive = vec![fixture.path().join("source.txt"); 4097];
+
+    assert!(
+        journal
+            .begin_archive(OperationKind::ArchiveCreate, &excessive, None,)
+            .is_err()
+    );
+
+    assert!(journal.entries().unwrap().is_empty());
+}
+
+#[test]
+fn legacy_journal_records_remain_compatible() {
+    let fixture = tempfile::tempdir().unwrap();
+    let journal = Journal::open(fixture.path()).unwrap();
+
+    let id = journal
+        .begin(
+            OperationKind::Copy,
+            &fixture.path().join("source.txt"),
+            Some(&fixture.path().join("destination.txt")),
+            100,
+        )
+        .unwrap();
+
+    let raw = fs::read_to_string(fixture.path().join(format!("{id}.started.json"))).unwrap();
+
+    assert!(!raw.contains("archive_inputs"));
+
+    let record = journal.get(&id).unwrap();
+
+    assert!(record.start.archive_inputs.is_empty());
+    assert_eq!(record.start.kind, OperationKind::Copy);
+}

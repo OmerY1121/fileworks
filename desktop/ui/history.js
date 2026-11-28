@@ -6,6 +6,7 @@ let recoveryRunning = false;
 
 const recoveryLabels = {
     inspect: "Inspect operation",
+    "acknowledge-archive": "Acknowledge unresolved record",
     "undo-copy": "Undo copy",
     "undo-move": "Undo move",
     "undo-overwrite": "Undo overwrite",
@@ -44,7 +45,9 @@ function selectHistoryEntry(entry) {
     byId("recovery-context").textContent = [
         `Operation: ${entry.kind}`,
         `Status: ${entry.outcome}`,
-        `Source: ${entry.source}`,
+        ...(entry.archive_inputs?.length
+            ? entry.archive_inputs.map(path => `Input: ${path}`)
+            : [`Source: ${entry.source}`]),
         entry.destination
             ? `Destination: ${entry.destination}` : "",
         entry.backup
@@ -85,6 +88,8 @@ function renderHistory() {
             entry.kind,
             entry.outcome,
             entry.source,
+            ...(entry.archive_inputs || []),
+            entry.message || "",
             entry.destination || "",
             entry.backup || ""
         ].join(" ").toLowerCase().includes(query)
@@ -118,7 +123,9 @@ function renderHistory() {
         card.append(header);
 
         for (const line of [
-            entry.source,
+            ...(entry.archive_inputs?.length
+                ? entry.archive_inputs
+                : [entry.source]),
             entry.destination ? `→ ${entry.destination}` : "",
             entry.backup ? `Backup: ${entry.backup}` : "",
             new Date(entry.started_at * 1000).toLocaleString(),
@@ -176,6 +183,13 @@ byId("recovery-form").addEventListener("submit", async event => {
     if (action !== "inspect") {
         if (!byId("recovery-confirm").checked) return;
 
+        if (action === "acknowledge-archive"
+            && !window.confirm(
+                "Close this unresolved record without verifying the original operation? No user files will be changed."
+            )) {
+            return;
+        }
+
         if (queueRunning) {
             result.textContent =
                 "Finish the operation queue before starting recovery.";
@@ -208,10 +222,15 @@ byId("recovery-form").addEventListener("submit", async event => {
         );
 
         result.textContent =
-            `${response.completed ? "Completed" : "Incomplete"}\n\n` +
+            `${response.completed
+                ? action === "acknowledge-archive"
+                    ? "Record acknowledged"
+                    : "Completed"
+                : "Incomplete"}\n\n` +
             response.message;
 
-        if (action !== "inspect") {
+        if (action !== "inspect"
+            && action !== "acknowledge-archive") {
             await refreshExplorerPanels();
         }
 

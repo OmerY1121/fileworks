@@ -1,0 +1,328 @@
+(() => {
+    "use strict";
+
+    const operations = [
+        {
+            id: "create",
+            title: "Create Archive",
+            description: "Compress files and folders.",
+            symbol: "+"
+        },
+        {
+            id: "extract",
+            title: "Extract Archive",
+            description: "Extract archive contents safely.",
+            symbol: "↓"
+        },
+        {
+            id: "inspect",
+            title: "Archive Inspector",
+            description: "Explore files, sizes and integrity.",
+            symbol: "⌕"
+        },
+        {
+            id: "xray",
+            title: "Archive X-Ray",
+            description: "Analyze potential archive risks.",
+            symbol: "!"
+        },
+        {
+            id: "diff",
+            title: "Archive Diff",
+            description: "Compare archives and file contents.",
+            symbol: "⇄"
+        },
+        {
+            id: "verified",
+            title: "Verified Archive",
+            description: "Create and verify SHA-256 manifests.",
+            symbol: "✓"
+        },
+        {
+            id: "simulate",
+            title: "Extraction Simulator",
+            description: "Preview extraction without writing files.",
+            symbol: "◎"
+        },
+        {
+            id: "advise",
+            title: "Compression Advisor",
+            description: "Find suitable compression settings.",
+            symbol: "↘"
+        }
+    ];
+
+    const panels = new Map();
+    let mountedController = null;
+
+    function element(tag, className, text) {
+        const node = document.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+    }
+
+    function button(className, text, action) {
+        const node = element("button", className, text);
+
+        node.type = "button";
+        node.addEventListener("click", action);
+
+        return node;
+    }
+
+    function registerPanel(id, renderer) {
+        if (!operations.some(operation => operation.id === id)) {
+            throw new Error("Unknown archive panel");
+        }
+
+        if (typeof renderer !== "function") {
+            throw new TypeError("Invalid panel renderer");
+        }
+
+        panels.set(id, renderer);
+    }
+
+    function mount(root) {
+        if (!(root instanceof HTMLElement)) {
+            throw new TypeError("Invalid Archive Studio root");
+        }
+
+        const shell = element("section", "fw-archive-studio");
+
+        const header = element("header", "fw-archive-header");
+
+        const heading = element(
+            "h1",
+            "fw-archive-heading",
+            "Archive Studio"
+        );
+
+        const subtitle = element(
+            "p",
+            "fw-archive-muted",
+            "Create, inspect, compare and verify archives."
+        );
+
+        header.append(heading, subtitle);
+
+        const navigation = element(
+            "nav",
+            "fw-archive-navigation"
+        );
+
+        navigation.setAttribute(
+            "aria-label",
+            "Archive Studio operations"
+        );
+
+        const content = element(
+            "div",
+            "fw-archive-content"
+        );
+
+        const footer = element(
+            "footer",
+            "fw-archive-footer",
+            "Local processing · ZIP · TAR · TAR.GZ · GZIP"
+        );
+
+        let active = null;
+
+        const navigationButtons = new Map();
+        const panelBodies = new Map();
+
+        function updateNavigation() {
+            for (const [id, node] of navigationButtons) {
+                const selected = id === active;
+
+                node.classList.toggle("is-active", selected);
+
+                node.setAttribute(
+                    "aria-pressed",
+                    String(selected)
+                );
+            }
+        }
+
+        function showHome() {
+            active = null;
+
+            updateNavigation();
+
+            const grid = element(
+                "div",
+                "fw-archive-grid"
+            );
+
+            for (const operation of operations) {
+                const card = button(
+                    "fw-archive-card",
+                    "",
+                    () => open(operation.id)
+                );
+
+                const symbol = element(
+                    "span",
+                    "fw-archive-symbol",
+                    operation.symbol
+                );
+
+                symbol.setAttribute("aria-hidden", "true");
+
+                const title = element(
+                    "span",
+                    "fw-archive-card-title",
+                    operation.title
+                );
+
+                const description = element(
+                    "span",
+                    "fw-archive-muted",
+                    operation.description
+                );
+
+                card.append(symbol, title, description);
+                grid.append(card);
+            }
+
+            content.replaceChildren(grid);
+        }
+
+        function open(id) {
+            const operation = operations.find(
+                item => item.id === id
+            );
+
+            if (!operation) {
+                return false;
+            }
+
+            active = id;
+
+            updateNavigation();
+
+            const panel = element(
+                "section",
+                "fw-archive-panel"
+            );
+
+            const title = element(
+                "h2",
+                "fw-archive-panel-title",
+                operation.title
+            );
+
+            const back = button(
+                "fw-archive-back",
+                "← Overview",
+                showHome
+            );
+
+            const description = element(
+                "p",
+                "fw-archive-muted",
+                operation.description
+            );
+
+            const body = panelBodies.get(id) || element(
+                "div",
+                "fw-archive-panel-body"
+            );
+
+            panel.append(
+                back,
+                title,
+                description,
+                body
+            );
+
+            content.replaceChildren(panel);
+
+            const renderer = panels.get(id);
+
+            if (renderer && !panelBodies.has(id)) {
+                renderer(body);
+                panelBodies.set(id, body);
+            } else if (!renderer) {
+                body.append(
+                    element(
+                        "p",
+                        "fw-archive-placeholder",
+                        "This operation panel is under development."
+                    )
+                );
+            }
+
+            return true;
+        }
+
+        const overview = button(
+            "fw-archive-nav-button",
+            "Overview",
+            showHome
+        );
+
+        navigationButtons.set(null, overview);
+        navigation.append(overview);
+
+        for (const operation of operations) {
+            const node = button(
+                "fw-archive-nav-button",
+                operation.title,
+                () => open(operation.id)
+            );
+
+            navigationButtons.set(operation.id, node);
+            navigation.append(node);
+        }
+
+        shell.append(
+            header,
+            navigation,
+            content,
+            footer
+        );
+
+        root.replaceChildren(shell);
+
+        showHome();
+
+        mountedController = Object.freeze({
+            open,
+            showHome,
+            activeOperation: () => active
+        });
+
+        return mountedController;
+    }
+
+    globalThis.FileWorksArchiveStudio = Object.freeze({
+        mount,
+        registerPanel,
+        controller: () => mountedController,
+        operationIds: () => operations.map(item => item.id)
+    });
+})();
+
+
+(() => {
+    "use strict";
+
+    if (typeof document === "undefined") {
+        return;
+    }
+
+    const root = document.getElementById("archive-studio-view");
+
+    if (root) {
+        globalThis.FileWorksArchiveStudio.mount(root);
+    }
+})();

@@ -16,6 +16,7 @@ pub struct HistoryRow {
     kind: String,
     outcome: String,
     source: String,
+    archive_inputs: Vec<String>,
     destination: Option<String>,
     backup: Option<String>,
     started_at: u64,
@@ -56,6 +57,14 @@ fn existing_journal(path: &Path) -> Result<Option<Journal>, String> {
 
 fn available_actions(entry: &JournalEntry) -> Vec<&'static str> {
     let mut actions = vec!["inspect"];
+
+    if entry.start.kind.is_archive() {
+        if entry.unresolved() {
+            actions.push("acknowledge-archive");
+        }
+
+        return actions;
+    }
 
     if let Some(finish) = &entry.finish {
         match (entry.start.kind, &finish.outcome) {
@@ -113,6 +122,12 @@ fn read_history(path: &Path) -> Result<Vec<HistoryRow>, String> {
                             .map(|finish| format!("{:?}", finish.outcome))
                             .unwrap_or_else(|| "Unresolved".into()),
                         source: entry.start.source.to_string_lossy().into_owned(),
+                        archive_inputs: entry
+                            .start
+                            .archive_inputs
+                            .iter()
+                            .map(|path| path.to_string_lossy().into_owned())
+                            .collect(),
                         destination: entry
                             .start
                             .destination
@@ -180,7 +195,16 @@ fn apply_action(
     }
 
     if action == "inspect" {
-        let message = if entry.start.kind == OperationKind::Overwrite {
+        let message = if entry.unresolved() && entry.start.kind.is_archive() {
+            let report = recovery::inspect_archive_unresolved(&journal, id)
+                .map_err(|error| error.to_string())?;
+
+            format!(
+                "Archive operation outcome is unconfirmed.\n\
+                 Path inspection does not verify content integrity.\n\
+                 No files were modified.\n\n{report:#?}"
+            )
+        } else if entry.start.kind == OperationKind::Overwrite {
             format!(
                 "{:#?}",
                 overwrite_undo::inspect_overwrite(&journal, id)
@@ -203,6 +227,15 @@ fn apply_action(
         return Ok(ActionResult {
             completed: true,
             message,
+        });
+    }
+
+    if action == "acknowledge-archive" {
+        recovery::acknowledge_archive(&journal, id).map_err(|error| error.to_string())?;
+
+        return Ok(ActionResult {
+            completed: true,
+            message: "Record acknowledged. Original operation outcome remains unconfirmed. No user files were modified.".into(),
         });
     }
 
@@ -438,5 +471,141 @@ mod tests {
         assert!(source.exists());
         assert!(target.exists());
         assert_eq!(journal.entries().unwrap().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod archive_history_tests {
+    use super::*;
+
+    #[test]
+    fn displays_archive_history_without_unsafe_undo_actions() {
+        let fixture = tempfile::tempdir().unwrap();
+
+        let journal = Journal::open(fixture.path()).unwrap();
+
+        let inputs = vec![
+            fixture.path().join("first.txt"),
+            fixture.path().join("second.txt"),
+        ];
+
+        let destination = fixture.path().join("archive.zip");
+
+        let id = journal
+            .begin_archive(OperationKind::ArchiveCreate, &inputs, Some(&destination))
+            .unwrap();
+
+        journal
+            .finish(
+                &id,
+                OperationOutcome::Completed,
+                None,
+                Some("Archive completed".into()),
+            )
+            .unwrap();
+
+        let rows = read_history(fixture.path()).unwrap();
+
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].kind, "ArchiveCreate");
+        assert_eq!(rows[0].outcome, "Completed");
+        assert_eq!(rows[0].archive_inputs.len(), 2);
+        assert_eq!(rows[0].actions, vec!["inspect"]);
+    }
+}
+
+#[cfg(test)]
+mod archive_recovery_tests {
+    use super::*;
+
+    #[test]
+    fn exposes_safe_actions_for_unresolved_archives() {
+        let fixture = tempfile::tempdir().unwrap();
+
+        let journal = Journal::open(fixture.path()).unwrap();
+
+        let id = journal
+            .begin_archive(
+                OperationKind::ArchiveCreate,
+                &[fixture.path().join("source.txt")],
+                Some(&fixture.path().join("archive.zip")),
+            )
+            .unwrap();
+
+        let entry = journal.get(&id).unwrap();
+
+        assert_eq!(
+            available_actions(&entry),
+            vec!["inspect", "acknowledge-archive"]
+        );
+    }
+
+    #[test]
+    fn inspects_and_acknowledges_archive_records_safely() {
+        let fixture = tempfile::tempdir().unwrap();
+
+        let root = fixture.path().join("journal");
+        let source = fixture.path().join("source.txt");
+        let destination = fixture.path().join("archive.zip");
+
+        fs::write(&source, b"source").unwrap();
+        fs::write(&destination, b"unverified").unwrap();
+
+        let journal = Journal::open(&root).unwrap();
+
+        let id = journal
+            .begin_archive(
+                OperationKind::ArchiveCreate,
+                std::slice::from_ref(&source),
+                Some(&destination),
+            )
+            .unwrap();
+
+        let inspection = apply_action(&root, &id, "inspect", Path::new("")).unwrap();
+
+        assert!(inspection.completed);
+        assert!(inspection.message.contains("unconfirmed"));
+
+        assert!(inspection.message.contains("completion_verified: false"));
+
+        assert!(journal.get(&id).unwrap().unresolved());
+
+        let acknowledgement =
+            apply_action(&root, &id, "acknowledge-archive", Path::new("")).unwrap();
+
+        assert!(acknowledgement.completed);
+
+        let entry = journal.get(&id).unwrap();
+
+        assert_eq!(available_actions(&entry), vec!["inspect"]);
+
+        assert_eq!(entry.finish.unwrap().outcome, OperationOutcome::Unconfirmed);
+
+        assert_eq!(fs::read(source).unwrap(), b"source");
+
+        assert_eq!(fs::read(destination).unwrap(), b"unverified");
+
+        assert!(apply_action(&root, &id, "acknowledge-archive", Path::new(""),).is_err());
+    }
+
+    #[test]
+    fn rejects_unsafe_archive_undo_actions() {
+        let fixture = tempfile::tempdir().unwrap();
+
+        let journal = Journal::open(fixture.path()).unwrap();
+
+        let id = journal
+            .begin_archive(
+                OperationKind::ArchiveExtract,
+                &[fixture.path().join("archive.zip")],
+                Some(&fixture.path().join("output")),
+            )
+            .unwrap();
+
+        for action in ["undo-copy", "undo-move", "undo-overwrite", "finalize-move"] {
+            assert!(apply_action(fixture.path(), &id, action, Path::new(""),).is_err());
+        }
+
+        assert!(journal.get(&id).unwrap().unresolved());
     }
 }

@@ -1,0 +1,351 @@
+"use strict";
+
+const { test, expect } = require("../fixtures.cjs");
+const { installWorkspaceMock } = require("../workspace-mock.cjs");
+
+const source = "C:\\Documents\\data.txt";
+const second = "D:\\Backup\\data.txt";
+const folder = "D:\\Backup";
+
+const picker = (page, id) =>
+    page.locator(`[data-path-picker="${id}"]`);
+
+async function setup(page, selections) {
+    await installWorkspaceMock(page, selections);
+    await page.goto("/");
+
+    await expect(
+        page.locator("#connection")
+    ).toHaveText("Core connected");
+
+    await expect(
+        page.locator("#primary-panel .file-row")
+    ).toHaveCount(1);
+}
+
+async function navigate(page, id) {
+    await page.locator(
+        `#navigation [data-page="${id}"]`
+    ).click();
+
+    await expect(
+        page.locator(`#${id}-view`)
+    ).toBeVisible();
+}
+
+async function calls(page, command) {
+    return page.evaluate(command =>
+        window.__fwWorkspaceMock.calls.filter(
+            call => call.command === command
+        ),
+        command
+    );
+}
+
+async function chooseFileOperation(page, operation) {
+    await page.locator(
+        "#primary-panel .file-row"
+    ).first().click();
+
+    await page.locator(
+        `[data-file-operation="${operation}"]`
+    ).click();
+
+    await expect(
+        page.locator("#operation-dialog")
+    ).toBeVisible();
+}
+
+test("hashes a file selected through Browse", async ({ page }) => {
+    await setup(page, [source]);
+    await navigate(page, "hash");
+
+    await picker(page, "hash-path").click();
+
+    await expect(
+        page.locator("#hash-path")
+    ).toHaveValue(source);
+
+    await page.getByRole("button", {
+        name: "Calculate hash",
+        exact: true
+    }).click();
+
+    await expect(
+        page.locator("#hash-result")
+    ).toContainText("ab".repeat(32));
+
+    const requests = await calls(page, "calculate_file_hash");
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].args.path).toBe(source);
+});
+
+test("compares two independently selected files", async ({ page }) => {
+    await setup(page, [source, second]);
+    await navigate(page, "compare");
+
+    await picker(page, "compare-first").click();
+    await picker(page, "compare-second").click();
+
+    await expect(
+        page.locator("#compare-first")
+    ).toHaveValue(source);
+
+    await expect(
+        page.locator("#compare-second")
+    ).toHaveValue(second);
+
+    await page.getByRole("button", {
+        name: "Compare files",
+        exact: true
+    }).click();
+
+    await expect(
+        page.locator("#compare-result")
+    ).toContainText("IDENTICAL");
+
+    const requests = await calls(
+        page, "compare_file_contents"
+    );
+
+    expect(requests[0].args).toEqual({
+        first: source,
+        second
+    });
+});
+
+test("selects a directory for duplicate scanning", async ({ page }) => {
+    await setup(page, [folder]);
+    await navigate(page, "duplicates");
+
+    await picker(page, "duplicates-root").click();
+
+    await expect(
+        page.locator("#duplicates-root")
+    ).toHaveValue(folder);
+
+    await page.getByRole("button", {
+        name: "Scan for duplicates"
+    }).click();
+
+    await expect(
+        page.locator("#duplicates-result")
+    ).toContainText("Scanned files: 2");
+
+    const requests = await calls(page, "scan_duplicates");
+
+    expect(requests[0].args.root).toBe(folder);
+
+    const selected = await page.evaluate(
+        () => window.__fwWorkspaceMock.pickers[0]
+    );
+
+    expect(selected.options.directory).toBe(true);
+});
+
+test("navigates both Explorer panels independently", async ({ page }) => {
+    const primary = "D:\\Work";
+    const secondary = "E:\\Backup";
+
+    await setup(page, [primary, secondary]);
+
+    await picker(page, "explorer-primary").click();
+
+    await expect(
+        page.locator("#primary-panel .path-input")
+    ).toHaveValue(primary);
+
+    await page.locator("#dual-toggle").click();
+
+    await expect(
+        page.locator("#secondary-panel")
+    ).toBeVisible();
+
+    await picker(page, "explorer-secondary").click();
+
+    await expect(
+        page.locator("#secondary-panel .path-input")
+    ).toHaveValue(secondary);
+
+    await expect(
+        page.locator("#primary-panel .path-input")
+    ).toHaveValue(primary);
+});
+
+for (const operation of ["copy", "move"]) {
+    test(`selects ${operation} destination without starting operation`,
+        async ({ page }) => {
+            await setup(page, [folder]);
+
+            await chooseFileOperation(page, operation);
+
+            await picker(
+                page, "operation-destination"
+            ).click();
+
+            await expect(
+                page.locator("#operation-destination")
+            ).toHaveValue(second);
+
+            await expect(
+                page.locator("#operation-dialog")
+            ).toBeVisible();
+
+            // Selecting a path is not confirmation.
+            const unexpected = await page.evaluate(() =>
+                window.__fwWorkspaceMock.calls.filter(call =>
+                    ![
+                        "app_version",
+                        "home_directory",
+                        "startup_location",
+                        "list_directory",
+                        "list_operation_history",
+                        "recycle_supported"
+                    ].includes(call.command)
+                )
+            );
+
+            expect(unexpected).toEqual([]);
+        }
+    );
+}
+
+test("keeps rename restricted to manual new path entry", async ({ page }) => {
+    await setup(page, []);
+
+    await chooseFileOperation(page, "rename");
+
+    await expect(
+        picker(page, "operation-destination")
+    ).toBeDisabled();
+
+    await expect(
+        page.locator("#operation-destination")
+    ).toHaveValue(source);
+});
+
+test("selects a backup path without executing overwrite", async ({ page }) => {
+    const backup = "D:\\Backup\\data-backup.txt";
+
+    await setup(page, [folder, backup]);
+
+    await chooseFileOperation(page, "copy");
+
+    await picker(page, "operation-destination").click();
+
+    await page.locator(
+        "#copy-conflict-policy"
+    ).selectOption("overwrite");
+
+    await picker(page, "copy-backup-path").click();
+
+    await expect(
+        page.locator("#copy-backup-path")
+    ).toHaveValue(backup);
+
+    const selections = await page.evaluate(
+        () => window.__fwWorkspaceMock.pickers
+    );
+
+    expect(selections[1].command).toBe("save");
+
+    await expect(
+        page.locator("#operation-dialog")
+    ).toBeVisible();
+});
+
+test("selects recovery target without bypassing confirmation", async ({ page }) => {
+    const target = "D:\\Backup\\retained.txt";
+
+    await setup(page, [target]);
+    await navigate(page, "history");
+
+    await page.locator(".history-item").first()
+        .getByRole("button").click();
+
+    await expect(
+        page.locator("#recovery-view")
+    ).toBeVisible();
+
+    await page.locator("#recovery-action")
+        .selectOption("undo-copy");
+
+    await picker(page, "recovery-target").click();
+
+    await expect(
+        page.locator("#recovery-target")
+    ).toHaveValue(target);
+
+    await expect(
+        page.locator("#recovery-confirm")
+    ).not.toBeChecked();
+
+    await expect(
+        page.locator("#execute-recovery")
+    ).toBeDisabled();
+
+    expect(await calls(page, "run_history_action"))
+        .toHaveLength(0);
+});
+
+test("preserves paths after picker cancellation and failure", async ({ page }) => {
+    await setup(page, [
+        null,
+        { error: "Dialog unavailable" }
+    ]);
+
+    await navigate(page, "hash");
+
+    const input = page.locator("#hash-path");
+
+    await input.fill(source);
+
+    await picker(page, "hash-path").click();
+
+    await expect(input).toHaveValue(source);
+
+    await picker(page, "hash-path").click();
+
+    await expect(
+        page.locator("#hash-view .fw-picker-status")
+    ).toContainText("Dialog unavailable");
+
+    await expect(input).toHaveValue(source);
+
+    await expect(
+        picker(page, "hash-path")
+    ).toBeEnabled();
+});
+
+test("keeps existing navigation and browser preview functional", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(
+        page.locator("[data-path-picker]")
+    ).toHaveCount(9);
+
+    for (const id of [
+        "compare",
+        "duplicates",
+        "hash",
+        "archive-studio",
+        "queue",
+        "history",
+        "recovery",
+        "settings",
+        "explorer"
+    ]) {
+        await navigate(page, id);
+    }
+
+    await navigate(page, "hash");
+
+    await expect(
+        picker(page, "hash-path")
+    ).toBeDisabled();
+
+    await expect(
+        page.locator("#hash-path")
+    ).toBeVisible();
+});

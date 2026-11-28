@@ -885,3 +885,34 @@ p {
 .settings-card h2 {
     margin-top: 0;
 }
+
+.fw-picker-row {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.fw-picker-row > input {
+    flex: 1;
+    min-width: 120px;
+}
+
+[data-path-picker] {
+    flex-shrink: 0;
+}
+
+.path-form {
+    flex-wrap: wrap;
+}
+
+.fw-picker-status {
+    display: block;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    color: var(--text);
+}
+
+.fw-picker-status[hidden] {
+    display: none;
+}

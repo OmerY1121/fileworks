@@ -18,6 +18,36 @@ pub enum OperationKind {
     Overwrite,
     Undo,
     Trash,
+    ArchiveCreate,
+    ArchiveExtract,
+    ArchiveInspect,
+    ArchiveVerify,
+    ArchiveHash,
+    ArchiveDiff,
+    ArchiveXray,
+    ArchiveManifestCreate,
+    ArchiveManifestVerify,
+    ArchiveSimulate,
+    ArchiveAdvise,
+}
+
+impl OperationKind {
+    pub fn is_archive(self) -> bool {
+        matches!(
+            self,
+            Self::ArchiveCreate
+                | Self::ArchiveExtract
+                | Self::ArchiveInspect
+                | Self::ArchiveVerify
+                | Self::ArchiveHash
+                | Self::ArchiveDiff
+                | Self::ArchiveXray
+                | Self::ArchiveManifestCreate
+                | Self::ArchiveManifestVerify
+                | Self::ArchiveSimulate
+                | Self::ArchiveAdvise
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,6 +58,7 @@ pub enum OperationOutcome {
     Cancelled,
     SourceRetained,
     Partial,
+    Unconfirmed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +69,9 @@ pub struct OperationStart {
     pub destination: Option<PathBuf>,
     pub bytes: u64,
     pub started_at: u64,
+
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub archive_inputs: Vec<PathBuf>,
 
     #[serde(default)]
     pub fingerprint: Option<super::identity::FileFingerprint>,
@@ -232,6 +266,70 @@ impl Journal {
         fingerprint: Option<super::identity::FileFingerprint>,
         backup: Option<&Path>,
     ) -> io::Result<String> {
+        self.persist_start(OperationStart {
+            id: String::new(),
+            kind,
+            source: std::path::absolute(source)?,
+            destination: destination.map(std::path::absolute).transpose()?,
+            bytes,
+            started_at: timestamp()?,
+            backup: backup.map(std::path::absolute).transpose()?,
+            fingerprint,
+            archive_inputs: Vec::new(),
+        })
+    }
+
+    pub fn begin_archive(
+        &self,
+        kind: OperationKind,
+        inputs: &[PathBuf],
+        destination: Option<&Path>,
+    ) -> io::Result<String> {
+        if !kind.is_archive() || inputs.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Invalid archive journal record",
+            ));
+        }
+
+        if inputs.len() > 4096 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Too many archive input paths",
+            ));
+        }
+
+        let archive_inputs = inputs
+            .iter()
+            .map(std::path::absolute)
+            .collect::<io::Result<Vec<_>>>()?;
+
+        let path_bytes: usize = archive_inputs
+            .iter()
+            .map(|path| path.as_os_str().as_encoded_bytes().len())
+            .sum();
+
+        if path_bytes > 1024 * 1024 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Archive input path limit exceeded",
+            ));
+        }
+
+        self.persist_start(OperationStart {
+            id: String::new(),
+            kind,
+            source: archive_inputs[0].clone(),
+            destination: destination.map(std::path::absolute).transpose()?,
+            bytes: 0,
+            started_at: timestamp()?,
+            backup: None,
+            fingerprint: None,
+            archive_inputs,
+        })
+    }
+
+    fn persist_start(&self, mut record: OperationStart) -> io::Result<String> {
         super::operations::validate_parent(&self.root)?;
 
         let temporary = tempfile::Builder::new()
@@ -249,16 +347,7 @@ impl Journal {
 
         validate_id(&id)?;
 
-        let record = OperationStart {
-            id: id.clone(),
-            kind,
-            source: std::path::absolute(source)?,
-            destination: destination.map(std::path::absolute).transpose()?,
-            bytes,
-            started_at: timestamp()?,
-            backup: backup.map(std::path::absolute).transpose()?,
-            fingerprint,
-        };
+        record.id = id.clone();
 
         persist_json(temporary, &self.start_path(&id), &record)?;
 

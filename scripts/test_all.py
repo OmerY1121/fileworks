@@ -1,4 +1,5 @@
 import re
+from time import perf_counter
 import subprocess
 from pathlib import Path
 
@@ -23,6 +24,7 @@ FIELDS = (
 
 
 def run_suite(name, command):
+    start = perf_counter()
     print(f"\n{'=' * 48}", flush=True)
     print(f"FILEWORKS {name.upper()} TESTS", flush=True)
     print(f"{'=' * 48}\n", flush=True)
@@ -66,6 +68,7 @@ def run_suite(name, command):
         and totals["failed"] == 0
     )
 
+    totals["elapsed"] = perf_counter() - start
     return totals
 
 
@@ -106,6 +109,10 @@ for key, label in [
         f"{combined:>10}"
     )
 
+print("=" * 48)
+print(f"Core time    : {core['elapsed']:.2f}s")
+print(f"Desktop time : {desktop['elapsed']:.2f}s")
+print(f"Total time   : {core['elapsed'] + desktop['elapsed']:.2f}s")
 print("=" * 48)
 print("CORE:    " + ("PASSED" if core["success"] else "FAILED"))
 print("DESKTOP: " + ("PASSED" if desktop["success"] else "FAILED"))

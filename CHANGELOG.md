@@ -1,5 +1,74 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- Archive Studio desktop workspace.
+- ZIP, TAR, TAR.GZ and GZIP support.
+- Archive creation and extraction.
+- Archive inspection and integrity verification.
+- Content hashing and deep archive comparison.
+- Archive manifest generation and verification.
+- Archive X-Ray safety analysis.
+- Extraction simulation.
+- Compression recommendations.
+- Archive CLI with structured exit codes.
+- Archive operation progress and cancellation.
+- Archive integration with the operation queue and history.
+- Native file and directory selection dialogs.
+- Dedicated archive explorer and report interfaces.
+
+### Security
+
+- Archive path traversal protection.
+- Unsafe filename and symbolic link validation.
+- Archive entry and size limits.
+- Source identity verification.
+- No-overwrite archive publication.
+- Cross-process archive operation locking.
+- Temporary output cleanup on failure.
+- Minimum disk-space reserve.
+- Consistent cancellation and history outcomes.
+- Restricted native dialog permissions.
+
+### Improved
+
+- Large archive report memory handling.
+- Bounded completed operation queue.
+- Buffered archive processing.
+- Progress reporting during finalization.
+- Preservation of original filesystem paths.
+- Archive report pagination.
+- Parallel GUI validation in CI.
+- npm dependency caching.
+- Direct release binary verification.
+- CI validation timing summaries.
+
+### Testing
+
+- Archive unit and integration tests.
+- Archive CLI end-to-end tests.
+- Security and cancellation regression tests.
+- Disk-space protection tests.
+- JavaScript unit tests.
+- Python frontend validation.
+- Playwright GUI regression tests.
+- Linux and Windows CI validation.
+
+### Known limitations
+
+- Real Windows desktop runtime validation is pending.
+- Recycle Bin integration remains disabled.
+- Encrypted archives and additional archive formats
+  are not supported.
+- External filesystem changes cannot be fully prevented.
+- Archive reports are not fully streamed.
+- Windows executables remain unsigned.
+
+This is a development prerelease.
+
+
 ## 0.4.1
 
 ### Fixed

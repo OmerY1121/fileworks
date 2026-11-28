@@ -1,0 +1,15 @@
+{
+  "name": "fileworks-gui-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FileWorks browser-based GUI regression tests",
+  "scripts": {
+    "test": "playwright test",
+    "test:list": "playwright test --list",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

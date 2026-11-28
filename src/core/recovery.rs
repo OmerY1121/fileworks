@@ -1,3 +1,10 @@
+mod archive;
+
+pub use archive::{
+    ArchivePathReport, ArchivePathState, ArchiveRecoveryReport, acknowledge_archive,
+    inspect_archive_unresolved,
+};
+
 use super::hashing::{HashAlgorithm, hash_reader, open_checked, verify_checked};
 use super::journal::{Journal, OperationKind};
 use std::fs;

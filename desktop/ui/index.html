@@ -6,12 +6,21 @@
           content="width=device-width, initial-scale=1">
     <title>FileWorks</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="archive_studio.css">
+    <script src="archive_studio.js" defer></script>
+    <script src="archive_progress.js" defer></script>
+    <script src="archive_forms.js" defer></script>
+    <script src="archive_basic.js" defer></script>
+    <script src="archive_advanced.js" defer></script>
     <script src="app.js" defer></script>
     <script src="explorer.js" defer></script>
+    <script src="archive_explorer.js" defer></script>
     <script src="file_ops.js" defer></script>
+    <script src="archive_queue.js" defer></script>
     <script src="tools.js" defer></script>
     <script src="history.js" defer></script>
     <script src="recycle.js" defer></script>
+    <script src="path_pickers.js" defer></script>
 </head>
 <body>
     <div class="app-shell">
@@ -28,7 +37,7 @@
             <nav id="navigation" aria-label="Workspace"></nav>
 
             <div class="sidebar-footer">
-                <span id="version">v0.4.1</span>
+                <span id="version">v0.5.0</span>
                 <small id="connection">Connecting...</small>
             </div>
         </aside>
@@ -283,6 +292,9 @@
     </div>
 </section>
 
+<section id="archive-studio-view" class="tool-view" hidden>
+</section>
+
 <section id="queue-view" class="tool-view" hidden>
     <div class="tool-card">
         <div class="tool-result-header">
@@ -425,7 +437,7 @@
 
     <div class="settings-card">
         <h2>About FileWorks</h2>
-        <p>Version 0.4.1</p>
+        <p>Version 0.5.0</p>
         <p>Local-first file management and automation.</p>
         <p>Development release. Use test files until platform validation is complete.</p>
     </div>

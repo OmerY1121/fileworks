@@ -5,7 +5,7 @@ under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.4.1
+0.5.0
 
 ## Features
 
@@ -110,3 +110,29 @@ Run `python3 scripts/check_all.py` to validate both packages.
 - Windows GUI runtime validation remains pending.
 - Desktop operations sharing the same journal are protected by a process lock. External applications and CLI operations are not covered.
 - Windows executables are unsigned.
+
+## Archive Studio
+
+Archive Studio provides local archive management through
+the desktop application and CLI.
+
+Supported formats:
+
+- ZIP
+- TAR
+- TAR.GZ
+- GZIP
+
+Features:
+
+- Archive creation and extraction
+- Inspection and integrity verification
+- Content hashing and archive comparison
+- Manifest creation and verification
+- Archive X-Ray safety analysis
+- Extraction simulation
+- Compression recommendations
+- Operation progress and cancellation
+
+See [Archive Studio documentation](docs/archive-studio.md)
+for usage, safety controls and limitations.

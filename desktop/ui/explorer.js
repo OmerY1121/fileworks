@@ -53,9 +53,9 @@ class ExplorerPanel {
             .addEventListener("submit", event => {
                 event.preventDefault();
 
-                const path = this.input.value.trim();
+                const path = this.input.value;
 
-                if (path) this.navigate(path);
+                if (path.trim()) this.navigate(path);
             });
 
         this.button("back").addEventListener("click", () => {
@@ -276,7 +276,52 @@ class ExplorerPanel {
                 this.openSelected();
             });
 
+            row.addEventListener("contextmenu", event => {
+                const integration = globalThis.FileWorksArchiveExplorer;
+
+                if (!integration
+                    || this.busy
+                    || !integration.validEntry(entry)) {
+                    return;
+                }
+
+                event.preventDefault();
+
+                this.select(entry, row);
+
+                integration.openMenu(
+                    this,
+                    row,
+                    event.clientX,
+                    event.clientY
+                );
+            });
+
+
             row.addEventListener("keydown", event => {
+                if (event.key === "ContextMenu"
+                    || (event.shiftKey && event.key === "F10")) {
+                    const integration =
+                        globalThis.FileWorksArchiveExplorer;
+
+                    if (!integration
+                        || this.busy
+                        || !integration.validEntry(entry)) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    this.select(entry, row);
+
+                    const bounds = row.getBoundingClientRect();
+
+                    integration.openMenu(
+                        this, row, bounds.left, bounds.bottom
+                    );
+
+                    return;
+                }
+
                 if (event.key === "Enter") {
                     event.preventDefault();
                     this.select(entry, row);

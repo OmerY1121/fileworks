@@ -25,6 +25,10 @@ jobs:
     name: Validate (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
 
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+
     strategy:
       fail-fast: false
       matrix:
@@ -33,23 +37,24 @@ jobs:
           - windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
 
       - name: Rust toolchain
         run: |
-          rustup update stable
+          rustup update stable --no-self-update
           rustup default stable
           rustup component add rustfmt clippy
 
       - name: Restore validation Rust cache
+        id: validation_cache
         uses: Swatinem/rust-cache@v2
         with:
           key: desktop-validation
@@ -57,6 +62,10 @@ jobs:
             . -> target
             desktop/src-tauri -> target
           cache-on-failure: "false"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Report validation cache status
+        run: echo "Exact cache hit = ${{ steps.validation_cache.outputs.cache-hit }}"
 
       - name: Linux desktop dependencies
         if: runner.os == 'Linux'
@@ -71,16 +80,24 @@ jobs:
             patchelf
 
       - name: Validate all code and tests
-        run: python scripts/check_all.py
+        run: python scripts/check_all.py --ci
 
       - name: Build Core release binary
         run: cargo build --locked --release
 
       - name: Verify CLI version
-        run: cargo run --locked --release -- --version
+        shell: pwsh
+        run: |
+          $binary = if ($IsWindows) { "target/release/fileworks.exe" } else { "target/release/fileworks" }
+          & "./$binary" --version
+          exit $LASTEXITCODE
 
       - name: Verify CLI scanner
-        run: cargo run --locked --release -- scan src --ext rs --list
+        shell: pwsh
+        run: |
+          $binary = if ($IsWindows) { "target/release/fileworks.exe" } else { "target/release/fileworks" }
+          & "./$binary" scan src --ext rs --list
+          exit $LASTEXITCODE
 
       - name: Validate Explorer PowerShell syntax
         if: runner.os == 'Windows'
@@ -100,22 +117,72 @@ jobs:
             exit 1
           }
 
+  gui-tests:
+    name: GUI tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+          - windows-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/gui-tests/package-lock.json
+
+      - name: Install GUI test dependencies
+        working-directory: desktop/gui-tests
+        run: npm ci
+
+      - name: Install Chromium and Linux dependencies
+        if: runner.os == 'Linux'
+        working-directory: desktop/gui-tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Chromium on Windows
+        if: runner.os == 'Windows'
+        working-directory: desktop/gui-tests
+        run: npx playwright install chromium
+
+      - name: Run Playwright GUI regression tests
+        working-directory: desktop/gui-tests
+        run: npm test
+
+      - name: Upload GUI test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: gui-diagnostics-${{ matrix.os }}
+          path: |
+            desktop/gui-tests/playwright-report/
+            desktop/gui-tests/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   package-windows:
     if: github.event_name != 'pull_request'
     name: Windows x64 Installer
-    needs: validate
+    needs: [validate, gui-tests]
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Rust toolchain
         run: |
-          rustup update stable
+          rustup update stable --no-self-update
           rustup default stable
           rustup target add x86_64-pc-windows-msvc
 
       - name: Restore Windows release cache
+        id: release_cache
         uses: Swatinem/rust-cache@v2
         with:
           key: desktop-release-x64
@@ -123,8 +190,11 @@ jobs:
             desktop/src-tauri -> target
           cache-on-failure: "false"
 
+      - name: Report release cache status
+        run: echo "Exact cache hit = ${{ steps.release_cache.outputs.cache-hit }}"
+
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -178,7 +248,7 @@ jobs:
             "$hash  $($_.Name)"
           } | Set-Content dist/SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: FileWorks-Windows-x64
           path: dist/

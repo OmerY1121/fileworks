@@ -148,7 +148,9 @@ function createJobElement(job) {
     header.className = "queue-item-header";
 
     const title = document.createElement("strong");
-    title.textContent = job.action.toUpperCase();
+    title.textContent = job.archive
+        ? job.label
+        : job.action.toUpperCase();
 
     const cancel = document.createElement("button");
     cancel.textContent = "Cancel";
@@ -163,6 +165,10 @@ function createJobElement(job) {
         `${job.source} → ${job.destination}` +
         (job.action === "copy" ? ` · ${job.policy}` : "") +
         (job.backup ? ` · Backup: ${job.backup}` : "");
+
+    if (job.archive) {
+        paths.textContent = job.source;
+    }
 
     const bar = document.createElement("progress");
     bar.className = "queue-progress";
@@ -184,6 +190,11 @@ function createJobElement(job) {
 }
 
 function updateJob(job) {
+    if (job.archive) {
+        globalThis.FileWorksArchiveQueue.update(job);
+        return;
+    }
+
     job.element.dataset.state = job.state;
 
     job.bar.hidden =
@@ -242,10 +253,19 @@ function updateJob(job) {
 }
 
 async function cancelJob(job) {
+    if (job.archive) {
+        return globalThis.FileWorksArchiveQueue.cancel(job);
+    }
+
     if (job.state === "queued") {
         job.state = "cancelled";
         job.message = "Cancelled before execution";
         updateJob(job);
+
+        globalThis.FileWorksArchiveQueue.pruneFinished(
+            operationQueue
+        );
+
         return;
     }
 
@@ -278,6 +298,10 @@ async function cancelJob(job) {
 }
 
 async function executeJob(job) {
+    if (job.archive) {
+        return globalThis.FileWorksArchiveQueue.execute(job);
+    }
+
     job.state = "running";
     job.message = job.policy === "overwrite"
         ? "Preparing backup-based overwrite (not cancellable)..."
@@ -360,6 +384,10 @@ async function runQueue() {
             if (!job) break;
 
             await executeJob(job);
+
+            globalThis.FileWorksArchiveQueue.pruneFinished(
+                operationQueue
+            );
         }
     } finally {
         queueRunning = false;

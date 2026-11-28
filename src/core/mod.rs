@@ -32,3 +32,5 @@ pub mod conflicts;
 pub mod move_finalize;
 
 pub mod directory_move;
+
+pub mod archive;

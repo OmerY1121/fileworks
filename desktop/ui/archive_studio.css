@@ -1,0 +1,530 @@
+.fw-archive-studio {
+    --fw-archive-accent: var(--accent, #397ed1);
+    --fw-archive-border: var(--border, #80808040);
+    --fw-archive-surface: var(--surface, transparent);
+
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    padding: 20px;
+    color: inherit;
+}
+
+.fw-archive-header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fw-archive-heading {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 600;
+}
+
+.fw-archive-muted {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    opacity: 0.75;
+}
+
+.fw-archive-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--fw-archive-border);
+}
+
+.fw-archive-nav-button,
+.fw-archive-back {
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.fw-archive-nav-button {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.fw-archive-nav-button:hover,
+.fw-archive-back:hover {
+    background: #80808014;
+}
+
+.fw-archive-nav-button.is-active {
+    color: var(--fw-archive-accent);
+    border-color: var(--fw-archive-accent);
+    background: #397ed112;
+}
+
+.fw-archive-content {
+    min-width: 0;
+}
+
+.fw-archive-grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+}
+
+.fw-archive-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    min-height: 138px;
+    padding: 18px;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 10px;
+    background: var(--fw-archive-surface);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background 120ms ease,
+        border-color 120ms ease;
+}
+
+.fw-archive-card:hover {
+    border-color: var(--fw-archive-accent);
+    background: #397ed10d;
+}
+
+.fw-archive-card:focus-visible,
+.fw-archive-nav-button:focus-visible,
+.fw-archive-back:focus-visible {
+    outline: 2px solid var(--fw-archive-accent);
+    outline-offset: 3px;
+}
+
+.fw-archive-symbol {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #397ed11a;
+    color: var(--fw-archive-accent);
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.fw-archive-card-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.fw-archive-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 10px;
+}
+
+.fw-archive-panel-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.fw-archive-panel-body {
+    min-width: 0;
+}
+
+.fw-archive-back {
+    align-self: flex-start;
+    color: var(--fw-archive-accent);
+    font-size: 12px;
+}
+
+.fw-archive-placeholder {
+    padding: 20px;
+    border: 1px dashed var(--fw-archive-border);
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0.65;
+}
+
+.fw-archive-footer {
+    padding-top: 12px;
+    border-top: 1px solid var(--fw-archive-border);
+    font-size: 11px;
+    opacity: 0.65;
+}
+
+@media (max-width: 600px) {
+    .fw-archive-studio {
+        padding: 12px;
+        gap: 14px;
+    }
+
+    .fw-archive-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fw-archive-card {
+        transition: none;
+    }
+}
+
+.fw-archive-form,
+.fw-archive-field-group,
+.fw-archive-field,
+.fw-archive-result {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.fw-archive-field {
+    gap: 6px;
+}
+
+.fw-archive-label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.fw-archive-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 6px;
+    background: var(--fw-archive-surface);
+    color: inherit;
+    font: inherit;
+}
+
+textarea.fw-archive-input {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.fw-archive-input:focus {
+    outline: 2px solid var(--fw-archive-accent);
+    outline-offset: 1px;
+}
+
+.fw-archive-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.fw-archive-action,
+.fw-archive-primary {
+    padding: 9px 14px;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.fw-archive-primary {
+    align-self: flex-start;
+    background: var(--fw-archive-accent);
+    border-color: var(--fw-archive-accent);
+    color: #fff;
+    font-weight: 600;
+}
+
+.fw-archive-action:hover:not(:disabled) {
+    border-color: var(--fw-archive-accent);
+}
+
+.fw-archive-action:disabled,
+.fw-archive-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.fw-archive-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.fw-archive-message {
+    margin: 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.fw-archive-result:not(:empty) {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--fw-archive-border);
+}
+
+.fw-archive-summary {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    gap: 10px;
+    margin: 0;
+}
+
+.fw-archive-summary-item {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 8px;
+}
+
+.fw-archive-summary-item dd {
+    margin: 5px 0 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.fw-archive-table-wrap {
+    max-width: 100%;
+    max-height: 520px;
+    overflow: auto;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 8px;
+}
+
+.fw-archive-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    text-align: left;
+}
+
+.fw-archive-table th,
+.fw-archive-table td {
+    padding: 10px;
+    border-bottom: 1px solid var(--fw-archive-border);
+    overflow-wrap: anywhere;
+}
+
+.fw-archive-table th {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.fw-archive-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.fw-archive-table tbody tr:hover {
+    background: #8080800d;
+}
+
+.fw-archive-finding {
+    padding: 14px;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.fw-archive-finding h3 {
+    margin: 0 0 8px;
+    font-size: 14px;
+}
+
+.fw-archive-finding ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+    font-size: 12px;
+}
+
+.fw-archive-subsection {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    margin-top: 16px;
+    padding: 18px;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 8px;
+}
+
+.fw-archive-subsection h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.fw-archive-filtered-table {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.fw-archive-outcome {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--fw-archive-border);
+    border-inline-start-width: 3px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.fw-archive-outcome[data-state="success"] {
+    border-inline-start-color: #468b73;
+}
+
+.fw-archive-outcome[data-state="warning"] {
+    border-inline-start-color: #d49b46;
+}
+
+.fw-archive-savings {
+    width: 100%;
+    height: 16px;
+    accent-color: var(--fw-archive-accent);
+}
+
+.fw-archive-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--fw-archive-border);
+    border-radius: 8px;
+}
+
+.fw-archive-progress[hidden],
+.fw-archive-progress [hidden] {
+    display: none;
+}
+
+.fw-archive-progress h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.fw-archive-progress-status {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--fw-archive-accent);
+}
+
+.fw-archive-progress-bar {
+    width: 100%;
+    height: 12px;
+    accent-color: var(--fw-archive-accent);
+}
+
+.fw-archive-progress-details {
+    min-width: 0;
+}
+
+.fw-archive-cancel {
+    align-self: flex-start;
+    border-color: #c94f4f;
+    color: #c94f4f;
+}
+
+.fw-archive-cancel:hover:not(:disabled) {
+    background: #c94f4f12;
+    border-color: #c94f4f;
+}
+
+.fw-explorer-archive-menu {
+    position: fixed;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 220px;
+    max-width: calc(100vw - 8px);
+    max-height: calc(100vh - 8px);
+    overflow: auto;
+    padding: 6px;
+    border: 1px solid var(--border, #80808066);
+    border-radius: 8px;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: 0 8px 24px #00000030;
+}
+
+.fw-explorer-archive-menu button {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.fw-explorer-archive-menu button:hover,
+.fw-explorer-archive-menu button:focus-visible {
+    background: #397ed118;
+    border-color: #397ed1;
+    outline: none;
+}
+
+.fw-explorer-archive-action {
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+.fw-explorer-archive-action:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.queue-item .queue-path {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.queue-item .queue-detail {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.queue-item .queue-progress {
+    accent-color: var(--fw-archive-accent, #397ed1);
+}
+
+.history-item p {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.history-item[data-outcome="Unconfirmed"] {
+    border-inline-start: 3px solid #d49b46;
+}
+
+#recovery-result {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}

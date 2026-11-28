@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 from collections import Counter
@@ -8,12 +9,20 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "desktop/ui"
 
 SCRIPT_ORDER = [
+    "archive_studio.js",
+    "archive_progress.js",
+    "archive_forms.js",
+    "archive_basic.js",
+    "archive_advanced.js",
     "app.js",
     "explorer.js",
+    "archive_explorer.js",
     "file_ops.js",
+    "archive_queue.js",
     "tools.js",
     "history.js",
     "recycle.js",
+    "path_pickers.js",
 ]
 
 
@@ -116,7 +125,7 @@ def validate(html, scripts):
         )
 
         expected = {
-            "hash", "compare", "duplicates",
+            "hash", "compare", "duplicates", "archive-studio",
             "queue", "history", "recovery"
         }
 
@@ -231,6 +240,77 @@ class FrontendTests(unittest.TestCase):
         self.assertIn(
             "Incomplete tool navigation",
             validate(self.html, scripts)
+        )
+
+
+
+    def test_native_dialog_permissions_are_minimal(self):
+        capabilities = ROOT / "desktop/src-tauri/capabilities"
+
+        dialogs = [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted(capabilities.glob("*.json"))
+        ]
+
+        matches = [
+            item for item in dialogs
+            if item.get("identifier") == "archive-dialog"
+        ]
+
+        self.assertEqual(len(matches), 1)
+
+        capability = matches[0]
+
+        self.assertEqual(capability["windows"], ["main"])
+
+        self.assertCountEqual(
+            capability["permissions"],
+            [
+                "dialog:allow-open",
+                "dialog:allow-save",
+            ],
+        )
+
+        self.assertNotIn("remote", capability)
+
+        for item in dialogs:
+            if item.get("identifier") == "archive-dialog":
+                continue
+
+            permissions = item.get("permissions", [])
+
+            self.assertFalse(
+                any(
+                    isinstance(permission, str)
+                    and permission.startswith("dialog:")
+                    for permission in permissions
+                ),
+                "Unexpected dialog permission in another capability",
+            )
+
+    def test_native_dialog_backend_is_registered(self):
+        backend = (
+            ROOT / "desktop/src-tauri/src/main.rs"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn(
+            ".plugin(tauri_plugin_dialog::init())",
+            backend,
+        )
+
+        config = json.loads(
+            (
+                ROOT / "desktop/src-tauri/tauri.conf.json"
+            ).read_text(encoding="utf-8")
+        )
+
+        self.assertTrue(config["app"]["withGlobalTauri"])
+
+        self.assertTrue(
+            any(
+                window.get("label") == "main"
+                for window in config["app"]["windows"]
+            )
         )
 
 

@@ -7,7 +7,11 @@ fn app_version() -> &'static str {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            archive_studio::archive_studio_run,
+            archive_studio::archive_studio_progress,
+            archive_studio::archive_studio_cancel,
             app_version,
             explorer::home_directory,
             explorer::list_directory,
@@ -28,6 +32,7 @@ fn main() {
         .expect("FileWorks desktop failed to start");
 }
 
+mod archive_studio;
 mod explorer;
 
 mod file_ops;

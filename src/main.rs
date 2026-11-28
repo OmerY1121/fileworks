@@ -17,7 +17,8 @@ USAGE:
     fileworks scan <PATH> [OPTIONS]
     fileworks hash <FILE> [--algorithm blake3|sha256]
     fileworks compare <FILE1> <FILE2>
-    fileworks duplicates <PATH> [OPTIONS]
+    fileworks duplicates <PATH>
+  fileworks archive help [OPTIONS]
 
 SCAN AND DUPLICATE OPTIONS:
     --max-depth <N>     Maximum directory depth
@@ -323,7 +324,54 @@ fn run() -> Result<ExitCode, String> {
     }
 }
 
+fn archive_exit_code() -> Option<std::process::ExitCode> {
+    use fileworks::core::archive::cli::{
+        EXIT_FAILURE, EXIT_USAGE, is_usage_error, run_archive_cli,
+    };
+
+    use std::ffi::OsStr;
+    use std::io::Write;
+
+    let mut args = std::env::args_os().skip(1);
+
+    if args.next().as_deref() != Some(OsStr::new("archive")) {
+        return None;
+    }
+
+    let args: Vec<_> = args.collect();
+
+    let stdout = std::io::stdout();
+    let mut output = stdout.lock();
+
+    let result = run_archive_cli(&args, &mut output).and_then(|code| {
+        output.flush()?;
+        Ok(code)
+    });
+
+    drop(output);
+
+    let code = match result {
+        Ok(code) => code,
+
+        Err(error) => {
+            eprintln!("Archive error: {}", error.to_string().escape_debug());
+
+            if is_usage_error(&error) {
+                EXIT_USAGE
+            } else {
+                EXIT_FAILURE
+            }
+        }
+    };
+
+    Some(std::process::ExitCode::from(code))
+}
+
 fn main() -> ExitCode {
+    if let Some(code) = archive_exit_code() {
+        return code;
+    }
+
     if let Some(code) = ops_cli::dispatch() {
         std::process::exit(code);
     }
