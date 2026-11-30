@@ -1,4 +1,5 @@
 use super::metadata::{FileMetadata, is_hidden};
+use super::storage::{ScanCancellation, ScanCompletion, ScanLimits, ScanProgress};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -81,6 +82,95 @@ pub fn scan(root: impl AsRef<Path>) -> io::Result<ScanResult> {
 }
 
 pub fn scan_with_options(root: impl AsRef<Path>, options: &ScanOptions) -> io::Result<ScanResult> {
+    scan_internal(root.as_ref(), options, None, None, |_| {}).map(|outcome| outcome.result)
+}
+
+/// A storage scan with explicit completion and progress information.
+#[derive(Debug)]
+pub struct ControlledScanResult {
+    pub result: ScanResult,
+    pub completion: ScanCompletion,
+    pub progress: ScanProgress,
+}
+
+impl ControlledScanResult {
+    pub fn is_complete(&self) -> bool {
+        self.completion == ScanCompletion::Finished
+            && self.progress.errors == 0
+            && self.progress.skipped_entries == 0
+            && self.result.filtered_entries == 0
+    }
+
+    pub fn omitted_issues(&self) -> u64 {
+        let recorded = self.result.errors.len() + self.result.skipped_entries.len();
+
+        (self.progress.errors + self.progress.skipped_entries).saturating_sub(recorded as u64)
+    }
+}
+
+pub fn scan_with_control(
+    root: impl AsRef<Path>,
+    options: &ScanOptions,
+    limits: ScanLimits,
+    cancellation: &ScanCancellation,
+    on_progress: impl FnMut(ScanProgress),
+) -> io::Result<ControlledScanResult> {
+    scan_internal(
+        root.as_ref(),
+        options,
+        Some(limits),
+        Some(cancellation),
+        on_progress,
+    )
+}
+
+fn progress_snapshot(result: &ScanResult, mut progress: ScanProgress) -> ScanProgress {
+    progress.discovered_files = result.files.len() as u64;
+    progress.discovered_directories = result.directory_count as u64;
+    progress.logical_bytes = result.total_size;
+    progress
+}
+
+fn can_record_issue(result: &ScanResult, limits: Option<ScanLimits>) -> bool {
+    limits.is_none_or(|limits| {
+        result.errors.len() + result.skipped_entries.len() < limits.max_recorded_issues.get()
+    })
+}
+
+fn record_scan_error(
+    result: &mut ScanResult,
+    progress: &mut ScanProgress,
+    limits: Option<ScanLimits>,
+    path: PathBuf,
+    error: io::Error,
+) {
+    progress.errors += 1;
+
+    if can_record_issue(result, limits) {
+        result.record_error(path, error);
+    }
+}
+
+fn record_skipped(
+    result: &mut ScanResult,
+    progress: &mut ScanProgress,
+    limits: Option<ScanLimits>,
+    path: PathBuf,
+) {
+    progress.skipped_entries += 1;
+
+    if can_record_issue(result, limits) {
+        result.skipped_entries.push(path);
+    }
+}
+
+fn scan_internal(
+    root: &Path,
+    options: &ScanOptions,
+    limits: Option<ScanLimits>,
+    cancellation: Option<&ScanCancellation>,
+    mut on_progress: impl FnMut(ScanProgress),
+) -> io::Result<ControlledScanResult> {
     if options
         .min_size
         .zip(options.max_size)
@@ -92,7 +182,6 @@ pub fn scan_with_options(root: impl AsRef<Path>, options: &ScanOptions) -> io::R
         ));
     }
 
-    let root = root.as_ref();
     let metadata = fs::symlink_metadata(root)?;
 
     if !metadata.is_dir() || is_link_or_reparse_point(&metadata) {
@@ -103,22 +192,69 @@ pub fn scan_with_options(root: impl AsRef<Path>, options: &ScanOptions) -> io::R
     }
 
     let mut result = ScanResult::default();
+    let mut progress = ScanProgress::default();
+    let mut completion = ScanCompletion::Finished;
     let mut pending = vec![(root.to_path_buf(), 0usize)];
 
-    while let Some((directory, depth)) = pending.pop() {
+    'walk: while let Some((directory, depth)) = pending.pop() {
+        on_progress(progress_snapshot(&result, progress));
+
+        if cancellation.is_some_and(ScanCancellation::is_cancelled) {
+            completion = ScanCompletion::Cancelled;
+            break;
+        }
+
+        // Recheck directories before opening them.
+        match fs::symlink_metadata(&directory) {
+            Ok(metadata) if is_link_or_reparse_point(&metadata) => {
+                record_skipped(&mut result, &mut progress, limits, directory);
+                continue;
+            }
+            Ok(metadata) if !metadata.is_dir() => {
+                record_scan_error(
+                    &mut result,
+                    &mut progress,
+                    limits,
+                    directory,
+                    io::Error::other("Directory changed during scan"),
+                );
+                continue;
+            }
+            Ok(_) => {}
+            Err(error) => {
+                record_scan_error(&mut result, &mut progress, limits, directory, error);
+                continue;
+            }
+        }
         let entries = match fs::read_dir(&directory) {
             Ok(entries) => entries,
             Err(error) => {
-                result.record_error(directory, error);
+                record_scan_error(&mut result, &mut progress, limits, directory, error);
                 continue;
             }
         };
 
         for entry in entries {
+            on_progress(progress_snapshot(&result, progress));
+
+            if cancellation.is_some_and(ScanCancellation::is_cancelled) {
+                completion = ScanCompletion::Cancelled;
+                break 'walk;
+            }
+
+            if limits.is_some_and(|limits| {
+                progress.visited_entries >= limits.max_visited_entries.get() as u64
+            }) {
+                completion = ScanCompletion::EntryLimitReached;
+                break 'walk;
+            }
+
+            progress.visited_entries += 1;
+
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(error) => {
-                    result.record_error(directory.clone(), error);
+                    record_scan_error(&mut result, &mut progress, limits, directory.clone(), error);
                     continue;
                 }
             };
@@ -128,13 +264,13 @@ pub fn scan_with_options(root: impl AsRef<Path>, options: &ScanOptions) -> io::R
             let metadata = match fs::symlink_metadata(&path) {
                 Ok(metadata) => metadata,
                 Err(error) => {
-                    result.record_error(path, error);
+                    record_scan_error(&mut result, &mut progress, limits, path, error);
                     continue;
                 }
             };
 
             if is_link_or_reparse_point(&metadata) {
-                result.skipped_entries.push(path);
+                record_skipped(&mut result, &mut progress, limits, path);
                 continue;
             }
 
@@ -185,7 +321,7 @@ pub fn scan_with_options(root: impl AsRef<Path>, options: &ScanOptions) -> io::R
                     metadata: file_metadata,
                 });
             } else {
-                result.skipped_entries.push(path);
+                record_skipped(&mut result, &mut progress, limits, path);
             }
         }
     }
@@ -194,5 +330,12 @@ pub fn scan_with_options(root: impl AsRef<Path>, options: &ScanOptions) -> io::R
     result.skipped_entries.sort();
     result.errors.sort_by(|a, b| a.path.cmp(&b.path));
 
-    Ok(result)
+    let progress = progress_snapshot(&result, progress);
+    on_progress(progress);
+
+    Ok(ControlledScanResult {
+        result,
+        completion,
+        progress,
+    })
 }
