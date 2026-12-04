@@ -27,6 +27,42 @@ fn main() {
             tools::calculate_file_hash,
             tools::compare_file_contents,
             tools::scan_duplicates,
+            storage::storage_scan_directory,
+            storage::storage_cancel_scan,
+            storage::storage_directory_page,
+            storage::storage_file_page,
+            storage::storage_clear_scan,
+            storage::storage_scope_summary,
+            storage::storage_scope_page,
+            storage::storage_treemap,
+            storage::storage_volume_page,
+            storage::storage_probe_volume,
+            storage::duplicates::storage_scan_duplicates,
+            storage::duplicates::storage_cancel_duplicates,
+            storage::duplicates::storage_duplicate_group_page,
+            storage::duplicates::storage_duplicate_copy_page,
+            storage::duplicates::storage_duplicate_path_page,
+            storage::duplicates::storage_clear_duplicates,
+            storage::photos::storage_scan_similar_photos,
+            storage::photos::storage_cancel_photo_scan,
+            storage::photos::storage_photo_page,
+            storage::photos::storage_photo_match_page,
+            storage::photos::storage_clear_photo_scan,
+            storage::photos::comparison::storage_open_photo_comparison,
+            storage::photos::comparison::storage_photo_preview,
+            storage::photos::comparison::storage_select_photo,
+            storage::photos::comparison::storage_close_photo_comparison,
+            storage::passport::storage_passport_track,
+            storage::passport::storage_passport_get,
+            storage::passport::storage_passport_page,
+            storage::passport::storage_passport_refresh,
+            storage::passport::storage_passport_associate,
+            storage::passport::storage_passport_history,
+            storage::passport::storage_passport_export,
+            storage::passport::storage_passport_delete,
+            storage::passport::storage_passport_clear_all,
+            storage::passport::storage_file_family,
+            storage::passport::storage_guardian_assess,
         ])
         .run(tauri::generate_context!())
         .expect("FileWorks desktop failed to start");
@@ -48,3 +84,5 @@ mod recycle;
 mod startup;
 
 mod process_lock;
+
+mod storage;

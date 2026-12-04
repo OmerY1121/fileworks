@@ -54,6 +54,20 @@ pub struct StorageFileMetadata {
 
 pub fn read_storage_metadata(path: impl AsRef<Path>) -> io::Result<StorageFileMetadata> {
     let path = path.as_ref();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+
+        let attributes = std::fs::symlink_metadata(path)?.file_attributes();
+
+        if super::windows_attributes_require_skip(attributes) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Offline or reparse-point file is excluded",
+            ));
+        }
+    }
+
     let (file, metadata) = open_checked(path)?;
 
     let identity = identity_from_handle(&file)?;

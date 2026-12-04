@@ -64,16 +64,15 @@ impl ScanResult {
 }
 
 #[cfg(windows)]
-fn is_link_or_reparse_point(metadata: &fs::Metadata) -> bool {
+fn is_unsafe_scan_entry(metadata: &fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
 
-    const REPARSE_POINT: u32 = 0x400;
-
-    metadata.file_type().is_symlink() || metadata.file_attributes() & REPARSE_POINT != 0
+    metadata.file_type().is_symlink()
+        || super::storage::windows_attributes_require_skip(metadata.file_attributes())
 }
 
 #[cfg(not(windows))]
-fn is_link_or_reparse_point(metadata: &fs::Metadata) -> bool {
+fn is_unsafe_scan_entry(metadata: &fs::Metadata) -> bool {
     metadata.file_type().is_symlink()
 }
 
@@ -91,6 +90,8 @@ pub struct ControlledScanResult {
     pub result: ScanResult,
     pub completion: ScanCompletion,
     pub progress: ScanProgress,
+    pub directories: Vec<PathBuf>,
+    pub empty_directories: Vec<PathBuf>,
 }
 
 impl ControlledScanResult {
@@ -184,7 +185,7 @@ fn scan_internal(
 
     let metadata = fs::symlink_metadata(root)?;
 
-    if !metadata.is_dir() || is_link_or_reparse_point(&metadata) {
+    if !metadata.is_dir() || is_unsafe_scan_entry(&metadata) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "Root must be a regular directory",
@@ -196,6 +197,13 @@ fn scan_internal(
     let mut completion = ScanCompletion::Finished;
     let mut pending = vec![(root.to_path_buf(), 0usize)];
 
+    let mut directories = Vec::new();
+    let mut empty_directories = Vec::new();
+
+    if limits.is_some() {
+        directories.push(root.to_path_buf());
+    }
+
     'walk: while let Some((directory, depth)) = pending.pop() {
         on_progress(progress_snapshot(&result, progress));
 
@@ -206,7 +214,7 @@ fn scan_internal(
 
         // Recheck directories before opening them.
         match fs::symlink_metadata(&directory) {
-            Ok(metadata) if is_link_or_reparse_point(&metadata) => {
+            Ok(metadata) if is_unsafe_scan_entry(&metadata) => {
                 record_skipped(&mut result, &mut progress, limits, directory);
                 continue;
             }
@@ -234,7 +242,10 @@ fn scan_internal(
             }
         };
 
+        let mut directory_has_entries = false;
+
         for entry in entries {
+            directory_has_entries = true;
             on_progress(progress_snapshot(&result, progress));
 
             if cancellation.is_some_and(ScanCancellation::is_cancelled) {
@@ -269,7 +280,7 @@ fn scan_internal(
                 }
             };
 
-            if is_link_or_reparse_point(&metadata) {
+            if is_unsafe_scan_entry(&metadata) {
                 record_skipped(&mut result, &mut progress, limits, path);
                 continue;
             }
@@ -286,6 +297,10 @@ fn scan_internal(
                 }
 
                 result.directory_count += 1;
+                if limits.is_some() {
+                    directories.push(path.clone());
+                }
+
                 pending.push((path, depth + 1));
             } else if metadata.is_file() {
                 let size = metadata.len();
@@ -324,7 +339,14 @@ fn scan_internal(
                 record_skipped(&mut result, &mut progress, limits, path);
             }
         }
+
+        if limits.is_some() && !directory_has_entries {
+            empty_directories.push(directory);
+        }
     }
+
+    directories.sort();
+    empty_directories.sort();
 
     result.files.sort_by(|a, b| a.path.cmp(&b.path));
     result.skipped_entries.sort();
@@ -337,5 +359,7 @@ fn scan_internal(
         result,
         completion,
         progress,
+        directories,
+        empty_directories,
     })
 }

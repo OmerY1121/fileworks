@@ -87,21 +87,21 @@ pub struct StorageIndex {
 }
 
 #[cfg(unix)]
-fn encode_path(path: &Path) -> Vec<u8> {
+pub(super) fn encode_path(path: &Path) -> Vec<u8> {
     use std::os::unix::ffi::OsStrExt;
 
     path.as_os_str().as_bytes().to_vec()
 }
 
 #[cfg(unix)]
-fn decode_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+pub(super) fn decode_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
     use std::os::unix::ffi::OsStringExt;
 
     Ok(PathBuf::from(std::ffi::OsString::from_vec(bytes)))
 }
 
 #[cfg(windows)]
-fn encode_path(path: &Path) -> Vec<u8> {
+pub(super) fn encode_path(path: &Path) -> Vec<u8> {
     use std::os::windows::ffi::OsStrExt;
 
     path.as_os_str()
@@ -111,7 +111,7 @@ fn encode_path(path: &Path) -> Vec<u8> {
 }
 
 #[cfg(windows)]
-fn decode_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+pub(super) fn decode_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
     use std::os::windows::ffi::OsStringExt;
 
     if !bytes.len().is_multiple_of(2) {

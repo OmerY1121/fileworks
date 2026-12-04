@@ -31,7 +31,7 @@ pub fn compare_files(
     Ok(result)
 }
 
-fn compare_readers(
+pub(super) fn compare_readers(
     mut left: impl Read,
     mut right: impl Read,
     mut remaining: u64,
