@@ -354,7 +354,7 @@ mod tests {
 
         assert_eq!(response["first"]["preview"]["byteLength"], first.len(),);
 
-        assert!(first.chunks_exact(4).all(|pixel| pixel[3] == 255));
+        assert!(first.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255));
     }
 
     #[test]

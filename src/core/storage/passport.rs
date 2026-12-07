@@ -551,11 +551,9 @@ impl PassportStore {
                  ORDER BY id LIMIT ?1 OFFSET ?2",
             )?;
 
-            let ids = statement
+            statement
                 .query_map(params![limit, offset], |row| row.get::<_, String>(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-
-            ids
+                .collect::<rusqlite::Result<Vec<_>>>()?
         };
 
         let mut records = Vec::with_capacity(ids.len());
