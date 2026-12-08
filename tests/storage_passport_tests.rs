@@ -446,3 +446,25 @@ fn native_paths_preserve_non_utf8_names() {
         path.as_os_str().as_bytes(),
     );
 }
+
+#[test]
+fn rejects_directory_passport_sidecar() {
+    let db = tempdir().unwrap();
+    let path = db.path().join("passports.sqlite");
+    fs::create_dir(db.path().join("passports.sqlite-journal")).unwrap();
+    assert!(PassportStore::open(&path).is_err());
+    assert!(!path.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_passport_symlink_sidecar() {
+    let db = tempdir().unwrap();
+    let path = db.path().join("passports.sqlite");
+    let target = db.path().join("important.txt");
+    fs::write(&target, b"important").unwrap();
+    std::os::unix::fs::symlink(&target, db.path().join("passports.sqlite-wal")).unwrap();
+    assert!(PassportStore::open(&path).is_err());
+    assert!(!path.exists());
+    assert_eq!(fs::read(target).unwrap(), b"important");
+}

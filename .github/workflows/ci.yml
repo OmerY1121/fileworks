@@ -12,6 +12,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
 
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+      PYTHONUTF8: "1"
+
     strategy:
       fail-fast: false
       matrix:
@@ -40,7 +46,7 @@ jobs:
       - name: Restore Core Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: core-validation
+          key: core-validation-compact-v1
           workspaces: |
             . -> target
           cache-on-failure: "false"
@@ -48,20 +54,33 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      - name: Check compilation
-        run: cargo check --locked --all-targets
-
       - name: Run Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Run tests with summary
         run: python scripts/test.py
 
+      - name: Verify release version consistency
+        run: python scripts/check_release_version.py
+
       - name: Build release binary
         run: cargo build --locked --release
 
       - name: Verify CLI version
-        run: cargo run --locked --release -- --version
+        shell: pwsh
+        run: |
+          $binary = if ($IsWindows) { "target/release/fileworks.exe" } else { "target/release/fileworks" }
+          $actual = & "./$binary" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = "FileWorks " + (Get-Content VERSION -Raw).Trim()
+          if (($actual -join "`n") -cne $expected) {
+            throw "CLI version mismatch: expected $expected, got $actual"
+          }
+          Write-Output $actual
 
       - name: Verify CLI scanner
-        run: cargo run --locked --release -- scan src --ext rs --list
+        shell: pwsh
+        run: |
+          $binary = if ($IsWindows) { "target/release/fileworks.exe" } else { "target/release/fileworks" }
+          & "./$binary" scan src --ext rs --list
+          exit $LASTEXITCODE

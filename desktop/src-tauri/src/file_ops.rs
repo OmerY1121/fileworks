@@ -30,6 +30,17 @@ fn invalid(message: &str) -> io::Error {
 }
 
 pub(super) fn resolve_future_path(path: &Path) -> io::Result<PathBuf> {
+    #[cfg(windows)]
+    for part in path.components() {
+        if let std::path::Component::Normal(name) = part {
+            let name = name.to_string_lossy();
+            // Do not let Win32 reinterpret an alternate data stream or an
+            // ambiguous trailing dot/space as a different destination.
+            if name.contains(':') || name.ends_with('.') || name.ends_with(' ') {
+                return Err(invalid("Ambiguous Windows path component"));
+            }
+        }
+    }
     for ancestor in path.ancestors() {
         match fs::canonicalize(ancestor) {
             Ok(resolved) => {
@@ -444,6 +455,23 @@ fn perform(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn rejects_alternate_data_stream_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(resolve_future_path(&temp.path().join("file.txt:stream")).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn rejects_ambiguous_windows_suffixes() {
+        let temp = tempfile::tempdir().unwrap();
+        for name in ["future.", "future "] {
+            assert!(resolve_future_path(&temp.path().join(name)).is_err());
+        }
+        assert!(resolve_future_path(&temp.path().join("future.txt")).is_ok());
+    }
 
     #[test]
     fn copies_file_and_records_operation() {

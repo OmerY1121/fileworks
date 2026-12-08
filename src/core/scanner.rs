@@ -26,6 +26,8 @@ pub struct ScanOptions {
     pub min_size: Option<u64>,
     pub max_size: Option<u64>,
     pub include_hidden: bool,
+    /// Exact directory names, matched without ASCII case distinctions.
+    pub excluded_directory_names: Vec<String>,
 }
 
 impl Default for ScanOptions {
@@ -36,6 +38,7 @@ impl Default for ScanOptions {
             min_size: None,
             max_size: None,
             include_hidden: true,
+            excluded_directory_names: Vec::new(),
         }
     }
 }
@@ -183,6 +186,24 @@ fn scan_internal(
         ));
     }
 
+    if options.excluded_directory_names.len() > 64
+        || options.excluded_directory_names.iter().any(|name| {
+            name.is_empty()
+                || name.len() > 255
+                || name == "."
+                || name == ".."
+                || name.trim() != name
+                || name
+                    .chars()
+                    .any(|ch| ch.is_control() || matches!(ch, '/' | '\\' | ':'))
+        })
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Invalid excluded directory names",
+        ));
+    }
+
     let metadata = fs::symlink_metadata(root)?;
 
     if !metadata.is_dir() || is_unsafe_scan_entry(&metadata) {
@@ -291,6 +312,14 @@ fn scan_internal(
             }
 
             if metadata.is_dir() {
+                if options.excluded_directory_names.iter().any(|name| {
+                    entry
+                        .file_name()
+                        .eq_ignore_ascii_case(std::ffi::OsStr::new(name))
+                }) {
+                    result.filtered_entries += 1;
+                    continue;
+                }
                 if options.max_depth.is_some_and(|max| depth >= max) {
                     result.filtered_entries += 1;
                     continue;

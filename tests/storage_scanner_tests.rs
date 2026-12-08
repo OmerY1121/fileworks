@@ -227,3 +227,25 @@ fn skipped_issue_records_are_bounded() {
     assert_eq!(outcome.result.file_count(), 0);
     assert!(!outcome.is_complete());
 }
+
+#[test]
+fn wide_tree_stays_within_entry_budget() {
+    let root = tempdir().unwrap();
+    for index in 0..256 {
+        let dir = root.path().join(format!("dir-{index}"));
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("file"), b"data").unwrap();
+    }
+    let outcome = scan_with_control(
+        root.path(),
+        &ScanOptions::default(),
+        limits(64, 4),
+        &ScanCancellation::new(),
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(outcome.completion, ScanCompletion::EntryLimitReached);
+    assert_eq!(outcome.progress.visited_entries, 64);
+    assert!(!outcome.is_complete());
+    assert!(outcome.result.file_count() <= 64);
+}

@@ -13,6 +13,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const APPLICATION_ID: i32 = 0x46574958;
 const SCHEMA_VERSION: i32 = 1;
+const MAX_INDEX_PATH_BYTES: usize = 128 * 1024;
+const MAX_INDEX_OBSERVATION_BYTES: usize = 16 * 1024;
 
 pub type IndexResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -166,11 +168,52 @@ fn index_files(path: &Path) -> Vec<PathBuf> {
     paths
 }
 
+// SQLite may open these files independently. Reject unsafe existing entries before
+// opening the database; this is not an atomic guarantee against external changes.
+pub(super) fn validate_database_files(path: &Path) -> io::Result<()> {
+    for candidate in index_files(path) {
+        let metadata = match fs::symlink_metadata(&candidate) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Database and sidecars must be regular files",
+            ));
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if metadata.nlink() != 1 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "Database hardlinks are not supported",
+                ));
+            }
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if metadata.file_attributes() & 0x400 != 0 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "Database reparse points are not supported",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 impl StorageIndex {
     pub fn open(path: impl AsRef<Path>) -> IndexResult<Self> {
         let path = path.as_ref();
 
+        validate_database_files(path)?;
         let mut connection = Connection::open(path)?;
+        connection.pragma_update(None, "trusted_schema", false)?;
 
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;
@@ -286,8 +329,17 @@ impl StorageIndex {
                 let observation = IndexObservation::from(&metadata);
 
                 let encoded = serde_json::to_vec(&observation)?;
+                let path = encode_path(&entry.path);
+                if path.len() > MAX_INDEX_PATH_BYTES || encoded.len() > MAX_INDEX_OBSERVATION_BYTES
+                {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "Index record exceeds size limits",
+                    )
+                    .into());
+                }
 
-                insert.execute(params![encode_path(&entry.path), encoded,])?;
+                insert.execute(params![path, encoded])?;
             }
         }
 
@@ -383,15 +435,23 @@ impl StorageIndex {
             .into());
         }
 
-        let key = encode_path(&canonical_root(root.as_ref())?);
+        let root = canonical_root(root.as_ref())?;
+        let key = encode_path(&root);
 
         let mut statement = self.connection.prepare(
-            "SELECT path, observation FROM files
+            "SELECT CASE WHEN length(path) <= ?4 THEN path END,
+                    CASE WHEN length(observation) <= ?5 THEN observation END FROM files
              WHERE root = ?1
              ORDER BY path LIMIT ?2 OFFSET ?3",
         )?;
 
-        let mut rows = statement.query(params![key, limit, offset])?;
+        let mut rows = statement.query(params![
+            key,
+            limit,
+            offset,
+            MAX_INDEX_PATH_BYTES as u32,
+            MAX_INDEX_OBSERVATION_BYTES as u32,
+        ])?;
 
         let mut result = Vec::new();
 
@@ -399,8 +459,22 @@ impl StorageIndex {
             let path: Vec<u8> = row.get(0)?;
             let observation: Vec<u8> = row.get(1)?;
 
+            let path = decode_path(path)?;
+            if path == root
+                || !path.starts_with(&root)
+                || path
+                    .components()
+                    .any(|part| matches!(part, std::path::Component::ParentDir))
+                || path.as_os_str().to_string_lossy().contains('\0')
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "Invalid indexed file path",
+                )
+                .into());
+            }
             result.push(IndexRecord {
-                path: decode_path(path)?,
+                path,
                 observation: serde_json::from_slice(&observation)?,
             });
         }

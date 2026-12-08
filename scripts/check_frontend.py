@@ -1,6 +1,7 @@
 import json
 import re
 import unittest
+from test_reporting import emit_unittest
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -15,6 +16,17 @@ SCRIPT_ORDER = [
     "archive_basic.js",
     "archive_advanced.js",
     "app.js",
+    "storage_studio.js",
+    "workspace_settings.js",
+    "storage_disk.js",
+    "storage_treemap.js",
+    "storage_duplicates.js",
+    "storage_photos.js",
+    "storage_passport.js",
+    "storage_family.js",
+    "storage_cleanup.js",
+    "storage_recovery.js",
+    "storage_health.js",
     "explorer.js",
     "archive_explorer.js",
     "file_ops.js",
@@ -126,6 +138,7 @@ def validate(html, scripts):
 
         expected = {
             "hash", "compare", "duplicates", "archive-studio",
+            "storage-studio",
             "queue", "history", "recovery"
         }
 
@@ -334,4 +347,5 @@ if __name__ == "__main__":
     print(f"Failed      : {failed}")
     print("=" * 45)
 
+    emit_unittest(result)
     raise SystemExit(0 if result.wasSuccessful() else 1)

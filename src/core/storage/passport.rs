@@ -1,4 +1,4 @@
-use super::index::{decode_path, encode_path};
+use super::index::{decode_path, encode_path, validate_database_files};
 use super::{IndexObservation, IndexResult, ScanCancellation, read_storage_metadata};
 use crate::core::hashing::{open_checked, verify_checked};
 use crate::core::identity::identity_from_handle;
@@ -197,7 +197,10 @@ fn insert_passport(
 
 impl PassportStore {
     pub fn open(path: impl AsRef<Path>) -> IndexResult<Self> {
+        let path = path.as_ref();
+        validate_database_files(path)?;
         let mut connection = Connection::open(path)?;
+        connection.pragma_update(None, "trusted_schema", false)?;
 
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;

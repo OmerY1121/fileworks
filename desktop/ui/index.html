@@ -7,12 +7,24 @@
     <title>FileWorks</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="archive_studio.css">
+    <link rel="stylesheet" href="storage_studio.css">
     <script src="archive_studio.js" defer></script>
     <script src="archive_progress.js" defer></script>
     <script src="archive_forms.js" defer></script>
     <script src="archive_basic.js" defer></script>
     <script src="archive_advanced.js" defer></script>
     <script src="app.js" defer></script>
+    <script src="storage_studio.js" defer></script>
+    <script src="workspace_settings.js" defer></script>
+    <script src="storage_disk.js" defer></script>
+    <script src="storage_treemap.js" defer></script>
+    <script src="storage_duplicates.js" defer></script>
+    <script src="storage_photos.js" defer></script>
+    <script src="storage_passport.js" defer></script>
+    <script src="storage_family.js" defer></script>
+    <script src="storage_cleanup.js" defer></script>
+    <script src="storage_recovery.js" defer></script>
+    <script src="storage_health.js" defer></script>
     <script src="explorer.js" defer></script>
     <script src="archive_explorer.js" defer></script>
     <script src="file_ops.js" defer></script>
@@ -37,7 +49,7 @@
             <nav id="navigation" aria-label="Workspace"></nav>
 
             <div class="sidebar-footer">
-                <span id="version">v0.5.0</span>
+                <span id="version">v0.6.0</span>
                 <small id="connection">Connecting...</small>
             </div>
         </aside>
@@ -75,6 +87,9 @@
             </button>
             <button disabled data-file-operation="rename">
                 <span data-icon="edit"></span> Rename
+            </button>
+            <button id="analyze-current-directory" type="button" disabled>
+                <span data-icon="storage"></span> Analyze current directory
             </button>
             <button id="trash-button" disabled>
                 <span data-icon="trash"></span> Trash
@@ -273,6 +288,7 @@
             </button>
         </div>
 
+        <button type="button" id="open-storage-analysis" disabled>Open in Disk Analyzer</button>
         <label for="duplicates-algorithm">Algorithm</label>
         <select id="duplicates-algorithm">
             <option value="blake3">BLAKE3</option>
@@ -293,6 +309,9 @@
 </section>
 
 <section id="archive-studio-view" class="tool-view" hidden>
+</section>
+
+<section id="storage-studio-view" class="tool-view" aria-label="Storage Studio" hidden>
 </section>
 
 <section id="queue-view" class="tool-view" hidden>
@@ -435,9 +454,47 @@
         <p>Overwrite always requires explicit selection and a backup path.</p>
     </div>
 
+    <div class="settings-card" id="fw-workspace-settings">
+        <h2>Storage Studio scan preferences</h2>
+        <p>These settings apply to the next directory scan and its dependent duplicate and photo scans. Filtered results are partial and cannot authorize cleanup.</p>
+        <label class="settings-checkbox"><input type="checkbox" id="fw-include-hidden"> Include hidden entries</label>
+        <div class="settings-fields">
+            <label for="fw-excluded-names">Excluded directory names (one per line)</label>
+            <textarea id="fw-excluded-names" rows="4" maxlength="16384" spellcheck="false" placeholder="node_modules"></textarea>
+            <p>Up to 64 exact names, matched without ASCII case distinctions. Applies to descendants, not the explicitly selected root. No wildcards or paths.</p>
+            <div class="fw-disk-actions">
+                <button type="button" id="fw-save-scan-settings">Save scan preferences</button>
+                <button type="button" id="fw-reset-scan-settings">Restore scan defaults</button>
+            </div>
+        </div>
+        <p id="fw-settings-status" role="status"></p>
+        <h2>Local data management</h2>
+        <p>Passport records are stored locally in SQLite. Use File Passport to export or remove records. Use Recovery Center for quarantined files; no database or vault is deleted here.</p>
+        <div class="fw-disk-actions">
+            <button type="button" id="fw-manage-passports">Manage Passport records</button>
+            <button type="button" id="fw-manage-recovery">Open Recovery Center</button>
+            <button type="button" id="fw-manage-scan">Manage current scan</button>
+        </div>
+        <h2>Help &amp; Feedback</h2>
+        <p>Start with Disk Analyzer, then review exact duplicates and prepare a cleanup plan. Guardian checks are point-in-time; recovery moves may not free disk space. Use test files until platform validation is complete.</p>
+        <p>CLI help: <code>fileworks storage --help</code>.</p>
+        <h2>Community &amp; Discord</h2>
+        <p>Prepare a Markdown draft for Discord or another support channel. No official invite is configured. Nothing is sent automatically; no account, telemetry or webhook is required.</p>
+        <div class="settings-fields">
+            <label for="fw-template-kind">Template</label>
+            <select id="fw-template-kind"><option value="bug">Bug report</option><option value="feature">Feature request</option><option value="release">Release announcement draft</option></select>
+            <button type="button" id="fw-generate-template">Generate draft</button>
+            <label for="fw-feedback-template">Draft to review and copy</label>
+            <textarea id="fw-feedback-template" rows="8" readonly></textarea>
+            <button type="button" id="fw-copy-template">Copy draft</button>
+            <p>Do not include private paths, hashes, license keys or personal information when sharing.</p>
+            <p id="fw-feedback-status" role="status"></p>
+        </div>
+    </div>
+
     <div class="settings-card">
         <h2>About FileWorks</h2>
-        <p>Version 0.5.0</p>
+        <p>Version 0.6.0</p>
         <p>Local-first file management and automation.</p>
         <p>Development release. Use test files until platform validation is complete.</p>
     </div>

@@ -1,0 +1,206 @@
+.fw-storage-studio {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+}
+
+.fw-storage-overview {
+    display: grid;
+    gap: 22px;
+}
+
+.fw-storage-intro {
+    padding: 22px 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-large);
+    box-shadow: var(--shadow);
+}
+
+.fw-storage-intro h2 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: -.35px;
+}
+
+.fw-storage-intro p {
+    margin: 8px 0 0;
+    max-width: 70ch;
+}
+
+.fw-storage-group h3 {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--muted);
+}
+
+.fw-storage-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+}
+
+.fw-storage-card {
+    display: flex;
+    min-width: 0;
+    min-height: 100px;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 16px;
+    gap: 12px;
+    text-align: left;
+    white-space: normal;
+    border-radius: var(--radius-medium);
+    box-shadow: var(--shadow);
+}
+
+.fw-storage-glyph {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: var(--radius-medium);
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.fw-storage-card-text {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.fw-storage-card-text strong {
+    font-weight: 600;
+}
+
+.fw-storage-card-text small {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.fw-storage-panel {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.fw-storage-panel-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.fw-storage-panel-title {
+    margin: 0;
+    font-size: 20px;
+    overflow-wrap: anywhere;
+}
+
+.fw-storage-panel-title:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+}
+
+.fw-storage-panel-body {
+    min-width: 0;
+}
+
+.fw-storage-notice {
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-medium);
+    background: var(--surface);
+}
+
+.fw-storage-notice p {
+    margin-bottom: 0;
+}
+
+.fw-storage-footer {
+    border-top: 1px solid var(--border);
+    padding: 12px 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.fw-disk-block {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-medium);
+}
+.fw-disk-block[hidden] { display: none; }
+.fw-disk-block h3, .fw-disk-block h4, .fw-disk-block p { margin: 0; }
+.fw-disk-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fw-disk-path, .fw-disk-status, .fw-disk-note { overflow-wrap: anywhere; }
+.fw-disk-note { display: block; color: var(--muted); font-size: 12px; }
+.fw-disk-status { color: var(--muted); min-height: 1.4em; }
+.fw-disk-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; margin: 0; }
+.fw-disk-metrics div { min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-medium); }
+.fw-disk-metrics dt { color: var(--muted); font-size: 12px; }
+.fw-disk-metrics dd { margin: 5px 0 0; overflow-wrap: anywhere; font-weight: 600; }
+.fw-disk-list { display: grid; min-width: 0; }
+.fw-disk-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.fw-disk-row > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.fw-disk-row button { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.fw-disk-block .path-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.fw-disk-capacity { width: 100%; margin-top: 10px; accent-color: var(--accent); }
+
+.fw-treemap-content { display: grid; gap: 12px; min-width: 0; }
+.fw-treemap-chart { display: block; width: 100%; height: clamp(240px, 42vw, 480px); border: 1px solid var(--border); border-radius: var(--radius-medium); overflow: hidden; }
+.fw-treemap-tile { cursor: pointer; }
+.fw-treemap-tile rect { stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.fw-treemap-directory rect { fill: #345b97; }
+.fw-treemap-file rect { fill: #27634e; }
+.fw-treemap-other rect { fill: #535e70; }
+.fw-treemap-tile text { fill: #fff; font-size: 16px; pointer-events: none; }
+.fw-treemap-tile:hover rect { stroke: #fff; }
+.fw-treemap-detail { overflow-wrap: anywhere; }
+.fw-treemap-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.fw-treemap-list button { display: grid; gap: 4px; text-align: left; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.fw-treemap-list small { color: var(--muted); }
+
+.fw-treemap-label { overflow: hidden; pointer-events: none; }
+.fw-duplicate-select { display: inline-flex; gap: 6px; align-items: center; }
+.fw-duplicate-select input { flex: none; accent-color: var(--accent); }
+
+.fw-photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.fw-photo-side { display: grid; gap: 10px; min-width: 0; align-content: start; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-medium); }
+.fw-photo-side canvas { display: block; width: auto; max-width: 100%; height: auto; max-height: 512px; margin: auto; background: var(--surface); border: 1px solid var(--border); }
+.fw-photo-side button[aria-pressed="true"] { outline: 2px solid var(--accent); }
+
+.fw-passport-observation { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.fw-passport-observation > .fw-passport-observation, .fw-disk-list > .fw-passport-observation { padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-medium); margin-bottom: 8px; }
+.fw-passport-export { box-sizing: border-box; width: 100%; min-height: 180px; resize: vertical; background: var(--surface); color: var(--text); border: 1px solid var(--border); font-family: monospace; }
+.fw-passport-export[hidden] { display: none; }
+
+.fw-family-content, .fw-family-member { display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.fw-family-member { border: 1px solid var(--border); border-radius: var(--radius-medium); padding: 10px; }
+.fw-family-content summary { cursor: pointer; }
+
+/* Keep controls visible and usable with narrow windows and keyboard navigation. */
+.fw-storage-studio :is(button, select, input, textarea, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+.fw-storage-studio :is(button, label, select, textarea) { max-width: 100%; }
+.fw-storage-studio .fw-disk-actions > button { white-space: normal; overflow-wrap: anywhere; }
+.fw-health-section { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-medium); }
+.fw-health-recommendations { margin: 0; padding-inline-start: 24px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+    .fw-storage-studio *, .fw-storage-studio *::before, .fw-storage-studio *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

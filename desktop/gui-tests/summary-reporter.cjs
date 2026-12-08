@@ -6,7 +6,7 @@ class SummaryReporter {
     }
 
     onEnd(result) {
-        const tests = this.suite.allTests();
+        const tests = this.suite ? this.suite.allTests() : [];
 
         const counts = {
             expected: 0,
@@ -37,6 +37,23 @@ class SummaryReporter {
         console.log(`Skipped: ${counts.skipped}`);
         console.log(`Status:  ${result.status.toUpperCase()}`);
         console.log("================================\n");
+        const observed = {
+            passed: 0, failed: 0, skipped: 0, filtered: 0, measured: 0,
+            cancelled: 0, flaky: 0, todo: 0, unreported: 0
+        };
+        for (const test of tests) {
+            if (!test.results.length) {
+                observed.unreported++;
+            } else if (test.results.at(-1).status === "interrupted") {
+                observed.cancelled++;
+            } else {
+                const field = {expected: "passed", unexpected: "failed",
+                    flaky: "flaky", skipped: "skipped"}[test.outcome()];
+                if (field) observed[field]++;
+                else observed.unreported++;
+            }
+        }
+        console.log("FILEWORKS_TEST_COUNTS " + JSON.stringify(observed));
     }
 }
 

@@ -172,6 +172,8 @@ svg {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-height: 0;
+    overflow-y: auto;
 }
 
 .nav-button {
@@ -859,6 +861,7 @@ p {
 }
 
 .settings-fields select,
+.settings-fields textarea,
 #operation-form select {
     width: 100%;
     min-width: 0;

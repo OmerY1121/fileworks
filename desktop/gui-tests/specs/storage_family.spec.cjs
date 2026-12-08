@@ -1,0 +1,27 @@
+"use strict";
+const {test,expect}=require("../fixtures.cjs");
+async function open(page){
+    await page.addInitScript(()=>{
+        const record=(id,h="a",source=null)=>({id,associatedSource:source,historicalObservation:true,latest:{sequence:1,observedAt:"1796720000",initial:true,pathChanged:false,contentChanged:false,metadataChanged:false,observation:{displayPath:`/data/${id}`,blake3:h.repeat(64),logicalBytes:"8",allocatedBytes:null,category:"Other",hidden:false,readonly:false}}});
+        const records=[record("source"),record("copy","a","source"),record("changed","b","source")],mock={calls:[],blocked:false,invalid:false};window.__familyMock=mock;
+        window.__TAURI__={core:{async invoke(command,args={}){
+            mock.calls.push({command,args});switch(command){
+                case "app_version":return "0.6.0";
+                case "home_directory":return "/data";
+                case "list_directory":return {path:args.path,parent:null,entries:[],skipped:0};
+                case "recycle_supported":return false;
+                case "list_operation_history":return [];
+                case "storage_passport_page":return records.slice(args.offset,args.offset+args.limit);
+                case "storage_passport_get":return records.find(r=>r.id===args.passportId);
+                case "storage_file_family":return {focusId:args.passportId,offset:args.offset,memberCount:3,associationCount:2,contentGroupCount:1,historyCount:1,contentVersionSequences:[1],members:records,associations:[{sourceId:"source",copyId:"copy",recordedContentMatches:true},{sourceId:"source",copyId:"changed",recordedContentMatches:false}],contentGroups:[{blake3:"a".repeat(64),logicalBytes:"8",passportCount:2}],historicalObservation:true,ancestryGuaranteed:false};
+                case "storage_guardian_assess":return {focusId:args.passportId,status:mock.blocked?"BlockedNoVerifiedCopy":"RetainedCopyVerified",selectedPaths:1,verifiedSelectedIdentities:1,verifiedRemainingIdentities:mock.blocked?0:1,unverifiedSelectedPaths:0,verifiedRetainedCopy:!mock.blocked,findings:[{displayPath:"/data/copy",selected:true,state:"VerifiedSelected",detail:null},{displayPath:"/data/source",selected:false,state:mock.blocked?"ContentChanged":"VerifiedRetained",detail:null}],advisoryOnly:true,deletionAuthorized:mock.invalid};
+                default:return null;
+            }
+        }}};
+    });
+    await page.goto("/");await page.getByRole("button",{name:"Storage Studio",exact:true}).click();const view=page.locator("#storage-studio-view");await view.getByRole("button",{name:"Family & Guardian",exact:true}).click();await view.getByRole("button",{name:"Explore family source"}).click();await expect(view.getByText("Focus: /data/source",{exact:true})).toBeVisible();return view;
+}
+test("family shows historical relationships, content groups and versions without a scan",async({page})=>{const view=await open(page);await expect(view.getByText("source → copy · Recorded content matches",{exact:true})).toBeVisible();await expect(view.getByText("source → changed · Recorded content differs",{exact:true})).toBeVisible();await view.getByText("1 recorded content versions",{exact:true}).click();await expect(view.getByText("Observation sequences: 1",{exact:true})).toBeVisible();await expect(view.getByRole("checkbox",{name:"Select hypothetical removal changed"})).toBeDisabled();});
+test("Guardian verifies explicit selection without authorizing removal",async({page})=>{const view=await open(page);await expect(view.getByRole("button",{name:"Verify retained copies"})).toBeDisabled();await view.getByRole("checkbox",{name:"Select hypothetical removal copy"}).check();await view.getByRole("button",{name:"Verify retained copies"}).click();await expect(view.getByText("Independent retained copy verified",{exact:true})).toBeVisible();await expect(view.getByText("Point-in-time advisory result. No deletion authorized.")).toBeVisible();const calls=await page.evaluate(()=>window.__familyMock.calls);expect(calls.find(c=>c.command==="storage_guardian_assess").args).toEqual({passportId:"source",selectedIds:["copy"]});expect(calls.some(c=>/delete|trash|execute_cleanup/.test(c.command))).toBe(false);});
+test("blocked last-copy result is shown and selection changes clear it",async({page})=>{const view=await open(page);await page.evaluate(()=>window.__familyMock.blocked=true);const check=view.getByRole("checkbox",{name:"Select hypothetical removal copy"});await check.check();await view.getByRole("button",{name:"Verify retained copies"}).click();await expect(view.getByText("Blocked: no verified retained copy",{exact:true})).toBeVisible();await expect(view.getByText("/data/source · Not selected · Content changed",{exact:true})).toBeVisible();await check.uncheck();await expect(view.getByText("Blocked: no verified retained copy",{exact:true})).toHaveCount(0);});
+test("invalid authorization response is rejected and family reload resets selection",async({page})=>{const view=await open(page);await page.evaluate(()=>window.__familyMock.invalid=true);await view.getByRole("checkbox",{name:"Select hypothetical removal copy"}).check();await view.getByRole("button",{name:"Verify retained copies"}).click();await expect(view.getByRole("status").filter({hasText:"Invalid Guardian report"})).toBeVisible();await view.getByRole("button",{name:"Explore family source"}).click();await expect(view.getByRole("checkbox",{name:"Select hypothetical removal copy"})).not.toBeChecked();await expect(view.getByRole("button",{name:"Verify retained copies"})).toBeDisabled();});

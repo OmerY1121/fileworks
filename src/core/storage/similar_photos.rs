@@ -60,6 +60,8 @@ pub struct PhotoFingerprint {
     pub height: u32,
     pub logical_bytes: u64,
     pub hash: u64,
+    /// Exact content fingerprint; perceptual similarity alone cannot detect edits.
+    pub content_hash: [u8; 32],
     pub format: ImageFormat,
     pub created: Option<std::time::SystemTime>,
     pub modified: Option<std::time::SystemTime>,
@@ -322,6 +324,7 @@ fn read_photo(
         return Err(invalid("Inconsistent decoded dimensions"));
     }
 
+    let content_hash = *blake3::hash(&bytes).as_bytes();
     drop(bytes);
 
     if cancellation.is_cancelled() {
@@ -347,6 +350,7 @@ fn read_photo(
             height,
             logical_bytes: entry.size,
             hash,
+            content_hash,
             format,
             created: metadata.created().ok(),
             modified: metadata.modified().ok(),
@@ -480,15 +484,25 @@ pub fn find_similar_photos(
     photo_limits: PhotoSearchLimits,
     cancellation: &ScanCancellation,
 ) -> io::Result<SimilarPhotoReport> {
-    photo_limits.validate()?;
-
-    let scan = scan_with_control(
+    find_similar_photos_with_options(
         root,
         &ScanOptions::default(),
         scan_limits,
+        photo_limits,
         cancellation,
-        |_| {},
-    )?;
+    )
+}
+
+pub fn find_similar_photos_with_options(
+    root: impl AsRef<Path>,
+    options: &ScanOptions,
+    scan_limits: ScanLimits,
+    photo_limits: PhotoSearchLimits,
+    cancellation: &ScanCancellation,
+) -> io::Result<SimilarPhotoReport> {
+    photo_limits.validate()?;
+
+    let scan = scan_with_control(root, options, scan_limits, cancellation, |_| {})?;
 
     let mut report = SimilarPhotoReport {
         photos: Vec::new(),

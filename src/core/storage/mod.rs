@@ -36,6 +36,7 @@ mod directory;
 
 pub use directory::{
     CategoryUsage, DirectoryFilter, DirectoryReport, DirectoryUsage, FileSort, analyze_directory,
+    analyze_directory_with_options,
 };
 
 mod treemap;
@@ -62,7 +63,8 @@ mod similar_photos;
 
 pub use similar_photos::{
     MAX_PHOTO_DISTANCE, PhotoFingerprint, PhotoIssue, PhotoMatch, PhotoSearchLimits,
-    PhotoSearchStop, SimilarPhotoReport, find_similar_photos, photo_hamming_distance,
+    PhotoSearchStop, SimilarPhotoReport, find_similar_photos, find_similar_photos_with_options,
+    photo_hamming_distance,
 };
 
 mod photo_comparison;

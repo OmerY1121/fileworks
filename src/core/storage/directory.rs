@@ -123,6 +123,8 @@ impl DirectoryFilter {
 #[derive(Debug)]
 pub struct DirectoryReport {
     pub root: PathBuf,
+    pub scan_options: ScanOptions,
+    pub filtered_entries: usize,
     pub completion: ScanCompletion,
     pub progress: ScanProgress,
     pub complete: bool,
@@ -241,9 +243,19 @@ pub fn analyze_directory(
     limits: ScanLimits,
     cancellation: &ScanCancellation,
 ) -> io::Result<DirectoryReport> {
+    analyze_directory_with_options(root, &ScanOptions::default(), limits, cancellation)
+}
+
+/// Build a directory report while retaining the exact scan policy for dependent scans.
+pub fn analyze_directory_with_options(
+    root: impl AsRef<Path>,
+    options: &ScanOptions,
+    limits: ScanLimits,
+    cancellation: &ScanCancellation,
+) -> io::Result<DirectoryReport> {
     let root = root.as_ref().to_path_buf();
 
-    let scan = scan_with_control(&root, &ScanOptions::default(), limits, cancellation, |_| {})?;
+    let scan = scan_with_control(&root, options, limits, cancellation, |_| {})?;
 
     let complete = scan.is_complete();
 
@@ -328,6 +340,8 @@ pub fn analyze_directory(
 
     Ok(DirectoryReport {
         root,
+        scan_options: options.clone(),
+        filtered_entries: scan.result.filtered_entries,
         completion: scan.completion,
         progress: scan.progress,
         complete,

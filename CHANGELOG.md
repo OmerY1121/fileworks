@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.6.0
+
+Storage Studio development prerelease.
+
+### Added
+
+- Directory and volume analysis, paginated inventory and interactive treemaps.
+- Exact duplicate groups based on file identity and BLAKE3, with hard-link-aware copy selection.
+- Similar photo detection and local side-by-side comparison.
+- Persistent File Passports, observed file history, recorded family relationships and Last Copy Guardian.
+- Cleanup simulation, reviewed plans, cancellation, journaled quarantine moves and Recovery Center.
+- Separate capacity and duplicate efficiency assessments, recommendations and privacy-conscious JSON reports.
+- Read-only Storage CLI reports, scan preferences and manually shared feedback templates.
+
+### Safety and performance
+
+- Bounded scans, IPC requests and image previews; stale session and plan checks.
+- Additional content verification, protected application paths and database checks.
+- Shared validation build directory, parallel GUI tests and parallel Windows build with a separate verified artifact promotion gate.
+- Combined test summaries for Rust, JavaScript, Python and browser tests, plus CI timing comparison.
+
+### Known limitations
+
+- Real Windows installation and desktop runtime validation are pending; executables are unsigned.
+- Recovery Vault moves are not permanent deletion, do not guarantee physical space savings, and have no cross-volume copy-and-delete fallback.
+- Incomplete or filtered inventories cannot authorize cleanup. Similar photo preferences are advisory only.
+- Passport observations are not continuous monitoring; Guardian cannot eliminate external filesystem races.
+- Storage Health does not diagnose hardware or report SMART data.
+- No mandatory accounts, cloud file uploads, automatic posting or permanent Vault purge.
+- CI performance improvements must be measured on actual completed runs.
+
 ## 0.5.0
 
 ### Added

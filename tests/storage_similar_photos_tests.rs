@@ -282,3 +282,35 @@ fn results_are_deterministic_and_read_only() {
 
     assert_eq!(fs::read(root.path().join("a.png")).unwrap(), before,);
 }
+
+#[test]
+fn malformed_image_burst_respects_issue_and_attempt_limits() {
+    let root = tempdir().unwrap();
+    for index in 0..32 {
+        fs::write(
+            root.path().join(format!("bad-{index}.png")),
+            b"\x89PNG\r\n\x1a\n",
+        )
+        .unwrap();
+    }
+    let report = find_similar_photos(
+        root.path(),
+        ScanLimits {
+            max_recorded_issues: NonZeroUsize::new(3).unwrap(),
+            ..ScanLimits::default()
+        },
+        PhotoSearchLimits {
+            max_photos: 12,
+            ..PhotoSearchLimits::default()
+        },
+        &ScanCancellation::new(),
+    )
+    .unwrap();
+    assert_eq!(report.attempted_photos, 12);
+    assert_eq!(report.decode_errors, 12);
+    assert_eq!(report.issues.len(), 3);
+    assert!(report.photo_limit_reached);
+    assert!(!report.is_complete());
+    assert!(report.photos.is_empty());
+    assert!(report.matches.is_empty());
+}

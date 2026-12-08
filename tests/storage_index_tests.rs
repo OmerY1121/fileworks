@@ -343,3 +343,81 @@ fn skipped_entries_preserve_previous_snapshot() {
 
     assert_eq!(index.count(root.path()).unwrap(), 1);
 }
+
+#[test]
+fn rejects_directory_sidecar_before_database_creation() {
+    let db = tempdir().unwrap();
+    let path = db.path().join("index.sqlite");
+    fs::create_dir(db.path().join("index.sqlite-wal")).unwrap();
+    assert!(StorageIndex::open(&path).is_err());
+    assert!(!path.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_database_symlink() {
+    let db = tempdir().unwrap();
+    let path = db.path().join("index.sqlite");
+    let alias = db.path().join("alias.sqlite");
+    drop(StorageIndex::open(&path).unwrap());
+    std::os::unix::fs::symlink(&path, &alias).unwrap();
+    assert!(StorageIndex::open(&alias).is_err());
+    assert!(StorageIndex::open(&path).is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_database_hardlink() {
+    let db = tempdir().unwrap();
+    let path = db.path().join("index.sqlite");
+    let alias = db.path().join("alias.sqlite");
+    drop(StorageIndex::open(&path).unwrap());
+    fs::hard_link(&path, &alias).unwrap();
+    assert!(StorageIndex::open(&alias).is_err());
+    assert!(StorageIndex::open(&path).is_err());
+}
+
+#[test]
+fn rejects_oversized_index_observation() {
+    let db = tempdir().unwrap();
+    let root = tempdir().unwrap();
+    let path = db.path().join("index.sqlite");
+    fs::write(root.path().join("file.txt"), b"data").unwrap();
+    let mut index = StorageIndex::open(&path).unwrap();
+    refresh(&mut index, root.path());
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE files SET observation = zeroblob(1000000)", [])
+        .unwrap();
+    assert!(index.page(root.path(), 0, 10).is_err());
+}
+
+#[test]
+fn rejects_oversized_index_path() {
+    let db = tempdir().unwrap();
+    let root = tempdir().unwrap();
+    let path = db.path().join("index.sqlite");
+    fs::write(root.path().join("file.txt"), b"data").unwrap();
+    let mut index = StorageIndex::open(&path).unwrap();
+    refresh(&mut index, root.path());
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE files SET path = zeroblob(1000000)", [])
+        .unwrap();
+    assert!(index.page(root.path(), 0, 10).is_err());
+}
+
+#[test]
+fn rejects_relative_or_invalid_index_path() {
+    let db = tempdir().unwrap();
+    let root = tempdir().unwrap();
+    let path = db.path().join("index.sqlite");
+    fs::write(root.path().join("file.txt"), b"data").unwrap();
+    let mut index = StorageIndex::open(&path).unwrap();
+    refresh(&mut index, root.path());
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE files SET path = X'6100'", [])
+        .unwrap();
+    assert!(index.page(root.path(), 0, 10).is_err());
+}

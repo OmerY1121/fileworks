@@ -1,6 +1,7 @@
 "use strict";
 
 const icons = {
+    storage: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 14h18M7 17h.01M11 17h.01"/>',
     home: '<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',
     folder: '<path d="M3 7V5h7l2 3h9v12H3z"/>',
     files: '<rect x="3" y="3" width="11" height="15" rx="2"/><path d="M17 7h4v14H7"/>',
@@ -36,6 +37,7 @@ const modules = [
     ["duplicates", "Duplicates", "copy", "Find duplicate files."],
     ["hash", "Hash Tools", "hash", "Calculate and verify file hashes."],
     ["archive-studio", "Archive Studio", "files", "Create, inspect and verify archives."],
+    ["storage-studio", "Storage Studio", "storage", "Analyze and manage local storage."],
     ["queue", "Operation Queue", "queue", "Monitor file operations."],
     ["history", "History", "history", "Review recorded operations."],
     ["recovery", "Recovery", "recovery", "Inspect and recover file operations."],
@@ -73,17 +75,23 @@ function selectPage(id) {
 
     if (!module) return;
 
+    const previousPage = activePage;
     activePage = id;
 
     byId("page-title").textContent = module[1];
     byId("explorer-view").hidden = id !== "explorer";
     byId("settings-view").hidden = id !== "settings";
 
-    const toolPages = ["hash", "compare", "duplicates", "archive-studio", "queue", "history", "recovery"];
+    const toolPages = ["hash", "compare", "duplicates", "archive-studio", "storage-studio", "queue", "history", "recovery"];
 
     for (const page of toolPages) {
         byId(`${page}-view`).hidden = page !== id;
     }
+
+    // Stop hidden Storage panel rendering; backend sessions and cancellation state remain alive.
+    const storage = globalThis.FileWorksStorageStudio?.controller();
+    if (previousPage === "storage-studio" && id !== "storage-studio") storage?.suspend();
+    if (id === "storage-studio" && previousPage !== id) storage?.resume();
 
     byId("module-view").hidden =
         id === "explorer" ||

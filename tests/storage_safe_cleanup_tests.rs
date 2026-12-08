@@ -539,3 +539,52 @@ fn generic_undo_cannot_bypass_cleanup_restore() {
     );
     assert_eq!(fs::read(&item.source).unwrap(), b"hello");
 }
+
+#[test]
+fn protected_retained_copy_blocks_all_groups_before_any_move() {
+    let fixture = Fixture::new();
+    for name in ["a", "b"] {
+        fs::write(fixture.root.join(name), b"first group").unwrap();
+    }
+    fs::write(fixture.root.join("c"), b"second group").unwrap();
+    fs::write(fixture.vault.join("d"), b"second group").unwrap();
+    let report = find_advanced_duplicates(
+        &[fixture.root.clone(), fixture.vault.clone()],
+        &ScanOptions::default(),
+        ScanLimits::default(),
+        HashAlgorithm::Blake3,
+        &ScanCancellation::new(),
+    )
+    .unwrap();
+    assert_eq!(report.groups.len(), 2);
+    let root = fs::canonicalize(&fixture.root).unwrap();
+    let selections: Vec<_> = report
+        .groups
+        .iter()
+        .enumerate()
+        .map(|(index, group)| {
+            let copy = group
+                .copies
+                .iter()
+                .position(|copy| copy.paths[0].starts_with(&root))
+                .unwrap();
+            (index, copy)
+        })
+        .collect();
+    let approved = preview(&report, &selections);
+    assert!(approved.ready_for_review());
+    assert!(
+        execute_duplicate_cleanup(
+            &fixture.journal,
+            &report,
+            &approved,
+            &fixture.vault,
+            true,
+            &ScanCancellation::new(),
+        )
+        .is_err()
+    );
+    assert_eq!(fs::read_dir(&fixture.root).unwrap().count(), 3);
+    assert_eq!(fs::read_dir(&fixture.vault).unwrap().count(), 1);
+    assert!(fixture.journal.entries().unwrap().is_empty());
+}

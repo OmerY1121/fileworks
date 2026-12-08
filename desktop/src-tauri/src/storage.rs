@@ -1,6 +1,10 @@
 mod work;
 
-use fileworks::core::storage::{DirectoryReport, ScanCancellation, ScanLimits, analyze_directory};
+use fileworks::core::scanner::ScanOptions;
+use fileworks::core::storage::{
+    DirectoryReport, ScanCancellation, ScanLimits, analyze_directory_with_options,
+};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::fs;
 use std::num::NonZeroUsize;
@@ -125,8 +129,34 @@ fn validate_directory(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScanPreferences {
+    include_hidden: bool,
+    excluded_directory_names: Vec<String>,
+}
+
+impl From<ScanPreferences> for ScanOptions {
+    fn from(value: ScanPreferences) -> Self {
+        Self {
+            include_hidden: value.include_hidden,
+            excluded_directory_names: value.excluded_directory_names,
+            ..Self::default()
+        }
+    }
+}
+
+#[cfg(test)]
 fn run_directory_scan(
     root: &Path,
+    cancellation: &ScanCancellation,
+) -> Result<DirectoryReport, String> {
+    run_directory_scan_with_options(root, &ScanOptions::default(), cancellation)
+}
+
+fn run_directory_scan_with_options(
+    root: &Path,
+    options: &ScanOptions,
     cancellation: &ScanCancellation,
 ) -> Result<DirectoryReport, String> {
     validate_directory(root)?;
@@ -136,7 +166,8 @@ fn run_directory_scan(
         ..ScanLimits::default()
     };
 
-    analyze_directory(root, limits, cancellation).map_err(|error| error.to_string())
+    analyze_directory_with_options(root, options, limits, cancellation)
+        .map_err(|error| error.to_string())
 }
 
 impl StorageSession {
@@ -281,6 +312,7 @@ fn scan_summary(id: &str, report: &DirectoryReport) -> Value {
         "emptyDirectoryCount": report.empty_directories.len(),
         "logicalBytes": logical_bytes.to_string(),
         "entryLimit": MAX_SCAN_ENTRIES,
+        "filteredEntries": report.filtered_entries,
     })
 }
 
@@ -341,7 +373,11 @@ fn session() -> &'static StorageSession {
 }
 
 #[tauri::command]
-pub async fn storage_scan_directory(job_id: String, root: String) -> Result<Value, String> {
+pub async fn storage_scan_directory(
+    job_id: String,
+    root: String,
+    preferences: Option<ScanPreferences>,
+) -> Result<Value, String> {
     validate_path_input(&root)?;
     let lease = coordination::directory(true)?;
     let job = session().begin(job_id)?;
@@ -349,7 +385,9 @@ pub async fn storage_scan_directory(job_id: String, root: String) -> Result<Valu
 
     tauri::async_runtime::spawn_blocking(move || {
         let (_lease, job) = (lease, job);
-        let report = run_directory_scan(Path::new(&root), &job.cancellation)?;
+        let options = preferences.map(ScanOptions::from).unwrap_or_default();
+        let report =
+            run_directory_scan_with_options(Path::new(&root), &options, &job.cancellation)?;
 
         job.finish(report)
     })

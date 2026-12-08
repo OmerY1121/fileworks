@@ -309,10 +309,19 @@ pub fn execute_duplicate_cleanup(
         return Err(invalid("Cleanup plan changed; review again"));
     }
 
-    // Validate every selected path before any file moves.
+    // Reject any group whose only verified retained paths are internal files.
+    // The fresh simulation has already verified content; each move still
+    // repeats the retained-copy and selected-file checks immediately before use.
     for group in &fresh.groups {
+        check_cancel(cancellation)?;
         for path in &group.selected_paths {
             checked_source(path, &vault, journal_root)?;
+        }
+        if !group.guardian.findings.iter().any(|finding| {
+            finding.state == super::GuardianFileState::VerifiedRetained
+                && checked_source(&finding.path, &vault, journal_root).is_ok()
+        }) {
+            return Err(invalid("No verified retained copy outside internal data"));
         }
     }
 
@@ -453,7 +462,13 @@ pub fn restore_cleanup_move(
         .parent()
         .ok_or_else(|| invalid("Missing original parent"))?;
 
-    validate_directory_chain(original_parent)?;
+    let original_parent = checked_directory(original_parent)?;
+
+    if original_parent.starts_with(&vault) || original_parent.starts_with(journal.root()) {
+        return Err(invalid(
+            "Cannot restore into internal recovery or journal data",
+        ));
+    }
 
     let plan = plan_undo_move_internal(journal, operation_id, true)?;
 

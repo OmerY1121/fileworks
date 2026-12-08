@@ -1,6 +1,6 @@
 # Storage Intelligence
 
-Target release: 0.6.0
+Release: 0.6.0 (development prerelease)
 
 ## Architecture
 
@@ -30,7 +30,8 @@ It does not prove that every file was accessible.
 Large scans should support bounded result storage,
 incremental processing and cooperative cancellation.
 
-The initial in-memory scan limit is one million visited entries.
+The Core default in-memory scan limit is one million visited entries.
+Desktop and Storage CLI use a stricter default of 100,000 visited entries.
 Larger inventories will require indexed or streamed processing.
 
 ## CI baseline

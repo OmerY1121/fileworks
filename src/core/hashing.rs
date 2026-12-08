@@ -160,20 +160,34 @@ pub(super) fn verify_checked(
     Ok(())
 }
 
+/// Read at most one byte beyond the observed length, even if the file grows.
+pub(super) fn hash_snapshot(
+    reader: impl Read,
+    expected: u64,
+    algorithm: HashAlgorithm,
+) -> io::Result<String> {
+    let limit = expected.checked_add(1).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "File length exceeds hash limit",
+        )
+    })?;
+    let mut bounded = reader.take(limit);
+    let hash = hash_reader(&mut bounded, algorithm)?;
+    if limit - bounded.limit() != expected {
+        return Err(io::Error::other("Unexpected number of bytes read"));
+    }
+    Ok(hash)
+}
+
 pub fn hash_file(
     path: impl AsRef<std::path::Path>,
     algorithm: HashAlgorithm,
 ) -> io::Result<String> {
-    use std::io::Seek;
-
     let path = path.as_ref();
     let (mut file, metadata) = open_checked(path)?;
 
-    let hash = hash_reader(&mut file, algorithm)?;
-
-    if file.stream_position()? != metadata.len() {
-        return Err(io::Error::other("Unexpected number of bytes read"));
-    }
+    let hash = hash_snapshot(&mut file, metadata.len(), algorithm)?;
 
     verify_checked(path, &file, &metadata)?;
 
@@ -213,6 +227,28 @@ mod file_tests {
     impl Drop for Fixture {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn snapshot_hash_rejects_unbounded_growth() {
+        assert!(hash_snapshot(io::repeat(42), 16, HashAlgorithm::Blake3).is_err());
+    }
+
+    #[test]
+    fn snapshot_hash_rejects_truncated_input() {
+        assert!(hash_snapshot(&b"abc"[..], 4, HashAlgorithm::Sha256).is_err());
+    }
+
+    #[test]
+    fn snapshot_hash_accepts_exact_and_empty_input() {
+        for bytes in [&b"abc"[..], &b""[..]] {
+            for algorithm in [HashAlgorithm::Blake3, HashAlgorithm::Sha256] {
+                assert_eq!(
+                    hash_snapshot(bytes, bytes.len() as u64, algorithm).unwrap(),
+                    hash_reader(bytes, algorithm).unwrap(),
+                );
+            }
         }
     }
 

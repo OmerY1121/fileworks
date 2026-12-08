@@ -164,3 +164,28 @@ byId("copy-hash").addEventListener("click", async () => {
         );
     }
 });
+
+// Explicit handoff only: prefill a path, never start a scan or replace a report.
+function openStorageDirectory(path) {
+    const disk = globalThis.FileWorksStorageDisk;
+    const studio = globalThis.FileWorksStorageStudio?.controller();
+    if (!explorerInvoke || !studio || !disk?.canPrefill(path, disk.session.snapshot())) return false;
+    selectPage("storage-studio");
+    return studio.open("disk") && disk.prefill(path);
+}
+const analyzeCurrent = byId("analyze-current-directory");
+const openAnalysis = byId("open-storage-analysis");
+function syncStorageShortcuts() {
+    const disk = globalThis.FileWorksStorageDisk;
+    const state = disk?.session.snapshot();
+    analyzeCurrent.disabled = !explorerInvoke || !!activeExplorerPanel?.busy ||
+        !disk?.canPrefill(activeExplorerPanel?.current, state);
+    openAnalysis.disabled = !explorerInvoke || !disk?.canPrefill(byId("duplicates-root").value, state);
+}
+analyzeCurrent.addEventListener("click", () => openStorageDirectory(activeExplorerPanel?.current));
+openAnalysis.addEventListener("click", () => openStorageDirectory(byId("duplicates-root").value));
+document.addEventListener("fileworks:selection", syncStorageShortcuts);
+byId("duplicates-root").addEventListener("input", syncStorageShortcuts);
+byId("use-current-directory").addEventListener("click", syncStorageShortcuts);
+globalThis.FileWorksStorageDisk?.session.subscribe(syncStorageShortcuts);
+syncStorageShortcuts();

@@ -3,7 +3,7 @@ use super::{
     scan_with_control,
 };
 use crate::core::comparison::{ComparisonResult, compare_readers};
-use crate::core::hashing::{HashAlgorithm, hash_reader, open_checked, verify_checked};
+use crate::core::hashing::{HashAlgorithm, hash_snapshot, open_checked, verify_checked};
 use crate::core::identity::{FileIdentity, file_identity, identity_from_handle};
 use crate::core::scanner::{FileEntry, ScanOptions};
 use std::collections::{BTreeMap, HashMap};
@@ -211,17 +211,14 @@ fn full_hash(
 
     let (mut file, metadata) = open_snapshot(snapshot)?;
 
-    let hash = hash_reader(
+    let hash = hash_snapshot(
         CancelReader {
             reader: &mut file,
             cancellation,
         },
+        snapshot.logical_bytes,
         algorithm,
     )?;
-
-    if file.stream_position()? != snapshot.logical_bytes {
-        return Err(changed());
-    }
 
     finish_snapshot(snapshot, &file, &metadata)?;
 

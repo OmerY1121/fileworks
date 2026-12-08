@@ -1,7 +1,7 @@
-use super::hashing::{HashAlgorithm, hash_reader, open_checked, verify_checked};
+use super::hashing::{HashAlgorithm, hash_snapshot, open_checked, verify_checked};
 use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::{self, Seek};
+use std::io;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -93,11 +93,7 @@ pub fn fingerprint_file(path: impl AsRef<Path>) -> io::Result<FileFingerprint> {
 
     let identity = identity_from_handle(&file)?;
 
-    let hash = hash_reader(&mut file, HashAlgorithm::Blake3)?;
-
-    if file.stream_position()? != metadata.len() {
-        return Err(io::Error::other("File size changed during fingerprinting"));
-    }
+    let hash = hash_snapshot(&mut file, metadata.len(), HashAlgorithm::Blake3)?;
 
     verify_checked(path, &file, &metadata)?;
 

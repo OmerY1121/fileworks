@@ -5,7 +5,7 @@ under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.5.0
+0.6.0
 
 ## Features
 
@@ -35,6 +35,43 @@ Requires Rust and Cargo.
     cargo run -- compare first.zip second.zip
     cargo run -- duplicates .
     cargo run -- duplicates . --ext pdf
+
+## Storage Studio
+
+The desktop Storage Studio combines directory and volume analysis, an
+interactive treemap, exact duplicate management, similar photo comparison,
+File Passport and family observations, Last Copy Guardian, cleanup simulation,
+Recovery Center and capacity/duplicate recommendations.
+
+Start in Disk Analyzer and scan a directory. Other panels reuse the current
+inventory or run their own content checks. Review duplicate selections before
+preparing a cleanup plan; execution requires a separate confirmation and fresh
+backend verification. Quarantined files can be reviewed in Recovery Center.
+No permanent deletion is provided by Storage Studio. Moving a file into the
+Recovery Vault does not guarantee reclaimed disk space. Similar photo choices
+and health scores are advisory, not removal authorization or hardware diagnostics.
+
+See [Storage Intelligence](docs/storage-intelligence.md) for safety and scope.
+This is a development prerelease, not a production-ready installer.
+
+## Storage Studio CLI
+
+Read-only JSON reports, with a bounded directory scan:
+
+    fileworks storage --help
+    fileworks storage volumes
+    fileworks storage capacity <VOLUME_ROOT>
+    fileworks storage analyze . --max-entries 100000
+    fileworks storage treemap .
+    fileworks storage duplicates .
+    fileworks storage photos .
+    fileworks storage health .
+
+Exit codes: 0 for a complete report, 1 for a processing error or an
+incomplete/unavailable report, and 2 for invalid arguments. Byte counts
+are decimal strings. Duplicate and photo reports summarize the inventory;
+health and capacity report independent scopes. These reports do not authorize
+cleanup or diagnose physical disk health. No file is moved or deleted.
 
 ## Development
 
@@ -101,7 +138,7 @@ FileWorks Desktop uses Tauri 2 and the existing Rust core.
 
 ### Development checks
 
-Run `python3 scripts/check_all.py` to validate both packages.
+Run `python3 scripts/check_all.py --ci --gui` for full validation, including the installed browser tests. See [CI validation](docs/ci-validation.md) for targeted runs and test reporting.
 
 ### Desktop limitations
 
@@ -136,3 +173,7 @@ Features:
 
 See [Archive Studio documentation](docs/archive-studio.md)
 for usage, safety controls and limitations.
+
+### Storage Studio preferences and feedback
+
+Settings can exclude exact descendant directory names and hidden entries from future desktop Storage Studio scans. Duplicate and photo scans reuse the originating directory scan policy. Filtered inventories are incomplete and cannot authorize cleanup. Existing scans retain their policy; start a new scan to apply changes. CLI scans keep their independent defaults. Passport records and recovery files are managed through their existing dedicated panels. Help & Feedback provides local, manually shared Markdown drafts; no Discord invite, account, webhook, telemetry or automatic posting is configured.

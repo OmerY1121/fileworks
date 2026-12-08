@@ -30,6 +30,9 @@ Keep the root and desktop package versions, lockfiles,
 Tauri configuration, frontend version labels, GUI test
 fixtures, README, VERSION and CHANGELOG consistent.
 
+Run `python3 scripts/check_release_version.py` before building.
+See [release checklist](release.md) for prerelease preparation and validation.
+
 ## Testing
 
 Integration tests use temporary directories.
@@ -52,8 +55,9 @@ additional verification on Windows before public release.
 Rust validation and browser-based GUI validation run
 in parallel on Linux and Windows.
 
-The Windows installer is built after both validation
-groups succeed.
+The Windows installer build runs in parallel on non-PR runs.
+Only the verified distribution is promoted after both validation
+and GUI matrices and the build succeed.
 
 Rust and npm dependency caches reduce repeated setup
 and compilation work. Validation timings are recorded

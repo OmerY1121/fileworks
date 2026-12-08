@@ -3,7 +3,6 @@ use super::{
     validate_directory, validate_job_id,
 };
 use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::scanner::ScanOptions;
 use fileworks::core::storage::{AdvancedDuplicateReport, find_advanced_duplicates};
 use serde_json::{Value, json};
 use std::num::NonZeroUsize;
@@ -209,7 +208,7 @@ pub(super) fn run_duplicate_scan(
 
     find_advanced_duplicates(
         std::slice::from_ref(&directory.root),
-        &ScanOptions::default(),
+        &directory.scan_options,
         limits,
         HashAlgorithm::Blake3,
         cancellation,

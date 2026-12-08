@@ -262,3 +262,22 @@ fn incomplete_status_is_preserved_and_files_remain_unchanged() {
 
     assert_eq!(fs::read(&report.photos[1].path).unwrap(), b,);
 }
+
+#[test]
+fn rejects_stale_exact_content_fingerprint_even_with_same_perceptual_hash() {
+    let root = tempdir().unwrap();
+    let mut report = pair(root.path());
+    let index = report.matches[0].first;
+    report.photos[index].content_hash[0] ^= 1;
+    assert!(compare_photo_match(&report, 0, &ScanCancellation::new()).is_err());
+}
+
+#[test]
+fn exact_content_fingerprints_match_actual_image_bytes() {
+    let root = tempdir().unwrap();
+    let report = pair(root.path());
+    for photo in &report.photos {
+        let bytes = fs::read(&photo.path).unwrap();
+        assert_eq!(&photo.content_hash, blake3::hash(&bytes).as_bytes());
+    }
+}
