@@ -256,6 +256,26 @@ mod tests {
     }
 
     #[test]
+    fn dependent_scans_share_canonical_root_and_file_paths() {
+        let (fixture, inputs) = fixture_inputs();
+        let canonical_root = fs::canonicalize(fixture.path()).unwrap();
+
+        assert_eq!(inputs.directory.root, canonical_root);
+        assert_eq!(
+            inputs.duplicates.scanned_roots.as_slice(),
+            std::slice::from_ref(&inputs.directory.root),
+        );
+        for group in &inputs.duplicates.groups {
+            for copy in &group.copies {
+                for path in &copy.paths {
+                    assert!(inputs.directory.files.iter().any(|file| &file.path == path));
+                }
+            }
+        }
+        assert!(inputs.assess().is_ok());
+    }
+
+    #[test]
     fn duplicate_assessment_uses_real_scan() {
         let (_fixture, inputs) = fixture_inputs();
 

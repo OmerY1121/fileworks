@@ -161,6 +161,11 @@ fn run_directory_scan_with_options(
 ) -> Result<DirectoryReport, String> {
     validate_directory(root)?;
 
+    // Dependent duplicate scans use canonical roots. Keep the directory
+    // inventory in the same representation, including Windows verbatim paths.
+    let root = fs::canonicalize(root).map_err(|error| error.to_string())?;
+    validate_directory(&root)?;
+
     let limits = ScanLimits {
         max_visited_entries: NonZeroUsize::new(MAX_SCAN_ENTRIES).unwrap(),
         ..ScanLimits::default()
