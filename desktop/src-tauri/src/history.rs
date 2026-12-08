@@ -1,3 +1,4 @@
+use fileworks::core::storage::CLEANUP_MESSAGE;
 use fileworks::core::{
     journal::{Journal, JournalEntry, OperationKind, OperationOutcome},
     move_finalize, overwrite_undo, recovery,
@@ -57,6 +58,15 @@ fn existing_journal(path: &Path) -> Result<Option<Journal>, String> {
 
 fn available_actions(entry: &JournalEntry) -> Vec<&'static str> {
     let mut actions = vec!["inspect"];
+
+    if entry.start.kind == OperationKind::Move
+        && entry
+            .finish
+            .as_ref()
+            .is_some_and(|finish| finish.message.as_deref() == Some(CLEANUP_MESSAGE))
+    {
+        return actions;
+    }
 
     if entry.start.kind.is_archive() {
         if entry.unresolved() {
@@ -145,19 +155,11 @@ fn read_history(path: &Path) -> Result<Vec<HistoryRow>, String> {
         })
 }
 
-fn protect_journal(root: &Path, path: &Path) -> Result<(), String> {
-    if !path.is_absolute() {
-        return Err("Absolute path required".into());
+fn protect_history_path(root: &Path, app_root: Option<&Path>, path: &Path) -> Result<(), String> {
+    crate::protected_data::protect_reserved(root, path).map_err(|error| error.to_string())?;
+    if let Some(app_root) = app_root {
+        crate::protected_data::protect(app_root, path).map_err(|error| error.to_string())?;
     }
-
-    let root = fs::canonicalize(root).map_err(|error| error.to_string())?;
-
-    let path = super::file_ops::resolve_future_path(path).map_err(|error| error.to_string())?;
-
-    if path.starts_with(&root) || root.starts_with(&path) {
-        return Err("Recovery cannot modify the FileWorks journal".into());
-    }
-
     Ok(())
 }
 
@@ -180,8 +182,19 @@ fn tracked_result<T>(operation: TrackedOperation<T>) -> ActionResult {
     ActionResult { completed, message }
 }
 
+#[cfg(test)]
 fn apply_action(
     root: &Path,
+    id: &str,
+    action: &str,
+    target: &Path,
+) -> Result<ActionResult, String> {
+    apply_action_protected(root, None, id, action, target)
+}
+
+fn apply_action_protected(
+    root: &Path,
+    app_root: Option<&Path>,
     id: &str,
     action: &str,
     target: &Path,
@@ -239,18 +252,18 @@ fn apply_action(
         });
     }
 
-    protect_journal(root, &entry.start.source)?;
+    protect_history_path(root, app_root, &entry.start.source)?;
 
     if let Some(path) = &entry.start.destination {
-        protect_journal(root, path)?;
+        protect_history_path(root, app_root, path)?;
     }
 
     if let Some(path) = &entry.start.backup {
-        protect_journal(root, path)?;
+        protect_history_path(root, app_root, path)?;
     }
 
     if action != "undo-move" {
-        protect_journal(root, target)?;
+        protect_history_path(root, app_root, target)?;
     }
 
     match action {
@@ -325,7 +338,8 @@ pub async fn run_history_action(
 
         let _process_guard = super::process_lock::acquire(&root)?;
 
-        apply_action(&root, &id, &action, Path::new(&target))
+        let app_root = root.parent().ok_or("Invalid application data directory")?;
+        apply_action_protected(&root, Some(app_root), &id, &action, Path::new(&target))
     })
     .await
     .map_err(|error| error.to_string())?
@@ -607,5 +621,93 @@ mod archive_recovery_tests {
         }
 
         assert!(journal.get(&id).unwrap().unresolved());
+    }
+}
+
+#[cfg(test)]
+mod cleanup_history_tests {
+    use super::*;
+    use fileworks::core::{
+        moving::{MoveDecision, plan_move},
+        operations::ConflictPolicy,
+        tracked::tracked_move,
+    };
+
+    #[test]
+    fn cleanup_move_cannot_use_generic_history_undo() {
+        let fixture = tempfile::tempdir().unwrap();
+
+        let root = fixture.path().join("journal");
+        let source = fixture.path().join("original");
+        let destination = fixture.path().join("quarantined");
+
+        fs::write(&source, b"protected data").unwrap();
+
+        let journal = Journal::open(&root).unwrap();
+
+        let MoveDecision::Planned(plan) =
+            plan_move(&source, &destination, ConflictPolicy::Reject).unwrap()
+        else {
+            panic!("Expected move plan");
+        };
+
+        let operation = tracked_move(&journal, &plan).unwrap();
+
+        assert!(operation.succeeded());
+        assert!(operation.recorded());
+
+        let entry = journal.get(&operation.operation_id).unwrap();
+
+        assert!(available_actions(&entry).contains(&"undo-move"));
+
+        let mut finish = entry.finish.unwrap();
+
+        finish.message = Some(CLEANUP_MESSAGE.into());
+
+        fs::write(
+            root.join(format!("{}.finished.json", operation.operation_id)),
+            serde_json::to_vec(&finish).unwrap(),
+        )
+        .unwrap();
+
+        let entry = journal.get(&operation.operation_id).unwrap();
+
+        assert_eq!(available_actions(&entry), vec!["inspect"]);
+
+        assert!(apply_action(&root, &operation.operation_id, "undo-move", Path::new(""),).is_err());
+
+        assert!(!source.exists());
+        assert_eq!(fs::read(destination).unwrap(), b"protected data");
+    }
+}
+
+#[cfg(test)]
+mod protected_data_tests {
+    use super::*;
+    use fileworks::core::{operations::plan_copy, tracked::tracked_copy};
+
+    #[test]
+    fn generic_history_cannot_move_copy_into_vault() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("journal");
+        let source = temp.path().join("source");
+        let target = temp.path().join("copy");
+        let vault = temp.path().join("cleanup-recovery");
+        fs::create_dir(&vault).unwrap();
+        fs::write(&source, b"data").unwrap();
+        let journal = Journal::open(&root).unwrap();
+        let operation = tracked_copy(&journal, &plan_copy(&source, &target).unwrap()).unwrap();
+        assert!(
+            apply_action(
+                &root,
+                &operation.operation_id,
+                "undo-copy",
+                &vault.join("payload")
+            )
+            .is_err()
+        );
+        assert!(source.is_file());
+        assert!(target.is_file());
+        assert!(!vault.join("payload").exists());
     }
 }

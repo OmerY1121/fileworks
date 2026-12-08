@@ -7,12 +7,12 @@ use crate::core::journal::{Journal, OperationKind, OperationOutcome};
 use crate::core::moving::{MoveDecision, MoveResult, execute_move, plan_move};
 use crate::core::operations::{ConflictPolicy, validate_parent};
 use crate::core::tracked::TrackedOperation;
-use crate::core::undo::{execute_undo_move, plan_undo_move};
+use crate::core::undo::{execute_undo_move_internal, plan_undo_move_internal};
 use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 
-const CLEANUP_MESSAGE: &str = "FileWorks cleanup quarantine";
+pub const CLEANUP_MESSAGE: &str = "FileWorks cleanup quarantine";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CleanupExecutionStatus {
@@ -455,7 +455,7 @@ pub fn restore_cleanup_move(
 
     validate_directory_chain(original_parent)?;
 
-    let plan = plan_undo_move(journal, operation_id)?;
+    let plan = plan_undo_move_internal(journal, operation_id, true)?;
 
-    execute_undo_move(journal, &plan)
+    execute_undo_move_internal(journal, &plan, true)
 }

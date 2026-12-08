@@ -21,6 +21,7 @@ struct StoredPhotos {
 
 #[derive(Default)]
 struct PhotoState {
+    used_ids: crate::storage::coordination::UsedIds,
     active: Option<ActivePhotoJob>,
     stored: Option<StoredPhotos>,
 }
@@ -37,6 +38,15 @@ struct PhotoJob {
 }
 
 impl PhotoBackend {
+    fn invalidate(&self) -> Result<(), String> {
+        let mut state = self.state.lock().map_err(|_| "Storage state unavailable")?;
+        if state.active.is_some() {
+            return Err("Storage scan still active".into());
+        }
+        state.stored = None;
+        Ok(())
+    }
+
     fn begin(&self, id: String) -> Result<PhotoJob, String> {
         validate_job_id(&id)?;
 
@@ -46,9 +56,7 @@ impl PhotoBackend {
             return Err("Another photo scan is running".into());
         }
 
-        if state.stored.as_ref().is_some_and(|stored| stored.id == id) {
-            return Err("Photo job ID already used".into());
-        }
+        state.used_ids.reserve(&id)?;
 
         let cancellation = Arc::new(ScanCancellation::new());
 
@@ -290,10 +298,12 @@ pub async fn storage_scan_similar_photos(
     job_id: String,
     directory_job_id: String,
 ) -> Result<Value, String> {
+    let lease = crate::storage::coordination::photos(true)?;
     let directory = session().report(&directory_job_id)?;
     let job = backend().begin(job_id)?;
 
     tauri::async_runtime::spawn_blocking(move || {
+        let (_lease, job) = (lease, job);
         let report = run_photo_scan(&directory, &job.cancellation)?;
 
         let current = session().report(&directory_job_id)?;
@@ -320,6 +330,7 @@ pub fn storage_photo_page(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Value>, String> {
+    let _lease = crate::storage::coordination::photos(false)?;
     let report = current_report(&job_id, &directory_job_id)?;
 
     photo_page(&report, offset, limit)
@@ -332,6 +343,7 @@ pub fn storage_photo_match_page(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Value>, String> {
+    let _lease = crate::storage::coordination::photos(false)?;
     let report = current_report(&job_id, &directory_job_id)?;
 
     match_page(&report, offset, limit)
@@ -339,12 +351,45 @@ pub fn storage_photo_match_page(
 
 #[tauri::command]
 pub fn storage_clear_photo_scan(job_id: String) -> Result<bool, String> {
+    let _lease = crate::storage::coordination::photos(true)?;
     backend().clear(&job_id)
+}
+
+pub(super) fn invalidate() -> Result<(), String> {
+    backend().invalidate()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_identifiers_cannot_be_reused_after_clear_or_cancel() {
+        let root = tempfile::tempdir().unwrap();
+        let (directory, report) = fixture(root.path());
+        let backend = PhotoBackend::default();
+        let job = backend.begin("completed-id".into()).unwrap();
+        job.finish(&directory, report).unwrap();
+        assert!(backend.clear("completed-id").unwrap());
+        assert!(backend.begin("completed-id".into()).is_err());
+        let job = backend.begin("cancelled-id".into()).unwrap();
+        assert!(backend.cancel("cancelled-id").unwrap());
+        drop(job);
+        assert!(backend.begin("cancelled-id".into()).is_err());
+        assert!(backend.begin("fresh-id".into()).is_ok());
+    }
+
+    #[test]
+    fn invalidating_results_releases_report_without_recycling_identifier() {
+        let root = tempfile::tempdir().unwrap();
+        let (directory, report) = fixture(root.path());
+        let backend = PhotoBackend::default();
+        let job = backend.begin("old-id".into()).unwrap();
+        job.finish(&directory, report).unwrap();
+        backend.invalidate().unwrap();
+        assert!(!backend.clear("old-id").unwrap());
+        assert!(backend.begin("old-id".into()).is_err());
+    }
     use std::fs;
     use std::path::Path;
 

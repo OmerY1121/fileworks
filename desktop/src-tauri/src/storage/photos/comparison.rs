@@ -4,13 +4,13 @@ use fileworks::core::storage::{
 };
 use serde_json::{Value, json};
 use std::sync::{
-    Arc, Mutex,
+    Arc,
     atomic::{AtomicU64, Ordering},
 };
 
 static NEXT_COMPARISON_ID: AtomicU64 = AtomicU64::new(1);
 
-static COMPARISON_GATE: Mutex<()> = Mutex::new(());
+static COMPARISON_GATE: crate::storage::work::Slot = crate::storage::work::Slot::new();
 
 pub(super) struct StoredComparison {
     id: String,
@@ -214,10 +214,10 @@ pub async fn storage_open_photo_comparison(
     directory_job_id: String,
     match_index: usize,
 ) -> Result<Value, String> {
+    let permit = COMPARISON_GATE.enter()?;
+    let lease = crate::storage::coordination::photos(false)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = COMPARISON_GATE
-            .try_lock()
-            .map_err(|_| "Photo comparison busy")?;
+        let (_permit, _lease) = (permit, lease);
 
         let report = current_report(&job_id, &directory_job_id)?;
 
@@ -243,6 +243,7 @@ pub fn storage_photo_preview(
     comparison_id: String,
     side: String,
 ) -> Result<tauri::ipc::Response, String> {
+    let _lease = crate::storage::coordination::photos(false)?;
     let side = parse_side(&side)?;
 
     let report = current_report(&job_id, &directory_job_id)?;
@@ -259,6 +260,7 @@ pub fn storage_select_photo(
     comparison_id: String,
     side: Option<String>,
 ) -> Result<Value, String> {
+    let _lease = crate::storage::coordination::photos(false)?;
     let side = side.as_deref().map(parse_side).transpose()?;
 
     let report = current_report(&job_id, &directory_job_id)?;
@@ -272,6 +274,7 @@ pub fn storage_close_photo_comparison(
     directory_job_id: String,
     comparison_id: String,
 ) -> Result<bool, String> {
+    let _lease = crate::storage::coordination::photos(false)?;
     let report = current_report(&job_id, &directory_job_id)?;
 
     backend().close_comparison(&report, &comparison_id)

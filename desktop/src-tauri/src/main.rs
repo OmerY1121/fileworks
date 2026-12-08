@@ -37,7 +37,20 @@ fn main() {
             storage::storage_treemap,
             storage::storage_volume_page,
             storage::storage_probe_volume,
+            storage::health::storage_capacity_health,
+            storage::health::storage_duplicate_health,
+            storage::health::advice::storage_health_recommendations,
+            storage::health::advice::storage_health_export,
             storage::duplicates::storage_scan_duplicates,
+            storage::duplicates::cleanup::storage_cleanup_preview,
+            storage::duplicates::cleanup::storage_cancel_cleanup_simulation,
+            storage::duplicates::cleanup::review::storage_prepare_cleanup_plan,
+            storage::duplicates::cleanup::review::storage_get_cleanup_plan,
+            storage::duplicates::cleanup::review::storage_discard_cleanup_plan,
+            storage::duplicates::cleanup::review::execution::storage_execute_cleanup_plan,
+            storage::duplicates::cleanup::review::execution::storage_cancel_cleanup_execution,
+            storage::duplicates::cleanup::review::execution::recovery::storage_cleanup_recovery_page,
+            storage::duplicates::cleanup::review::execution::recovery::storage_restore_cleanup_move,
             storage::duplicates::storage_cancel_duplicates,
             storage::duplicates::storage_duplicate_group_page,
             storage::duplicates::storage_duplicate_copy_page,
@@ -86,3 +99,5 @@ mod startup;
 mod process_lock;
 
 mod storage;
+
+mod protected_data;

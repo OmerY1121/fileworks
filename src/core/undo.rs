@@ -198,6 +198,14 @@ impl UndoMovePlan {
 }
 
 pub fn plan_undo_move(journal: &Journal, id: &str) -> io::Result<UndoMovePlan> {
+    plan_undo_move_internal(journal, id, false)
+}
+
+pub(crate) fn plan_undo_move_internal(
+    journal: &Journal,
+    id: &str,
+    cleanup: bool,
+) -> io::Result<UndoMovePlan> {
     let entry = journal.get(id)?;
 
     if entry.start.kind != OperationKind::Move {
@@ -210,6 +218,12 @@ pub fn plan_undo_move(journal: &Journal, id: &str) -> io::Result<UndoMovePlan> {
 
     if finish.outcome != OperationOutcome::Completed {
         return Err(invalid("Move was not completed successfully"));
+    }
+
+    if (finish.message.as_deref() == Some(super::storage::CLEANUP_MESSAGE)) != cleanup {
+        return Err(invalid(
+            "Cleanup moves require the dedicated recovery operation",
+        ));
     }
 
     let undo_message = format!("Undo of operation {id}");
@@ -266,6 +280,25 @@ pub fn execute_undo_move(
     journal: &Journal,
     plan: &UndoMovePlan,
 ) -> io::Result<TrackedOperation<MoveResult>> {
+    execute_undo_move_internal(journal, plan, false)
+}
+
+pub(crate) fn execute_undo_move_internal(
+    journal: &Journal,
+    plan: &UndoMovePlan,
+    cleanup: bool,
+) -> io::Result<TrackedOperation<MoveResult>> {
+    // Reject mismatched recovery routes before creating an undo journal entry.
+    let entry = journal.get(plan.original_id())?;
+    let marked = entry
+        .finish
+        .as_ref()
+        .is_some_and(|finish| finish.message.as_deref() == Some(super::storage::CLEANUP_MESSAGE));
+    if marked != cleanup {
+        return Err(invalid(
+            "Cleanup moves require the dedicated recovery operation",
+        ));
+    }
     let id = journal.begin(
         OperationKind::Undo,
         plan.source(),
@@ -274,7 +307,7 @@ pub fn execute_undo_move(
     )?;
 
     let result = (|| {
-        let current = plan_undo_move(journal, plan.original_id())?;
+        let current = plan_undo_move_internal(journal, plan.original_id(), cleanup)?;
 
         if &current != plan {
             return Err(invalid("Undo plan changed before execution"));

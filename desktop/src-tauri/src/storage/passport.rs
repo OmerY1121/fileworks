@@ -1,3 +1,4 @@
+use super::work::Slot;
 use super::{MAX_PAGE_SIZE, ScanCancellation, session, validate_directory};
 use fileworks::core::storage::{
     FileFamilyReport, GuardianCandidate, GuardianContent, PassportEvent, PassportRecord,
@@ -7,14 +8,13 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use tauri::Manager;
 
 const MAX_FAMILY_RECORDS: u32 = 4096;
 const MAX_GUARDIAN_FILES: usize = 256;
 const MAX_EXPORT_BYTES: usize = 16 * 1024 * 1024;
 
-static PASSPORT_GATE: Mutex<()> = Mutex::new(());
+static PASSPORT_GATE: Slot = Slot::new();
 
 fn error_text(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -86,10 +86,9 @@ async fn with_store<T: Send + 'static>(
     app: tauri::AppHandle,
     operation: impl FnOnce(&mut PassportStore) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
+    let permit = PASSPORT_GATE.enter()?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = PASSPORT_GATE
-            .try_lock()
-            .map_err(|_| "Passport backend busy")?;
+        let _permit = permit;
 
         let root = app.path().app_local_data_dir().map_err(error_text)?;
 
@@ -158,6 +157,7 @@ pub async fn storage_passport_track(
     file_index: usize,
 ) -> Result<Value, String> {
     with_store(app, move |store| {
+        let _lease = crate::storage::coordination::directory(false)?;
         let path = scanned_path(&directory_job_id, file_index)?;
 
         let record = store
@@ -210,6 +210,7 @@ pub async fn storage_passport_refresh(
     validate_id(&passport_id)?;
 
     with_store(app, move |store| {
+        let _lease = crate::storage::coordination::directory(false)?;
         let path = scanned_path(&directory_job_id, file_index)?;
 
         let record = store
@@ -231,6 +232,7 @@ pub async fn storage_passport_associate(
     validate_id(&source_id)?;
 
     with_store(app, move |store| {
+        let _lease = crate::storage::coordination::directory(false)?;
         let path = scanned_path(&directory_job_id, file_index)?;
 
         let record = store
@@ -491,6 +493,7 @@ pub async fn storage_guardian_assess(
     }
 
     with_store(app, move |store| {
+        let _lease = crate::storage::coordination::directory(false)?;
         let family =
             build_file_family(store, &passport_id, MAX_FAMILY_RECORDS).map_err(error_text)?;
 

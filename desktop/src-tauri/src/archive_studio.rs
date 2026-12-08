@@ -438,11 +438,11 @@ pub async fn archive_studio_run(
 ) -> Result<Value, String> {
     use tauri::Manager;
 
-    let journal_path = app
+    let app_root = app
         .path()
         .app_local_data_dir()
-        .map_err(|error| error.to_string())?
-        .join("journal");
+        .map_err(|error| error.to_string())?;
+    let journal_path = app_root.join("journal");
 
     let control = OperationControl::new(None, None);
 
@@ -454,7 +454,10 @@ pub async fn archive_studio_run(
 
         let mut history = history::RecordState::default();
 
-        let result = control.run(|| history::run_recorded(&journal_path, request, &mut history));
+        let result = control.run(|| {
+            history::protect_application_request(&app_root, &request)?;
+            history::run_recorded(&journal_path, request, &mut history)
+        });
 
         let progress = progress_json(control.snapshot());
 

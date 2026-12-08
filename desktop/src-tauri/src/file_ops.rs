@@ -60,10 +60,6 @@ pub(super) fn resolve_future_path(path: &Path) -> io::Result<PathBuf> {
     Err(invalid("Could not resolve path"))
 }
 
-fn overlaps(a: &Path, b: &Path) -> bool {
-    a.starts_with(b) || b.starts_with(a)
-}
-
 fn tracked_response<T>(
     operation: tracked::TrackedOperation<T>,
     fully_completed: bool,
@@ -160,11 +156,8 @@ fn perform_with_policy(
 
     let journal_root = resolve_future_path(journal_path)?;
 
-    if overlaps(&source, &journal_root) || overlaps(&destination, &journal_root) {
-        return Err(invalid(
-            "Operations involving the FileWorks journal are forbidden",
-        ));
-    }
+    crate::protected_data::protect_reserved(&journal_root, &source)?;
+    crate::protected_data::protect_reserved(&journal_root, &destination)?;
 
     let policy = match policy {
         CopyConflictPolicy::Overwrite { backup } => {
@@ -182,9 +175,7 @@ fn perform_with_policy(
 
             let backup = fs::canonicalize(parent)?.join(name);
 
-            if overlaps(&backup, &journal_root) {
-                return Err(invalid("Journal backup path is forbidden"));
-            }
+            crate::protected_data::protect_reserved(&journal_root, &backup)?;
 
             CopyConflictPolicy::Overwrite { backup }
         }
@@ -378,11 +369,11 @@ pub async fn execute_file_operation(
         backup,
     } = request;
 
-    let journal_path = app
+    let app_root = app
         .path()
         .app_local_data_dir()
-        .map_err(|error| error.to_string())?
-        .join("journal");
+        .map_err(|error| error.to_string())?;
+    let journal_path = app_root.join("journal");
 
     let policy = parse_copy_policy(&policy, backup.as_deref())?;
 
@@ -396,6 +387,12 @@ pub async fn execute_file_operation(
             .lock()
             .map_err(|_| "Operation lock unavailable".to_owned())?;
 
+        for path in [Path::new(&source), Path::new(&destination)] {
+            crate::protected_data::protect(&app_root, path).map_err(|error| error.to_string())?;
+        }
+        if let CopyConflictPolicy::Overwrite { backup } = &policy {
+            crate::protected_data::protect(&app_root, backup).map_err(|error| error.to_string())?;
+        }
         let _process_guard = super::process_lock::acquire(&journal_path)?;
 
         verify_source(Path::new(&source), &expected_identity).map_err(|error| error.to_string())?;
@@ -889,5 +886,62 @@ mod queue_identity_tests {
 
         assert!(verify_source(&source, &identity).is_err());
         assert!(original.exists());
+    }
+}
+
+#[cfg(test)]
+mod protected_data_tests {
+    use super::*;
+
+    #[test]
+    fn ordinary_move_cannot_remove_quarantined_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let journal = temp.path().join("journal");
+        let vault = temp.path().join("cleanup-recovery");
+        fs::create_dir(&vault).unwrap();
+        let source = vault.join("payload");
+        fs::write(&source, b"kept").unwrap();
+        let target = temp.path().join("target");
+        assert!(perform(&journal, Action::Move, &source, &target).is_err());
+        assert_eq!(fs::read(&source).unwrap(), b"kept");
+        assert!(!target.exists());
+    }
+
+    #[test]
+    fn ordinary_copy_cannot_write_into_vault() {
+        let temp = tempfile::tempdir().unwrap();
+        let journal = temp.path().join("journal");
+        let vault = temp.path().join("cleanup-recovery");
+        fs::create_dir(&vault).unwrap();
+        let source = temp.path().join("source");
+        fs::write(&source, b"data").unwrap();
+        assert!(perform(&journal, Action::Copy, &source, &vault.join("payload")).is_err());
+        assert!(!vault.join("payload").exists());
+    }
+
+    #[test]
+    fn overwrite_backup_cannot_target_passport_sidecar() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let target = temp.path().join("target");
+        let backup = temp.path().join("storage-passports.sqlite3-wal");
+        fs::write(&source, b"new").unwrap();
+        fs::write(&target, b"old").unwrap();
+        let control = crate::progress::Control::new("protected-backup".into(), true);
+        assert!(
+            perform_with_policy(
+                &temp.path().join("journal"),
+                Action::Copy,
+                &source,
+                &target,
+                &control,
+                &CopyConflictPolicy::Overwrite {
+                    backup: backup.clone()
+                }
+            )
+            .is_err()
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"old");
+        assert!(!backup.exists());
     }
 }

@@ -22,6 +22,7 @@ struct StoredReport {
 
 #[derive(Default)]
 struct State {
+    used_ids: crate::storage::coordination::UsedIds,
     active: Option<ActiveJob>,
     stored: Option<StoredReport>,
 }
@@ -38,6 +39,15 @@ struct DuplicateJob {
 }
 
 impl DuplicateBackend {
+    fn invalidate(&self) -> Result<(), String> {
+        let mut state = self.state.lock().map_err(|_| "Storage state unavailable")?;
+        if state.active.is_some() {
+            return Err("Storage scan still active".into());
+        }
+        state.stored = None;
+        Ok(())
+    }
+
     fn begin(&self, id: String) -> Result<DuplicateJob, String> {
         validate_job_id(&id)?;
 
@@ -50,9 +60,7 @@ impl DuplicateBackend {
             return Err("Another duplicate scan is running".into());
         }
 
-        if state.stored.as_ref().is_some_and(|stored| stored.id == id) {
-            return Err("Duplicate job ID already used".into());
-        }
+        state.used_ids.reserve(&id)?;
 
         let cancellation = Arc::new(ScanCancellation::new());
 
@@ -188,7 +196,7 @@ fn backend() -> &'static DuplicateBackend {
     BACKEND.get_or_init(DuplicateBackend::default)
 }
 
-fn run_duplicate_scan(
+pub(super) fn run_duplicate_scan(
     directory: &DirectoryReport,
     cancellation: &ScanCancellation,
 ) -> Result<AdvancedDuplicateReport, String> {
@@ -322,7 +330,7 @@ fn path_page(
         .collect())
 }
 
-fn current_report(
+pub(super) fn current_report(
     job_id: &str,
     directory_job_id: &str,
 ) -> Result<Arc<AdvancedDuplicateReport>, String> {
@@ -336,10 +344,13 @@ pub async fn storage_scan_duplicates(
     job_id: String,
     directory_job_id: String,
 ) -> Result<Value, String> {
+    let lease = crate::storage::coordination::duplicates(true)?;
     let directory = session().report(&directory_job_id)?;
     let job = backend().begin(job_id)?;
+    cleanup::review::invalidate_pending()?;
 
     tauri::async_runtime::spawn_blocking(move || {
+        let (_lease, job) = (lease, job);
         let report = run_duplicate_scan(&directory, &job.cancellation)?;
 
         let current = session().report(&directory_job_id)?;
@@ -366,6 +377,7 @@ pub fn storage_duplicate_group_page(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Value>, String> {
+    let _lease = crate::storage::coordination::duplicates(false)?;
     let report = current_report(&job_id, &directory_job_id)?;
 
     group_page(&report, offset, limit)
@@ -379,6 +391,7 @@ pub fn storage_duplicate_copy_page(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Value>, String> {
+    let _lease = crate::storage::coordination::duplicates(false)?;
     let report = current_report(&job_id, &directory_job_id)?;
 
     copy_page(&report, group_index, offset, limit)
@@ -393,6 +406,7 @@ pub fn storage_duplicate_path_page(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Value>, String> {
+    let _lease = crate::storage::coordination::duplicates(false)?;
     let report = current_report(&job_id, &directory_job_id)?;
 
     path_page(&report, group_index, copy_index, offset, limit)
@@ -400,12 +414,51 @@ pub fn storage_duplicate_path_page(
 
 #[tauri::command]
 pub fn storage_clear_duplicates(job_id: String) -> Result<bool, String> {
-    backend().clear(&job_id)
+    let _lease = crate::storage::coordination::duplicates(true)?;
+    let cleared = backend().clear(&job_id)?;
+    if cleared {
+        cleanup::review::invalidate_pending()?;
+    }
+    Ok(cleared)
+}
+
+pub(crate) mod cleanup;
+
+pub(super) fn invalidate() -> Result<(), String> {
+    backend().invalidate()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_identifiers_cannot_be_reused_after_clear_or_cancel() {
+        let root = tempfile::tempdir().unwrap();
+        let (directory, report) = fixture(root.path());
+        let backend = DuplicateBackend::default();
+        let job = backend.begin("completed-id".into()).unwrap();
+        job.finish(&directory, report).unwrap();
+        assert!(backend.clear("completed-id").unwrap());
+        assert!(backend.begin("completed-id".into()).is_err());
+        let job = backend.begin("cancelled-id".into()).unwrap();
+        assert!(backend.cancel("cancelled-id").unwrap());
+        drop(job);
+        assert!(backend.begin("cancelled-id".into()).is_err());
+        assert!(backend.begin("fresh-id".into()).is_ok());
+    }
+
+    #[test]
+    fn invalidating_results_releases_report_without_recycling_identifier() {
+        let root = tempfile::tempdir().unwrap();
+        let (directory, report) = fixture(root.path());
+        let backend = DuplicateBackend::default();
+        let job = backend.begin("old-id".into()).unwrap();
+        job.finish(&directory, report).unwrap();
+        backend.invalidate().unwrap();
+        assert!(!backend.clear("old-id").unwrap());
+        assert!(backend.begin("old-id".into()).is_err());
+    }
     use std::fs;
     use std::path::Path;
 

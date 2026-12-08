@@ -90,22 +90,17 @@ fn describe(request: &ArchiveRequest) -> io::Result<JournalRequest> {
 }
 
 fn validate_path(root: &Path, path: &Path) -> io::Result<()> {
-    if !path.is_absolute() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "Absolute archive path required",
-        ));
+    crate::protected_data::protect_reserved(root, path)
+}
+
+pub(super) fn protect_application_request(root: &Path, request: &ArchiveRequest) -> io::Result<()> {
+    let description = describe(request)?;
+    for input in &description.inputs {
+        crate::protected_data::protect(root, input)?;
     }
-
-    let resolved = crate::file_ops::resolve_future_path(path)?;
-
-    if resolved.starts_with(root) || root.starts_with(&resolved) {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "Archive operations involving the FileWorks journal are forbidden",
-        ));
+    if let Some(destination) = &description.destination {
+        crate::protected_data::protect(root, destination)?;
     }
-
     Ok(())
 }
 
@@ -329,5 +324,39 @@ mod security_regressions {
         assert!(record.warning.is_none());
 
         assert_eq!(std::fs::read(source).unwrap(), b"test source");
+    }
+}
+
+#[cfg(test)]
+mod protected_data_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn archive_rejects_vault_destination() {
+        let temp = tempfile::tempdir().unwrap();
+        let journal = temp.path().join("journal");
+        let request: ArchiveRequest = serde_json::from_value(json!({
+            "operation": "extract", "source": temp.path().join("archive.zip"),
+            "destination": temp.path().join("cleanup-recovery/output")
+        }))
+        .unwrap();
+        assert_eq!(
+            validate_paths(&journal, &describe(&request).unwrap())
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::PermissionDenied
+        );
+    }
+
+    #[test]
+    fn archive_rejects_application_data_and_automatic_manifest_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("app");
+        let request: ArchiveRequest = serde_json::from_value(json!({
+            "operation": "manifest_create", "source": root.join("archive.zip")
+        }))
+        .unwrap();
+        assert!(protect_application_request(&root, &request).is_err());
     }
 }

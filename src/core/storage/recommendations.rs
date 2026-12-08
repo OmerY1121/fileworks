@@ -43,7 +43,17 @@ impl StorageAdvice {
             Err(_) => RecommendationKind::DuplicateAssessmentUnavailable,
         };
 
-        vec![capacity, duplicates]
+        let mut recommendations = Vec::with_capacity(2);
+
+        if !matches!(&self.capacity, Err(AssessmentUnavailable::NotRequested)) {
+            recommendations.push(capacity);
+        }
+
+        if !matches!(&self.duplicates, Err(AssessmentUnavailable::NotRequested)) {
+            recommendations.push(duplicates);
+        }
+
+        recommendations
     }
 
     /// Export a summary without file names, paths or hashes.
@@ -114,6 +124,7 @@ fn level_name(level: ScoreLevel) -> &'static str {
 
 fn unavailable(reason: AssessmentUnavailable) -> Value {
     let reason = match reason {
+        AssessmentUnavailable::NotRequested => "not_requested",
         AssessmentUnavailable::InvalidCapacity => "invalid_capacity",
         AssessmentUnavailable::QuotaAmbiguous => "quota_ambiguous",
         AssessmentUnavailable::IncompleteInventory => "incomplete_inventory",

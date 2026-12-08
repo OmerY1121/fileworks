@@ -28,13 +28,7 @@ mod engine {
 
         let source = fs::canonicalize(source).map_err(|error| error.to_string())?;
 
-        let root = crate::file_ops::resolve_future_path(root).map_err(|error| error.to_string())?;
-
-        if source.starts_with(&root) || root.starts_with(&source) {
-            return Err("The FileWorks journal is protected".into());
-        }
-
-        Ok(())
+        crate::protected_data::protect_reserved(root, &source).map_err(|error| error.to_string())
     }
 
     pub fn perform(
@@ -194,17 +188,19 @@ pub async fn recycle_file(app: tauri::AppHandle, source: String) -> Result<Strin
     {
         use tauri::Manager;
 
-        let root = app
+        let app_root = app
             .path()
             .app_local_data_dir()
-            .map_err(|error| error.to_string())?
-            .join("journal");
+            .map_err(|error| error.to_string())?;
+        let root = app_root.join("journal");
 
         tauri::async_runtime::spawn_blocking(move || {
             let _guard = crate::file_ops::OPERATION_LOCK
                 .try_lock()
                 .map_err(|_| "Operation engine is busy".to_owned())?;
 
+            crate::protected_data::protect(&app_root, std::path::Path::new(&source))
+                .map_err(|error| error.to_string())?;
             let _process_guard = crate::process_lock::acquire(&root)?;
 
             let result = engine::perform(&root, std::path::Path::new(&source), recycle_native)?;
@@ -321,5 +317,24 @@ mod tests {
 
         assert!(!result.completed);
         assert!(source.exists());
+    }
+}
+
+#[cfg(test)]
+mod protected_data_tests {
+    #[test]
+    fn recycle_engine_rejects_quarantined_payload() {
+        let temp = tempfile::tempdir().unwrap();
+        let vault = temp.path().join("cleanup-recovery");
+        std::fs::create_dir(&vault).unwrap();
+        let source = vault.join("payload");
+        std::fs::write(&source, b"keep").unwrap();
+        assert!(
+            super::engine::perform(&temp.path().join("journal"), &source, |_| panic!(
+                "Must not recycle recovery data"
+            ))
+            .is_err()
+        );
+        assert_eq!(std::fs::read(source).unwrap(), b"keep");
     }
 }

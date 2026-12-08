@@ -512,3 +512,30 @@ fn recovery_files_are_not_valid_cleanup_sources() {
 
     assert_eq!(fs::read(fixture.vault.join("b")).unwrap(), b"hello",);
 }
+
+#[test]
+fn generic_undo_cannot_bypass_cleanup_restore() {
+    let fixture = Fixture::new();
+    let report = fixture.pair();
+    let approved = preview(&report, &[(0, 0)]);
+    let result = execute_duplicate_cleanup(
+        &fixture.journal,
+        &report,
+        &approved,
+        &fixture.vault,
+        true,
+        &ScanCancellation::new(),
+    )
+    .unwrap();
+    let item = &result.items[0];
+    let id = item.operation_id.as_deref().unwrap();
+    assert!(fileworks::core::undo::plan_undo_move(&fixture.journal, id).is_err());
+    assert!(!item.source.exists());
+    assert!(item.destination.is_file());
+    assert!(
+        restore_cleanup_move(&fixture.journal, id, &fixture.vault)
+            .unwrap()
+            .succeeded()
+    );
+    assert_eq!(fs::read(&item.source).unwrap(), b"hello");
+}

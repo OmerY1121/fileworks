@@ -240,3 +240,66 @@ fn export_is_deterministic_and_preserves_report() {
 
     assert_eq!(advice, before);
 }
+
+#[test]
+fn unrequested_assessments_have_explicit_export_reason() {
+    use fileworks::core::storage::{AssessmentUnavailable, build_storage_advice};
+
+    let advice = build_storage_advice(
+        Err(AssessmentUnavailable::NotRequested),
+        Err(AssessmentUnavailable::NotRequested),
+    );
+
+    let report: serde_json::Value = serde_json::from_str(&advice.export_json().unwrap()).unwrap();
+
+    for section in ["capacity", "duplicates"] {
+        assert_eq!(report[section]["available"], false);
+
+        assert_eq!(report[section]["reason"], "not_requested");
+
+        assert!(report[section].get("score").is_none());
+    }
+}
+
+#[test]
+fn unrequested_assessments_generate_no_recommendations() {
+    use fileworks::core::storage::{AssessmentUnavailable, build_storage_advice};
+
+    let advice = build_storage_advice(
+        Err(AssessmentUnavailable::NotRequested),
+        Err(AssessmentUnavailable::NotRequested),
+    );
+
+    assert!(advice.recommendations().is_empty());
+
+    let report: serde_json::Value = serde_json::from_str(&advice.export_json().unwrap()).unwrap();
+
+    assert_eq!(report["recommendations"], serde_json::json!([]));
+}
+
+#[test]
+fn requested_unavailable_assessments_preserve_recommendations() {
+    use fileworks::core::storage::{
+        AssessmentUnavailable, RecommendationKind, build_storage_advice,
+    };
+
+    let capacity_only = build_storage_advice(
+        Err(AssessmentUnavailable::QuotaAmbiguous),
+        Err(AssessmentUnavailable::NotRequested),
+    );
+
+    assert_eq!(
+        capacity_only.recommendations(),
+        vec![RecommendationKind::CapacityAssessmentUnavailable]
+    );
+
+    let duplicates_only = build_storage_advice(
+        Err(AssessmentUnavailable::NotRequested),
+        Err(AssessmentUnavailable::IncompleteInventory),
+    );
+
+    assert_eq!(
+        duplicates_only.recommendations(),
+        vec![RecommendationKind::DuplicateAssessmentUnavailable]
+    );
+}

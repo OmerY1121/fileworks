@@ -36,6 +36,7 @@ impl StorageScore {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AssessmentUnavailable {
+    NotRequested,
     InvalidCapacity,
     QuotaAmbiguous,
     IncompleteInventory,

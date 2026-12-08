@@ -1,9 +1,42 @@
+mod work;
+
 use fileworks::core::storage::{DirectoryReport, ScanCancellation, ScanLimits, analyze_directory};
 use serde_json::{Value, json};
 use std::fs;
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
+
+mod coordination;
+
+fn invalidate_children() -> Result<(), String> {
+    duplicates::invalidate()?;
+    photos::invalidate()?;
+    duplicates::cleanup::review::invalidate_pending()
+}
+
+fn finish_storage_mutation(mut result: Result<Value, String>) -> Result<Value, String> {
+    // Called while holding the exclusive directory lease, even on partial failure.
+    let reset = session().invalidate().and_then(|()| invalidate_children());
+    match &mut result {
+        Ok(response) => {
+            response["rescan_required"] = json!(true);
+            if let Err(error) = reset {
+                response["session_reset_error"] = json!(error);
+            }
+        }
+        Err(message) => {
+            message.push_str("; rescan required");
+            if let Err(error) = reset {
+                message.push_str(&format!("; session reset failed: {error}"));
+            }
+        }
+    }
+    result
+}
+
+static TREEMAP_SLOT: work::Slot = work::Slot::new();
+static VOLUME_SLOT: work::Slot = work::Slot::new();
 
 const MAX_SCAN_ENTRIES: usize = 100_000;
 const MAX_PAGE_SIZE: usize = 256;
@@ -20,6 +53,7 @@ struct StoredScan {
 
 #[derive(Default)]
 struct SessionState {
+    used_ids: crate::storage::coordination::UsedIds,
     active: Option<ActiveScan>,
     stored: Option<StoredScan>,
 }
@@ -45,6 +79,29 @@ fn validate_job_id(id: &str) -> Result<(), String> {
         return Err("Invalid storage job ID".into());
     }
 
+    Ok(())
+}
+
+// Bound input before queuing work, allowing long native paths.
+const MAX_PATH_INPUT_BYTES: usize = 128 * 1024;
+
+fn validate_path_input(path: &str) -> Result<(), String> {
+    if path.is_empty() || path.len() > MAX_PATH_INPUT_BYTES || path.contains('\0') {
+        return Err("Invalid storage path input".into());
+    }
+    Ok(())
+}
+
+fn validate_volume_request(root: &str, mount_id: Option<&str>) -> Result<(), String> {
+    validate_path_input(root)?;
+    if mount_id.is_some_and(|id| {
+        id.is_empty()
+            || id.len() > 20
+            || !id.bytes().all(|byte| byte.is_ascii_digit())
+            || id.parse::<u64>().is_err()
+    }) {
+        return Err("Invalid volume mount ID".into());
+    }
     Ok(())
 }
 
@@ -83,6 +140,15 @@ fn run_directory_scan(
 }
 
 impl StorageSession {
+    fn invalidate(&self) -> Result<(), String> {
+        let mut state = self.state.lock().map_err(|_| "Storage state unavailable")?;
+        if state.active.is_some() {
+            return Err("Storage scan still active".into());
+        }
+        state.stored = None;
+        Ok(())
+    }
+
     fn begin(&self, id: String) -> Result<ScanJob, String> {
         validate_job_id(&id)?;
 
@@ -92,9 +158,7 @@ impl StorageSession {
             return Err("Another storage scan is running".into());
         }
 
-        if state.stored.as_ref().is_some_and(|stored| stored.id == id) {
-            return Err("Storage job ID already used".into());
-        }
+        state.used_ids.reserve(&id)?;
 
         let cancellation = Arc::new(ScanCancellation::new());
 
@@ -278,9 +342,13 @@ fn session() -> &'static StorageSession {
 
 #[tauri::command]
 pub async fn storage_scan_directory(job_id: String, root: String) -> Result<Value, String> {
+    validate_path_input(&root)?;
+    let lease = coordination::directory(true)?;
     let job = session().begin(job_id)?;
+    invalidate_children()?;
 
     tauri::async_runtime::spawn_blocking(move || {
+        let (_lease, job) = (lease, job);
         let report = run_directory_scan(Path::new(&root), &job.cancellation)?;
 
         job.finish(report)
@@ -300,6 +368,7 @@ pub fn storage_directory_page(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Value>, String> {
+    let _lease = crate::storage::coordination::directory(false)?;
     let report = session().report(&job_id)?;
 
     page(&report, true, offset, limit)
@@ -311,6 +380,7 @@ pub fn storage_file_page(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Value>, String> {
+    let _lease = crate::storage::coordination::directory(false)?;
     let report = session().report(&job_id)?;
 
     page(&report, false, offset, limit)
@@ -318,12 +388,43 @@ pub fn storage_file_page(
 
 #[tauri::command]
 pub fn storage_clear_scan(job_id: String) -> Result<bool, String> {
-    session().clear(&job_id)
+    let _lease = coordination::directory(true)?;
+    let cleared = session().clear(&job_id)?;
+    if cleared {
+        invalidate_children()?;
+    }
+    Ok(cleared)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_identifiers_cannot_be_reused_after_clear_or_cancel() {
+        let root = tempfile::tempdir().unwrap();
+        let backend = StorageSession::default();
+        let job = backend.begin("completed-id".into()).unwrap();
+        job.finish(fixture_report(root.path())).unwrap();
+        assert!(backend.clear("completed-id").unwrap());
+        assert!(backend.begin("completed-id".into()).is_err());
+        let job = backend.begin("cancelled-id".into()).unwrap();
+        assert!(backend.cancel("cancelled-id").unwrap());
+        drop(job);
+        assert!(backend.begin("cancelled-id".into()).is_err());
+        assert!(backend.begin("fresh-id".into()).is_ok());
+    }
+
+    #[test]
+    fn invalidating_results_releases_report_without_recycling_identifier() {
+        let root = tempfile::tempdir().unwrap();
+        let backend = StorageSession::default();
+        let job = backend.begin("old-id".into()).unwrap();
+        job.finish(fixture_report(root.path())).unwrap();
+        backend.invalidate().unwrap();
+        assert!(!backend.clear("old-id").unwrap());
+        assert!(backend.begin("old-id".into()).is_err());
+    }
 
     fn fixture_report(root: &Path) -> DirectoryReport {
         fs::write(root.join("a.txt"), b"hello").unwrap();
@@ -567,6 +668,7 @@ fn scoped_page(
 
 #[tauri::command]
 pub fn storage_scope_summary(job_id: String, scope: Option<usize>) -> Result<Value, String> {
+    let _lease = crate::storage::coordination::directory(false)?;
     let report = session().report(&job_id)?;
 
     scoped_summary(&report, scope)
@@ -580,6 +682,7 @@ pub fn storage_scope_page(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<Value>, String> {
+    let _lease = crate::storage::coordination::directory(false)?;
     let report = session().report(&job_id)?;
 
     scoped_page(&report, scope, directories, offset, limit)
@@ -797,11 +900,15 @@ pub async fn storage_treemap(
     scope: Option<usize>,
     max_tiles: usize,
 ) -> Result<Value, String> {
-    let report = session().report(&job_id)?;
-
-    tauri::async_runtime::spawn_blocking(move || treemap_response(&report, scope, max_tiles))
-        .await
-        .map_err(|error| error.to_string())?
+    let permit = TREEMAP_SLOT.enter()?;
+    let lease = coordination::directory(false)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_permit, _lease) = (permit, lease);
+        let report = session().report(&job_id)?;
+        treemap_response(&report, scope, max_tiles)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 fn volume_descriptor_response(volume: &fileworks::core::storage::VolumeDescriptor) -> Value {
@@ -887,12 +994,13 @@ fn volume_space_response(space: &fileworks::core::storage::VolumeSpace) -> Value
 
 #[tauri::command]
 pub async fn storage_volume_page(offset: usize, limit: usize) -> Result<Value, String> {
+    if limit == 0 || limit > MAX_PAGE_SIZE {
+        return Err("Invalid volume page size".into());
+    }
+    let permit = VOLUME_SLOT.enter()?;
     tauri::async_runtime::spawn_blocking(move || {
         use fileworks::core::storage::list_volumes;
-
-        if limit == 0 || limit > MAX_PAGE_SIZE {
-            return Err("Invalid volume page size".into());
-        }
+        let _permit = permit;
 
         let mut volumes = list_volumes().map_err(|error| error.to_string())?;
 
@@ -911,8 +1019,11 @@ pub async fn storage_volume_page(offset: usize, limit: usize) -> Result<Value, S
 
 #[tauri::command]
 pub async fn storage_probe_volume(root: String, mount_id: Option<String>) -> Result<Value, String> {
+    validate_volume_request(&root, mount_id.as_deref())?;
+    let permit = VOLUME_SLOT.enter()?;
     tauri::async_runtime::spawn_blocking(move || {
         use fileworks::core::storage::{list_volumes, probe_volume};
+        let _permit = permit;
 
         let volumes = list_volumes().map_err(|error| error.to_string())?;
 
@@ -1214,3 +1325,27 @@ pub mod duplicates;
 pub mod photos;
 
 pub mod passport;
+
+pub(crate) mod health;
+
+#[cfg(test)]
+mod input_limit_tests {
+    use super::*;
+
+    #[test]
+    fn path_input_rejects_empty_nul_and_oversized_values() {
+        assert!(validate_path_input("").is_err());
+        assert!(validate_path_input("a\0b").is_err());
+        assert!(validate_path_input(&"a".repeat(MAX_PATH_INPUT_BYTES + 1)).is_err());
+        assert!(validate_path_input(&"a".repeat(MAX_PATH_INPUT_BYTES)).is_ok());
+    }
+
+    #[test]
+    fn mount_input_rejects_invalid_or_overflowing_identifiers() {
+        for id in ["", "-1", "abc", "18446744073709551616"] {
+            assert!(validate_volume_request("/", Some(id)).is_err());
+        }
+        assert!(validate_volume_request("/", Some("18446744073709551615")).is_ok());
+        assert!(validate_volume_request("/", None).is_ok());
+    }
+}
