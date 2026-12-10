@@ -1,6 +1,6 @@
 //! Read-only synchronization planning. A preview is never permission to write.
 use super::multi::portable_key;
-use super::{ObservedEntry, Tree, check_directory_chain};
+use super::{DirectorySnapshot, ObservedEntry, Tree, check_directory_chain};
 use crate::core::compare_merge::{CompareContext, CompareError, CompareMode, CompareResult};
 use crate::core::identity::{FileFingerprint, FileIdentity};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -147,7 +147,27 @@ fn capture_pair(left: &Path, right: &Path, ctx: &mut CompareContext) -> CompareR
             "Sync requires content mode and separate roots",
         ));
     }
-    let trees = [Tree::capture(left, ctx)?, Tree::capture(right, ctx)?];
+    // Validate the original paths before resolving them: canonicalization must
+    // not silently accept a link or reparse point. Use canonical paths for both
+    // previews and persistent baselines, including ordinary Windows drive paths.
+    let observed = [
+        DirectorySnapshot::capture(left, ctx)?,
+        DirectorySnapshot::capture(right, ctx)?,
+    ];
+    let canonical = [left.canonicalize()?, right.canonicalize()?];
+    if canonical[0].starts_with(&canonical[1]) || canonical[1].starts_with(&canonical[0]) {
+        return Err(CompareError::InvalidInput("Overlapping sync roots"));
+    }
+    let trees = [
+        Tree::capture(&canonical[0], ctx)?,
+        Tree::capture(&canonical[1], ctx)?,
+    ];
+    for ((tree, snapshot), original) in trees.iter().zip(&observed).zip([left, right]) {
+        if tree.root_snapshot != *snapshot {
+            return Err(CompareError::SnapshotChanged);
+        }
+        snapshot.verify(original, ctx)?;
+    }
     // Reject aliased directories and hard-linked files conservatively, including
     // links across roots. A future executor must independently revalidate these.
     let mut identities = HashSet::new();

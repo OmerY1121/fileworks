@@ -127,7 +127,7 @@ enum Preview {
     },
     Sync {
         baseline: Option<SyncBaseline>,
-        value: SyncPreview,
+        value: Box<SyncPreview>,
     },
 }
 impl Preview {
@@ -200,7 +200,10 @@ impl Preview {
                 };
                 let value = preview_folder_sync(left, right, baseline.as_ref(), options, ctx)
                     .map_err(err)?;
-                Self::Sync { baseline, value }
+                Self::Sync {
+                    baseline,
+                    value: Box::new(value),
+                }
             }
         })
     }
@@ -225,7 +228,7 @@ impl Preview {
             Self::Sync { value, .. } => encode(&View {
                 session_id: id,
                 kind: "sync",
-                preview: value,
+                preview: value.as_ref(),
             }),
         }
     }

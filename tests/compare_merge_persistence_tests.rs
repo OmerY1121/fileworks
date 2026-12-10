@@ -75,6 +75,55 @@ fn baseline_roundtrip_and_changed_content() {
     assert_eq!(p.summary.replacements, 1);
 }
 #[test]
+fn baseline_native_paths_roundtrip_with_canonical_roots() {
+    let temp = tempfile::tempdir().unwrap();
+    // Unlike Fixture::new, do not canonicalize the caller's input first.
+    let left = temp.path().join("left");
+    let right = temp.path().join("right");
+    let state = temp.path().join("state");
+    for path in [&left, &right, &state] {
+        fs::create_dir(path).unwrap();
+    }
+    fs::write(left.join("x"), b"same").unwrap();
+    fs::write(right.join("x"), b"same").unwrap();
+    let canonical = [left.canonicalize().unwrap(), right.canonicalize().unwrap()];
+    let base = capture_sync_baseline(&left, &right, &mut context()).unwrap();
+    assert_eq!(base.root_paths(), &canonical);
+    let path = state.join("base");
+    save_sync_baseline(&base, &path, &context()).unwrap();
+    let loaded = load_sync_baseline(&path, &mut context()).unwrap();
+    assert_eq!(base, loaded);
+    let options = SyncOptions {
+        mode: SyncMode::Bidirectional,
+        ..SyncOptions::default()
+    };
+    let native =
+        preview_folder_sync(&left, &right, Some(&loaded), options, &mut context()).unwrap();
+    let resolved = preview_folder_sync(
+        &canonical[0],
+        &canonical[1],
+        Some(&loaded),
+        options,
+        &mut context(),
+    )
+    .unwrap();
+    assert_eq!(native, resolved);
+    assert!(prepare_sync_plan(&native, Some(&loaded), &mut context()).is_ok());
+}
+
+#[test]
+fn baseline_rejects_overlapping_roots_with_different_path_forms() {
+    let temp = tempfile::tempdir().unwrap();
+    let parent = temp.path().join("parent");
+    fs::create_dir_all(parent.join("nested")).unwrap();
+    let nested = parent.canonicalize().unwrap().join("nested");
+    assert!(matches!(
+        capture_sync_baseline(&parent, &nested, &mut context()),
+        Err(CompareError::InvalidInput(_))
+    ));
+}
+
+#[test]
 fn baseline_no_overwrite() {
     let f = Fixture::new();
     let b = f.baseline();

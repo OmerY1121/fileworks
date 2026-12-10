@@ -440,7 +440,7 @@ fn preserving_rollback_restores_original_ntfs_dacl() {
     use std::process::Command;
     fn owner_and_dacl(path: &std::path::Path) -> String {
         let output = Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; (Get-Acl -LiteralPath $env:FW_TEST_ACL_PATH).GetSecurityDescriptorSddlForm([System.Security.AccessControl.AccessControlSections]'Access, Owner')"])
+            .args(["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; $sections=[System.Security.AccessControl.AccessControlSections]'Access, Owner'; ([System.IO.File]::GetAccessControl($env:FW_TEST_ACL_PATH,$sections)).GetSecurityDescriptorSddlForm($sections)"])
             .env("FW_TEST_ACL_PATH", path)
             .output().expect("PowerShell required for native Windows ACL regression");
         assert!(
