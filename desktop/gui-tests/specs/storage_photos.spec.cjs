@@ -7,7 +7,7 @@ async function open(page,options={}){
         window.__TAURI__={dialog:{open:async()=>"/data"},core:{async invoke(command,args={}){
             mock.calls.push({command,args});
             switch(command){
-                case "app_version":return "0.6.0";
+                case "app_version":return "0.7.0";
                 case "home_directory":return "/data";
                 case "list_directory":return {path:args.path,parent:null,entries:[],skipped:0};
                 case "recycle_supported":return false;

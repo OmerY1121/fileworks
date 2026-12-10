@@ -49,6 +49,10 @@ def check(name, command):
     return success
 
 
+check("Release version consistency", [
+    sys.executable, "scripts/check_release_version.py",
+])
+
 check("Core formatting", [
     "cargo", "fmt", "--all", "--", "--check",
 ])

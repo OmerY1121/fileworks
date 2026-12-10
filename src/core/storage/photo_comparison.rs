@@ -13,7 +13,7 @@ pub enum PhotoSideChoice {
     Second,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct PhotoPreview {
     pub width: u32,
     pub height: u32,

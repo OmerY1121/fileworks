@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "desktop/ui"
 
 SCRIPT_ORDER = [
+    "compare_studio.js",
     "archive_studio.js",
     "archive_progress.js",
     "archive_forms.js",
@@ -137,7 +138,7 @@ def validate(html, scripts):
         )
 
         expected = {
-            "hash", "compare", "duplicates", "archive-studio",
+            "hash", "compare", "compare-studio", "duplicates", "archive-studio",
             "storage-studio",
             "queue", "history", "recovery"
         }
@@ -245,8 +246,8 @@ class FrontendTests(unittest.TestCase):
         scripts = dict(self.scripts)
 
         scripts["app.js"] = scripts["app.js"].replace(
-            '"queue", "history", "recovery"',
-            '"queue", "history"',
+            '"queue", "history", "recovery"];',
+            '"queue", "history"];',
             1
         )
 

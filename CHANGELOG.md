@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.0
+
+Development candidate; public beta not approved.
+
+### Added
+
+- Advanced file, binary, folder, rename, text, JSON, CSV and image comparisons.
+- Three-way and multi-source merge, sync previews, persistent baseline and checkpoint inspection.
+- Compare & Merge Studio, dashboard grouping and local tool search.
+- Static product website.
+
+### Safety and release gates
+
+- Preserve replacement and newly created file objects during verified rollback.
+- Bind live rollback receipts to target parent and checkpoint directory identities.
+- Validate private checkpoint directory ancestors before creation.
+- Desktop replacement and deletion remain blocked pending native Windows validation and safe IPC integration.
+- Crash recovery is explicit and limited; comprehensive recovery and Windows runtime/installer validation remain required.
+- No public release or download is authorized by this candidate metadata change.
+
 ## 0.6.0
 
 Storage Studio development prerelease.

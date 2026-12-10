@@ -13,6 +13,19 @@ fn main() {
             archive_studio::archive_studio_progress,
             archive_studio::archive_studio_cancel,
             app_version,
+            compare_studio::compare_studio_run,
+            compare_studio::compare_studio_cancel,
+            compare_studio::compare_studio_last_id,
+            compare_studio::session::compare_studio_capture_baseline,
+            compare_studio::session::compare_studio_merge_preview,
+            compare_studio::session::compare_studio_merge_prepare,
+            compare_studio::session::compare_studio_merge_execute,
+            compare_studio::session::compare_studio_merge_rollback,
+            compare_studio::session::compare_studio_merge_close,
+            compare_studio::session::compare_studio_save_baseline,
+            compare_studio::session::compare_studio_load_baseline,
+            compare_studio::session::compare_studio_inspect_checkpoint,
+            compare_studio::session::compare_studio_restore_original,
             explorer::home_directory,
             explorer::list_directory,
             file_ops::capture_source_identity,
@@ -100,4 +113,5 @@ mod process_lock;
 
 mod storage;
 
+mod compare_studio;
 mod protected_data;

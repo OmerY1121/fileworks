@@ -36,3 +36,5 @@ pub mod directory_move;
 pub mod archive;
 
 pub mod storage;
+
+pub mod compare_merge;

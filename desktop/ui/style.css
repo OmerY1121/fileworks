@@ -919,3 +919,39 @@ p {
 .fw-picker-status[hidden] {
     display: none;
 }
+
+/* Workspace overview and shared navigation. No layout scripts are required. */
+.sidebar { min-height: 0; }
+.brand { padding-bottom: 16px; }
+#navigation { gap: 12px; padding: 2px 3px; }
+.nav-group { display: grid; gap: 3px; min-width: 0; }
+.nav-group-heading { padding: 4px 9px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.nav-button { padding: 8px 9px; min-height: 36px; }
+.nav-button span { min-width: 0; overflow-wrap: anywhere; }
+.sidebar-footer { flex-shrink: 0; }
+.workspace-skip { position: fixed; inset-block-start: 8px; inset-inline-start: 8px; z-index: 100; transform: translateY(-150%); background: var(--surface); color: var(--text); border: 2px solid var(--accent); padding: 10px; border-radius: var(--radius-small); }
+.workspace-skip:focus { transform: none; }
+:where(input, select, textarea, a):focus-visible, #page-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#module-view, #dashboard-groups { display: grid; gap: 20px; min-width: 0; }
+.dashboard-intro { display: grid; gap: 10px; padding: 20px; }
+.dashboard-intro h2, .dashboard-intro p, .dashboard-group h2 { margin: 0; }
+.dashboard-intro label { font-weight: 600; }
+.dashboard-search-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#dashboard-search { flex: 1; min-width: min(100%, 160px); padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-small); background: var(--background); color: var(--text); font: inherit; }
+#dashboard-status { font-size: 12px; }
+.dashboard-group { display: grid; gap: 10px; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.dashboard-tool { min-width: 0; min-height: 90px; align-items: flex-start; justify-content: flex-start; padding: 14px; gap: 12px; text-align: left; white-space: normal; border-radius: var(--radius-medium); }
+.dashboard-tool > span:last-child { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.dashboard-tool small { color: var(--muted); line-height: 1.5; }
+.dashboard-glyph { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; background: var(--accent-soft); color: var(--accent); border-radius: var(--radius-small); }
+/* Studios share the workspace gutter and theme tokens. */
+@media (max-width: 700px) {
+    .nav-group-heading { display: none; }
+    .nav-group + .nav-group { padding-top: 8px; border-top: 1px solid var(--border); }
+    .nav-button { justify-content: center; padding: 8px 4px; }
+    .dashboard-intro { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

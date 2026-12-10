@@ -17,6 +17,7 @@ USAGE:
     fileworks scan <PATH> [OPTIONS]
     fileworks hash <FILE> [--algorithm blake3|sha256]
     fileworks compare <FILE1> <FILE2>
+    fileworks compare-studio --help
     fileworks duplicates <PATH>
     fileworks storage --help
     fileworks archive help [OPTIONS]
@@ -321,6 +322,7 @@ fn run() -> Result<ExitCode, String> {
         Some("hash") => run_hash(args),
         Some("compare") => run_compare(args),
         Some("duplicates") => run_duplicates(args),
+        Some("compare-studio") => compare_cli::run(args),
         Some("storage") => storage_cli::run(args),
         _ => Err(format!("Unknown command: {}", command.to_string_lossy())),
     }
@@ -390,4 +392,5 @@ fn main() -> ExitCode {
 
 mod ops_cli;
 
+mod compare_cli;
 mod storage_cli;

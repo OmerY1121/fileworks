@@ -8,6 +8,7 @@ SUITES = {
     "frontend": ("Python frontend", "scripts/check_frontend.py"),
     "reporting": ("Python reporting", "scripts/test_reporting_tests.py"),
     "ci": ("Python CI", "scripts/test_ci_tools.py"),
+    "website": ("Python website", "scripts/test_website.py"),
 }
 
 
@@ -21,7 +22,7 @@ def run_python_suites(selected=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suites", nargs="*", metavar="SUITE",
-                        help="frontend, reporting, ci (default: all)")
+                        help="frontend, reporting, ci, website (default: all)")
     args = parser.parse_args(argv)
     if any(key not in SUITES for key in args.suites):
         parser.error("suite must be frontend, reporting or ci")

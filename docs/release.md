@@ -1,9 +1,13 @@
 # Development prerelease checklist
 
-FileWorks 0.6.0 is a development prerelease. A successful CI run does not
+FileWorks 0.7.0 is a development candidate. Public beta is blocked until all planned safety features and native runtime validation pass. A successful CI run does not
 establish production readiness or replace a real Windows installation test.
 
 ## Before publishing
+
+- Close the stage 11 blockers in `docs/v0.7.0-release-gates.md` and review the
+  exact implementation and native Windows evidence. Do not bypass the current
+  create-only IPC gate merely to claim feature completion.
 
 - Verify `VERSION`, both Cargo manifests and lockfiles, Tauri metadata, frontend
   labels, GUI fixture, README and latest changelog using
@@ -23,9 +27,9 @@ establish production readiness or replace a real Windows installation test.
   a prior completed run using `scripts/ci_timings.py`.
 - On a real Windows x64 device, test installation, launching, safe file operations,
   Storage Studio, Recovery Vault and uninstall using disposable test files.
-  If not performed, disclose the missing runtime validation explicitly and keep
-  the release a development prerelease, not a production distribution.
-- Only after reviewing the results, create the matching `v0.6.0` tag and GitHub
+  Public beta requires this runtime validation; disclose any missing evidence
+  and keep the candidate unpublished until it is supplied.
+- Only after reviewing the results, create the matching `v0.7.0` tag and GitHub
   prerelease with the verified distribution and checksums. Do not publish from
   a failed, incomplete, mismatched or unvalidated CI run.
 

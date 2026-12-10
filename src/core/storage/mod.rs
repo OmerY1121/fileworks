@@ -60,6 +60,7 @@ pub use duplicate_management::{
 };
 
 mod similar_photos;
+pub(crate) use similar_photos::{image_reader, validate_dimensions};
 
 pub use similar_photos::{
     MAX_PHOTO_DISTANCE, PhotoFingerprint, PhotoIssue, PhotoMatch, PhotoSearchLimits,

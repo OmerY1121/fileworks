@@ -140,7 +140,7 @@ fn supported_format(format: Option<ImageFormat>) -> bool {
     )
 }
 
-fn image_reader(bytes: &[u8]) -> io::Result<ImageReader<Cursor<&[u8]>>> {
+pub(crate) fn image_reader(bytes: &[u8]) -> io::Result<ImageReader<Cursor<&[u8]>>> {
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
 
     if !supported_format(reader.format()) {
@@ -158,7 +158,7 @@ fn image_reader(bytes: &[u8]) -> io::Result<ImageReader<Cursor<&[u8]>>> {
     Ok(reader)
 }
 
-fn validate_dimensions(width: u32, height: u32) -> io::Result<()> {
+pub(crate) fn validate_dimensions(width: u32, height: u32) -> io::Result<()> {
     if width == 0
         || height == 0
         || width > MAX_DIMENSION

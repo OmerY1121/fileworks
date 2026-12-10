@@ -5,7 +5,7 @@ under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.6.0
+0.7.0
 
 ## Features
 
@@ -72,6 +72,19 @@ incomplete/unavailable report, and 2 for invalid arguments. Byte counts
 are decimal strings. Duplicate and photo reports summarize the inventory;
 health and capacity report independent scopes. These reports do not authorize
 cleanup or diagnose physical disk health. No file is moved or deleted.
+
+## Compare & Merge Studio
+
+Compare files, binary content, folders, renames, text, JSON, CSV and images.
+Review three-way text merge, multi-source merge and folder synchronization plans.
+The desktop execution path currently supports new files and directories only;
+replacement and deletion are not yet enabled. Persistent baselines, checkpoints
+and explicit single-original recovery are available subject to their validation
+limits. Live rollback retains verified created file objects in the checkpoint
+rather than unlinking them; cross-volume retention is refused. This development
+candidate is not approved for public beta.
+
+The static product website is in `website/`.
 
 ## Development
 

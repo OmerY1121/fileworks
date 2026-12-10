@@ -89,9 +89,9 @@ class ReportingTests(unittest.TestCase):
 
     def test_python_runner_defaults_to_all_suites(self):
         with patch("test_python.run_tests") as run:
-            self.assertEqual(len(run_python_suites()), 3)
+            self.assertEqual(len(run_python_suites()), 4)
             self.assertEqual([call.args[0] for call in run.call_args_list],
-                             ["Python frontend", "Python reporting", "Python CI"])
+                             ["Python frontend", "Python reporting", "Python CI", "Python website"])
             self.assertTrue(all(call.args[1][0] == sys.executable and
                                 call.args[2] == "marker" for call in run.call_args_list))
 

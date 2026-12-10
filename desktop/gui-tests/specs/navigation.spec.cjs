@@ -1,0 +1,105 @@
+"use strict";
+
+const { test, expect } = require("../fixtures.cjs");
+const nav = (page, id) => page.locator(`#navigation [data-page="${id}"]`);
+const home = async page => {
+    await page.goto("/");
+    await nav(page, "home").click();
+    return page.locator("#module-view");
+};
+
+test("all original tools remain in three navigation groups", async ({ page }) => {
+    await page.goto("/");
+    const groups = page.locator("#navigation [role=group]");
+    await expect(groups).toHaveCount(3);
+    expect(await groups.evaluateAll(nodes => nodes.map(node => Array.from(
+        node.querySelectorAll("[data-page]"), button => button.dataset.page
+    )))).toEqual([
+        ["home", "explorer", "compare", "duplicates", "hash"],
+        ["compare-studio", "archive-studio", "storage-studio"],
+        ["queue", "history", "recovery", "settings"]
+    ]);
+    await expect(nav(page, "explorer")).toHaveAttribute("aria-current", "page");
+});
+
+test("dashboard provides all eleven destinations without placeholders", async ({ page }) => {
+    const view = await home(page);
+    await expect(view).toBeVisible();
+    await expect(view.locator(".dashboard-tool")).toHaveCount(11);
+    await expect(view.getByRole("status")).toHaveText("11 tools available");
+    await expect(view).not.toContainText("Backend integration pending");
+});
+
+test("dashboard search is case insensitive and clears empty results", async ({ page }) => {
+    const view = await home(page);
+    const search = view.getByLabel("Find a tool");
+    await search.fill("  ARCHIVE  ");
+    await expect(view.locator(".dashboard-tool:visible")).toHaveCount(1);
+    await expect(view.getByRole("button", { name: "Open Archive Studio" })).toBeVisible();
+    await search.fill("does-not-exist");
+    await expect(view.getByRole("status")).toHaveText("No matching tools. Try another search.");
+    await view.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect(search).toBeFocused();
+    await expect(view.locator(".dashboard-tool:visible")).toHaveCount(11);
+});
+
+test("dashboard search matches descriptions and Escape resets it", async ({ page }) => {
+    const view = await home(page);
+    const search = view.getByLabel("Find a tool");
+    await search.fill("hashes");
+    await expect(view.getByRole("button", { name: "Open Hash Tools" })).toBeVisible();
+    await expect(view.locator(".dashboard-tool:visible")).toHaveCount(1);
+    await search.press("Escape");
+    await expect(search).toHaveValue("");
+    await expect(view.locator(".dashboard-tool:visible")).toHaveCount(11);
+});
+
+test("dashboard destinations open the same views as the sidebar", async ({ page }) => {
+    const view = await home(page);
+    for (const id of ["explorer", "compare", "duplicates", "hash", "compare-studio", "archive-studio", "storage-studio", "queue", "history", "recovery", "settings"]) {
+        await view.locator(`[data-dashboard-page="${id}"]`).click();
+        await expect(page.locator(`#${id}-view`)).toBeVisible();
+        await expect(nav(page, id)).toHaveAttribute("aria-current", "page");
+        await expect(view).toBeHidden();
+        await nav(page, "home").click();
+    }
+});
+
+test("keyboard skip link and navigation move focus into the workspace", async ({ page }) => {
+    await page.goto("/");
+    await page.locator(".workspace-skip").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#page-title")).toBeFocused();
+    await nav(page, "home").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#page-title")).toBeFocused();
+    await expect(page.locator("#page-title")).toHaveText("Home");
+    const card = page.getByRole("button", { name: "Open Compare & Merge Studio", exact: true });
+    await card.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#compare-studio-view")).toBeVisible();
+    await expect(page.locator("#page-title")).toBeFocused();
+});
+
+test("narrow dashboard retains tool labels and does not overflow horizontally", async ({ page }) => {
+    await page.setViewportSize({ width: 620, height: 740 });
+    const view = await home(page);
+    await expect(nav(page, "compare-studio")).toHaveAccessibleName("Compare & Merge Studio");
+    await expect(view.getByRole("button", { name: "Open Compare & Merge Studio" })).toBeVisible();
+    expect(await page.locator(".workspace").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});
+
+test("dashboard follows light and dark theme preferences", async ({ page }) => {
+    await page.goto("/");
+    await nav(page, "settings").click();
+    await page.locator('[data-theme-choice="dark"]').click();
+    await nav(page, "home").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const card = page.locator(".dashboard-tool").first();
+    const dark = await card.evaluate(el => getComputedStyle(el).backgroundColor);
+    await nav(page, "settings").click();
+    await page.locator('[data-theme-choice="light"]').click();
+    await nav(page, "home").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    expect(await card.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(dark);
+});

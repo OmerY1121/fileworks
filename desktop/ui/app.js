@@ -5,6 +5,7 @@ const icons = {
     home: '<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',
     folder: '<path d="M3 7V5h7l2 3h9v12H3z"/>',
     files: '<rect x="3" y="3" width="11" height="15" rx="2"/><path d="M17 7h4v14H7"/>',
+    archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M10 12h4"/>',
     copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/>',
     hash: '<path d="M9 3 6 21M18 3l-3 18M3 9h18M3 15h18"/>',
     queue: '<path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/>',
@@ -34,14 +35,22 @@ const modules = [
     ["home", "Home", "home", "Your FileWorks workspace."],
     ["explorer", "File Explorer", "folder", "Browse and manage files."],
     ["compare", "Compare", "files", "Compare file contents and directories."],
+    ["compare-studio", "Compare & Merge Studio", "columns", "Compare and merge local files and folders."],
     ["duplicates", "Duplicates", "copy", "Find duplicate files."],
     ["hash", "Hash Tools", "hash", "Calculate and verify file hashes."],
-    ["archive-studio", "Archive Studio", "files", "Create, inspect and verify archives."],
+    ["archive-studio", "Archive Studio", "archive", "Create, inspect and verify archives."],
     ["storage-studio", "Storage Studio", "storage", "Analyze and manage local storage."],
     ["queue", "Operation Queue", "queue", "Monitor file operations."],
     ["history", "History", "history", "Review recorded operations."],
     ["recovery", "Recovery", "recovery", "Inspect and recover file operations."],
     ["settings", "Settings", "settings", "Configure FileWorks."]
+];
+
+// Keep all tools reachable without mode switches or extra backend requests.
+const navigationGroups = [
+    ["Basic tools", ["home", "explorer", "compare", "duplicates", "hash"]],
+    ["Advanced studios", ["compare-studio", "archive-studio", "storage-studio"]],
+    ["Management", ["queue", "history", "recovery", "settings"]]
 ];
 
 const byId = id => document.getElementById(id);
@@ -82,7 +91,7 @@ function selectPage(id) {
     byId("explorer-view").hidden = id !== "explorer";
     byId("settings-view").hidden = id !== "settings";
 
-    const toolPages = ["hash", "compare", "duplicates", "archive-studio", "storage-studio", "queue", "history", "recovery"];
+    const toolPages = ["hash", "compare", "compare-studio", "duplicates", "archive-studio", "storage-studio", "queue", "history", "recovery"];
 
     for (const page of toolPages) {
         byId(`${page}-view`).hidden = page !== id;
@@ -101,7 +110,7 @@ function selectPage(id) {
     byId("module-title").textContent = module[1];
     byId("module-icon").innerHTML = icon(module[2]);
     byId("module-description").textContent =
-        `${module[3]} Backend integration pending.`;
+        "Choose a tool to work with your local files.";
 
     byId("workspace-status").textContent =
         id === "explorer"
@@ -110,7 +119,7 @@ function selectPage(id) {
                 ? "Workspace preferences"
                 : toolPages.includes(id)
                     ? module[1]
-                    : "Module preview";
+                    : "Workspace overview";
 
     document.querySelectorAll(".nav-button").forEach(button => {
         const active = button.dataset.page === activePage;
@@ -125,25 +134,115 @@ function selectPage(id) {
     });
 }
 
+function openWorkspacePage(id) {
+    selectPage(id);
+    byId("page-title").focus();
+}
+
 function buildNavigation() {
-    for (const [id, title, symbol] of modules) {
-        const button = document.createElement("button");
-        const label = document.createElement("span");
-
-        button.className = "nav-button";
-        button.dataset.page = id;
-        button.title = title;
-        button.setAttribute("aria-label", title);
-
-        button.innerHTML = icon(symbol);
-
-        label.textContent = title;
-        button.append(label);
-
-        button.addEventListener("click", () => selectPage(id));
-
-        byId("navigation").append(button);
+    const fragment = document.createDocumentFragment();
+    for (const [groupName, ids] of navigationGroups) {
+        const group = document.createElement("div");
+        group.className = "nav-group";
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", groupName);
+        const heading = document.createElement("div");
+        heading.className = "nav-group-heading";
+        heading.textContent = groupName;
+        heading.setAttribute("aria-hidden", "true");
+        group.append(heading);
+        for (const id of ids) {
+            const [, title, symbol] = modules.find(item => item[0] === id);
+            const button = document.createElement("button");
+            const label = document.createElement("span");
+            button.type = "button";
+            button.className = "nav-button";
+            button.dataset.page = id;
+            button.title = title;
+            button.setAttribute("aria-label", title);
+            button.innerHTML = icon(symbol);
+            label.textContent = title;
+            button.append(label);
+            button.addEventListener("click", () => openWorkspacePage(id));
+            group.append(button);
+        }
+        fragment.append(group);
     }
+    byId("navigation").replaceChildren(fragment);
+}
+
+// Create the dashboard once; filter its small fixed catalogue without rebuilding DOM.
+const dashboardSections = [];
+function filterDashboard() {
+    const query = byId("dashboard-search").value.trim().toLowerCase();
+    let visible = 0;
+    for (const { section, cards } of dashboardSections) {
+        let count = 0;
+        for (const { button, search } of cards) {
+            button.hidden = !search.includes(query);
+            if (!button.hidden) count++;
+        }
+        section.hidden = count === 0;
+        visible += count;
+    }
+    byId("dashboard-status").textContent = visible === 0
+        ? "No matching tools. Try another search."
+        : `${visible} ${visible === 1 ? "tool" : "tools"} available`;
+    byId("dashboard-clear").disabled = byId("dashboard-search").value.length === 0;
+}
+
+function buildDashboard() {
+    const fragment = document.createDocumentFragment();
+    for (const [name, ids] of navigationGroups) {
+        const section = document.createElement("section");
+        section.className = "dashboard-group";
+        section.setAttribute("aria-label", name);
+        const heading = document.createElement("h2");
+        heading.textContent = name;
+        const grid = document.createElement("div");
+        grid.className = "dashboard-grid";
+        const cards = [];
+        for (const id of ids.filter(id => id !== "home")) {
+            const [, title, symbol, description] = modules.find(item => item[0] === id);
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "dashboard-tool";
+            button.dataset.dashboardPage = id;
+            button.setAttribute("aria-label", `Open ${title}`);
+            const glyph = document.createElement("span");
+            glyph.className = "dashboard-glyph";
+            glyph.innerHTML = icon(symbol);
+            const copy = document.createElement("span");
+            const label = document.createElement("strong");
+            label.textContent = title;
+            const detail = document.createElement("small");
+            detail.textContent = description;
+            copy.append(label, detail);
+            button.append(glyph, copy);
+            button.addEventListener("click", () => openWorkspacePage(id));
+            cards.push({ button, search: `${title} ${description} ${name}`.toLowerCase() });
+            grid.append(button);
+        }
+        section.append(heading, grid);
+        dashboardSections.push({ section, cards });
+        fragment.append(section);
+    }
+    byId("dashboard-groups").replaceChildren(fragment);
+    const search = byId("dashboard-search");
+    const clear = () => {
+        search.value = "";
+        filterDashboard();
+        search.focus();
+    };
+    search.addEventListener("input", filterDashboard);
+    search.addEventListener("keydown", event => {
+        if (event.key === "Escape" && search.value) {
+            event.preventDefault();
+            clear();
+        }
+    });
+    byId("dashboard-clear").addEventListener("click", clear);
+    filterDashboard();
 }
 
 let theme = readPreference("fileworks.theme", "system");
@@ -203,6 +302,7 @@ async function connectBackend() {
 
 renderIcons();
 buildNavigation();
+buildDashboard();
 selectPage("explorer");
 applyTheme(theme);
 applyDualPane(dualPane);

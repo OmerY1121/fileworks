@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="FileWorks getting started, CLI examples and safety guidance.">
+  <title>Documentation | FileWorks</title>
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="shell header">
+    <a class="brand" href="index.html"><img src="assets/icon.png" width="32" height="32" alt="">FileWorks</a>
+    <nav aria-label="Main navigation"><a href="index.html">Home</a><a href="features.html">Features</a><a href="download.html">Download</a><a href="changelog.html">Changelog</a><a href="docs.html" aria-current="page">Documentation</a></nav>
+  </header>
+  <main id="main" class="shell" tabindex="-1">
+    <section class="intro"><p class="eyebrow">DOCUMENTATION</p><h1>Get started with FileWorks.</h1><p class="lead">A short guide to the development version. Use disposable files when trying new operations.</p></section>
+    <section><h2>Compare two items</h2><ol><li>Open Compare &amp; Merge Studio and choose a comparison type.</li><li>Select the two local paths and run the comparison.</li><li>Inspect differences and use filters or pagination for large results.</li></ol><h2>Merge and sync</h2><ol><li>Choose Three-Way Merge, Multi-Source Merge or Folder Sync.</li><li>Review the preview, resolve conflicts and prepare a plan.</li><li>Confirm only supported operations after checking the destination. The desktop execution path currently creates new files; replacement and deletion are not enabled.</li></ol><h2>Read-only CLI examples</h2><pre><code>fileworks compare-studio file first.pdf second.pdf
+fileworks compare-studio folder source backup
+fileworks compare-studio text old.txt new.txt
+fileworks compare-studio json old.json new.json
+fileworks compare-studio csv first.csv second.csv
+fileworks storage analyze . --max-entries 100000</code></pre><p>Comparison exits with 0 on a completed comparison, even when differences exist, 1 on a processing error, and 2 on invalid arguments.</p></section>
+    <section><h2>Safety and privacy</h2><p>Comparison results are observations, not authorization to delete files. Rename matches are candidates, and storage recommendations do not diagnose hardware. Keep independent backups; external file changes can invalidate a plan.</p><p>The application is designed around local files. This static site has no scripts, analytics, forms, cookies set by the site, or remote assets. A hosting provider may still maintain access logs.</p><p><a href="download.html">Check release availability →</a></p></section>
+  </main>
+  <footer class="shell footer"><span>FileWorks · Local-first file tools for Windows</span><span>Development preview · <a href="download.html">Release status</a></span></footer>
+</body>
+</html>

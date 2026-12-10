@@ -1,0 +1,226 @@
+//! Explicit, single-file crash recovery. Never removes or overwrites a destination.
+use super::super::super::state_io::read_state;
+use super::super::{
+    DirectorySnapshot, canonical_directory, disjoint, missing_target, require_content,
+};
+use crate::core::compare_merge::{CompareContext, CompareError, CompareResult, FileSnapshot};
+use crate::core::identity::{FileFingerprint, FileIdentity};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    fs::{File, OpenOptions},
+    io::{ErrorKind, Write},
+    path::{Path, PathBuf},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum OriginalRecoveryOutcome {
+    Restored,
+    OriginalAlreadyPresent,
+}
+
+#[derive(Deserialize)]
+struct Manifest {
+    schema: u32,
+    state: String,
+    entries: Vec<Entry>,
+}
+#[derive(Deserialize)]
+struct Entry {
+    operation: String,
+    destination: PathBuf,
+    expected_destination: Option<FileFingerprint>,
+    expected_parent: Option<FileIdentity>,
+    backup: Option<String>,
+}
+#[derive(Deserialize)]
+struct Event {
+    event: String,
+    path: Option<PathBuf>,
+    retained: Option<PathBuf>,
+    expected: Option<FileFingerprint>,
+}
+fn invalid() -> CompareError {
+    CompareError::InvalidInput("Unverified or unsupported recovery record")
+}
+fn missing(path: &Path) -> CompareResult<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(false),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(true),
+        Err(e) => Err(e.into()),
+    }
+}
+fn append(file: &mut File, event: &str, destination: &Path) -> CompareResult<()> {
+    serde_json::to_writer(
+        &mut *file,
+        &serde_json::json!({"event":event,"path":destination}),
+    )
+    .map_err(std::io::Error::other)?;
+    file.write_all(b"\n")?;
+    file.sync_all()?;
+    Ok(())
+}
+
+/// Explicitly restore ONE retained original from an interrupted execution.
+/// The caller must independently select/approve the exact destination, and ensure
+/// the checkpoint is trusted, private, and no execution or other writer is active.
+/// Records are not authenticated. Legacy manifests without a parent identity
+/// require manual review. Checks do not eliminate hostile path races.
+/// If a replacement is present, leave both files untouched for manual review.
+/// No deletion, recursive operations, or fallback to copy-and-delete is allowed.
+/// Errors after publication may leave the original restored; retry with a fresh
+/// context to distinguish this by file identity. Does not complete whole rollback.
+pub fn restore_retained_original(
+    directory: impl AsRef<Path>,
+    index: usize,
+    destination: impl AsRef<Path>,
+    ctx: &mut CompareContext,
+) -> CompareResult<OriginalRecoveryOutcome> {
+    require_content(ctx)?;
+    let directory = canonical_directory(directory.as_ref(), ctx)?;
+    let destination = destination.as_ref();
+    super::super::super::super::snapshot::validate_path(destination)?;
+    let parent = destination.parent().ok_or_else(invalid)?;
+    let canonical_parent = canonical_directory(parent, ctx)?;
+    if parent != canonical_parent.as_path() {
+        return Err(invalid());
+    }
+    disjoint(&directory, parent)?;
+    let parent_before = DirectorySnapshot::capture(parent, ctx)?;
+    let checkpoint_before = DirectorySnapshot::capture(&directory, ctx)?;
+    let manifest: Manifest =
+        serde_json::from_slice(&read_state(&directory.join("manifest.json"), ctx)?)
+            .map_err(std::io::Error::other)?;
+    if manifest.schema != 1 || manifest.state != "prepared_not_executed" {
+        return Err(invalid());
+    }
+    if manifest.entries.len() > ctx.options().limits.max_entries() {
+        return Err(CompareError::LimitExceeded("Recovery entry limit exceeded"));
+    }
+    let entry = manifest.entries.get(index).ok_or_else(invalid)?;
+    if entry.destination != destination
+        || !matches!(entry.operation.as_str(), "copy_file" | "delete_file")
+    {
+        return Err(invalid());
+    }
+    if manifest
+        .entries
+        .iter()
+        .filter(|e| e.destination == destination)
+        .count()
+        != 1
+    {
+        return Err(invalid());
+    }
+    let expected = entry.expected_destination.as_ref().ok_or_else(invalid)?;
+    let expected_parent = entry.expected_parent.as_ref().ok_or_else(invalid)?;
+    if &parent_before.identity != expected_parent {
+        return Err(CompareError::SnapshotChanged);
+    }
+    let backup_name = format!("backup-{index:08}.bin");
+    if entry.backup.as_deref() != Some(backup_name.as_str()) {
+        return Err(invalid());
+    }
+    let retained = directory.join(format!("original-{index:08}.bin"));
+    let journal_path = directory.join("execution.jsonl");
+    let journal_snapshot = FileSnapshot::capture(&journal_path, ctx)?;
+    let journal = read_state(&journal_path, ctx)?;
+    if !journal.ends_with(b"\n") {
+        return Err(invalid());
+    }
+    let mut intent = false;
+    let mut last = String::new();
+    for (n, line) in journal.split_inclusive(|b| *b == b'\n').enumerate() {
+        ctx.check_cancelled()?;
+        if n >= ctx.options().limits.max_entries() {
+            return Err(CompareError::LimitExceeded(
+                "Recovery journal limit exceeded",
+            ));
+        }
+        let event: Event = serde_json::from_slice(line).map_err(std::io::Error::other)?;
+        if (n == 0) != (event.event == "started") {
+            return Err(invalid());
+        }
+        match event.event.as_str() {
+            "started"
+            | "intent"
+            | "created"
+            | "incomplete"
+            | "completed"
+            | "undo_intent"
+            | "undone"
+            | "rollback_completed"
+            | "retain_original_intent"
+            | "original_retained"
+            | "restore_original_intent" => (),
+            _ => return Err(invalid()),
+        }
+        if event.event == "retain_original_intent" && event.path.as_deref() == Some(destination) {
+            if intent
+                || event.retained.as_deref() != Some(retained.as_path())
+                || event.expected.as_ref() != Some(expected)
+            {
+                return Err(invalid());
+            }
+            intent = true;
+        }
+        last = event.event;
+    }
+    if !intent || matches!(last.as_str(), "completed" | "rollback_completed") {
+        return Err(invalid());
+    }
+    // A matching original already at its destination is an idempotent no-op,
+    // including a crash before the retain move or after recovery publication.
+    if !missing(destination)? {
+        if missing(&retained)?
+            && FileSnapshot::capture(destination, ctx)?.fingerprint(ctx)? == *expected
+        {
+            return Ok(OriginalRecoveryOutcome::OriginalAlreadyPresent);
+        }
+        return Err(CompareError::SnapshotChanged);
+    }
+    // Also rejects portable case aliases, reparse points, and unsupported names.
+    let _ = missing_target(destination, ctx)?;
+    let backup = FileSnapshot::capture(directory.join(backup_name), ctx)?.fingerprint(ctx)?;
+    if backup.bytes != expected.bytes || backup.hash != expected.hash {
+        return Err(CompareError::SnapshotChanged);
+    }
+    let retained_snapshot = FileSnapshot::capture(&retained, ctx)?;
+    if retained_snapshot.fingerprint(ctx)? != *expected {
+        return Err(CompareError::SnapshotChanged);
+    }
+    // Confirm the checkpoint journal has not changed since inspection.
+    let mut options = OpenOptions::new();
+    options.read(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x0020_0000);
+    }
+    let mut journal_file = options.open(&journal_path)?;
+    journal_snapshot.verify_handle(&journal_file, &journal_file.metadata()?)?;
+    append(&mut journal_file, "restore_original_intent", destination)?;
+    ctx.check_cancelled()?;
+    if missing_target(destination, ctx)?.identity != parent_before.identity
+        || DirectorySnapshot::capture(&directory, ctx)?.identity != checkpoint_before.identity
+    {
+        return Err(CompareError::SnapshotChanged);
+    }
+    retained_snapshot.verify(ctx)?;
+    crate::core::moving::rename_no_replace(&retained, destination)?;
+    #[cfg(unix)]
+    {
+        File::open(parent)?.sync_all()?;
+        File::open(&directory)?.sync_all()?;
+    }
+    if FileSnapshot::capture(destination, ctx)?.fingerprint(ctx)? != *expected {
+        return Err(CompareError::SnapshotChanged);
+    }
+    append(&mut journal_file, "undone", destination)?;
+    Ok(OriginalRecoveryOutcome::Restored)
+}
