@@ -16,7 +16,7 @@ Development candidate; public beta not approved.
 - Preserve replacement and newly created file objects during verified rollback.
 - Bind live rollback receipts to target parent and checkpoint directory identities.
 - Validate private checkpoint directory ancestors before creation.
-- Desktop replacement and deletion remain blocked pending native Windows validation and safe IPC integration.
+- Desktop replacement and baseline-based deletion have an explicit original-retention approval path; native Windows validation remains required.
 - Crash recovery is explicit and limited; comprehensive recovery and Windows runtime/installer validation remain required.
 - No public release or download is authorized by this candidate metadata change.
 

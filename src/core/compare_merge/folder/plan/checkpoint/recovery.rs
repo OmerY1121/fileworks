@@ -83,6 +83,8 @@ pub fn inspect_merge_checkpoint(
                 "started"
                 | "intent"
                 | "created"
+                | "publish_intent"
+                | "recovery_retain_replacement_intent"
                 | "incomplete"
                 | "undo_intent"
                 | "undone"

@@ -1,4 +1,4 @@
-//! Server-owned merge previews, reviewed drafts and create-only execution.
+//! Server-owned merge previews, reviewed drafts and explicit original-preserving execution.
 use super::Job;
 use fileworks::core::compare_merge::*;
 use serde::{Deserialize, Serialize};
@@ -60,6 +60,8 @@ enum Request {
         bidirectional: bool,
         #[serde(default)]
         use_baseline: bool,
+        #[serde(default)]
+        propagate_file_deletions: bool,
     },
 }
 impl Request {
@@ -173,9 +175,15 @@ impl Preview {
                 right,
                 bidirectional,
                 use_baseline,
+                propagate_file_deletions,
             } => {
                 if use_baseline && !bidirectional {
                     return Err("Baseline requires bidirectional sync".into());
+                }
+                if propagate_file_deletions && !(bidirectional && use_baseline) {
+                    return Err(
+                        "Deletion propagation requires bidirectional sync with a baseline".into(),
+                    );
                 }
                 let baseline = if use_baseline {
                     Some(baseline.ok_or("No captured baseline")?.clone())
@@ -188,7 +196,7 @@ impl Preview {
                     } else {
                         SyncMode::LeftToRight
                     },
-                    propagate_file_deletions: false,
+                    propagate_file_deletions,
                 };
                 let value = preview_folder_sync(left, right, baseline.as_ref(), options, ctx)
                     .map_err(err)?;
@@ -302,14 +310,40 @@ fn with_session<T>(
     registry()?.session = Some(session);
     result
 }
-fn check_draft(phase: &Phase, plan_id: u64, confirmed: bool) -> Result<(), String> {
+fn check_draft(
+    phase: &Phase,
+    plan_id: u64,
+    confirmed: bool,
+    retain_originals: bool,
+) -> Result<(), String> {
     if !confirmed {
         return Err("Explicit plan confirmation required".into());
     }
     match phase {
-        Phase::Draft { id, value } if *id == plan_id && create_only(value) => Ok(()),
+        Phase::Draft { id, value } if *id == plan_id => {
+            if !create_only(value) && !retain_originals {
+                return Err("Explicit original-retention confirmation required".into());
+            }
+            Ok(())
+        }
         _ => Err("Unknown, stale or unsupported merge plan".into()),
     }
+}
+// The server chooses the engine from the reviewed plan, never a client operation list.
+fn execute_reviewed(
+    draft: MergePlanDraft,
+    root: &Path,
+    ctx: &mut CompareContext,
+) -> Result<MergeExecution, String> {
+    let preserve = !create_only(&draft);
+    let checkpoint = prepare_merge_checkpoint(draft.approve(), root, ctx).map_err(err)?;
+    let checkpoint_path = checkpoint.directory().to_path_buf();
+    let result = if preserve {
+        execute_merge_checkpoint_preserving_originals(checkpoint, ctx)
+    } else {
+        execute_merge_checkpoint(checkpoint, ctx)
+    };
+    result.map_err(|e| format!("{}; checkpoint: {}", e, checkpoint_path.display()))
 }
 #[derive(Serialize)]
 struct ReceiptView<'a> {
@@ -343,6 +377,7 @@ pub async fn compare_studio_capture_baseline(
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
     tauri::async_runtime::spawn_blocking(move || {
+        require_idle_session()?;
         protect(&root, &[left.clone(), right.clone()])?;
         let baseline = capture_sync_baseline(left, right, &mut context(&job)).map_err(err)?;
         let count = baseline.len();
@@ -426,12 +461,14 @@ pub async fn compare_studio_merge_prepare(
                 session_id: u64,
                 plan_id: u64,
                 executable: bool,
+                requires_original_retention: bool,
                 operations: &'a [PlannedMergeOperation],
             }
             let response = encode(&View {
                 session_id,
                 plan_id: job_id,
-                executable: create_only(&draft),
+                executable: true,
+                requires_original_retention: !create_only(&draft),
                 operations: draft.operations(),
             })?;
             ctx.check_cancelled().map_err(err)?;
@@ -453,13 +490,19 @@ pub async fn compare_studio_merge_execute(
     session_id: u64,
     plan_id: u64,
     confirmed: bool,
+    retain_originals: Option<bool>,
 ) -> Result<String, String> {
     primary(&window)?;
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
     tauri::async_runtime::spawn_blocking(move || {
         with_session(session_id, |session| {
-            check_draft(&session.phase, plan_id, confirmed)?;
+            check_draft(
+                &session.phase,
+                plan_id,
+                confirmed,
+                retain_originals.unwrap_or(false),
+            )?;
             protect(&root, &session.paths)?;
             // Checkpoints are owned by the app, never a caller-selected path.
             // Reject linked/reparse-point ancestors before creating checkpoint storage.
@@ -468,11 +511,7 @@ pub async fn compare_studio_merge_execute(
             else {
                 return Err("Missing reviewed draft".into());
             };
-            let checkpoint = prepare_merge_checkpoint(value.approve(), &root, &mut context(&job))
-                .map_err(err)?;
-            let checkpoint_path = checkpoint.directory().to_path_buf();
-            let receipt = execute_merge_checkpoint(checkpoint, &mut context(&job))
-                .map_err(|e| format!("{}; checkpoint: {}", e, checkpoint_path.display()))?;
+            let receipt = execute_reviewed(value, &root, &mut context(&job))?;
             let response = receipt_view(&receipt, None);
             session.phase = Phase::Receipt(receipt);
             response
@@ -542,10 +581,8 @@ mod tests {
     #[test]
     fn rejects_unknown_fields_and_oversized_request() {
         assert!(
-            parse::<Request>(
-                r#"{"kind":"sync","left":"a","right":"b","propagate_file_deletions":true}"#
-            )
-            .is_err()
+            parse::<Request>(r#"{"kind":"sync","left":"a","right":"b","unexpected":true}"#)
+                .is_err()
         );
         assert!(parse::<Request>(&" ".repeat(MAX_REQUEST_BYTES + 1)).is_err());
     }
@@ -564,6 +601,7 @@ mod tests {
             right: "b".into(),
             bidirectional: true,
             use_baseline: true,
+            propagate_file_deletions: false,
         };
         assert!(Preview::build(request, None, &mut ctx()).is_err());
     }
@@ -594,14 +632,14 @@ mod tests {
             id: 2,
             value: draft,
         };
-        assert!(check_draft(&phase, 2, false).is_err());
-        assert!(check_draft(&phase, 1, true).is_err());
-        assert!(check_draft(&phase, 2, true).is_ok());
-        assert!(check_draft(&Phase::Consumed, 2, true).is_err());
+        assert!(check_draft(&phase, 2, false, false).is_err());
+        assert!(check_draft(&phase, 1, true, false).is_err());
+        assert!(check_draft(&phase, 2, true, false).is_ok());
+        assert!(check_draft(&Phase::Consumed, 2, true, false).is_err());
         assert!(!destination.exists());
     }
     #[test]
-    fn sync_replacement_not_executable() {
+    fn sync_replacement_requires_retention_approval_and_rolls_back() {
         let t = tempfile::tempdir().unwrap();
         let left = t.path().join("left");
         let right = t.path().join("right");
@@ -615,6 +653,7 @@ mod tests {
                 right,
                 bidirectional: false,
                 use_baseline: false,
+                propagate_file_deletions: false,
             },
             None,
             &mut ctx(),
@@ -622,17 +661,58 @@ mod tests {
         .unwrap();
         let draft = preview.prepare(&[], &mut ctx()).unwrap();
         assert!(!create_only(&draft));
-        assert!(
-            check_draft(
-                &Phase::Draft {
-                    id: 2,
-                    value: draft
-                },
-                2,
-                true
-            )
-            .is_err()
-        );
+        let phase = Phase::Draft {
+            id: 2,
+            value: draft,
+        };
+        assert!(check_draft(&phase, 2, true, false).is_err());
+        assert!(check_draft(&phase, 2, false, true).is_err());
+        assert!(check_draft(&phase, 3, true, true).is_err());
+        assert!(check_draft(&phase, 2, true, true).is_ok());
+        let Phase::Draft { value, .. } = phase else {
+            unreachable!()
+        };
+        let storage = t.path().join("checkpoints");
+        std::fs::create_dir(&storage).unwrap();
+        let mut receipt = execute_reviewed(value, &storage, &mut ctx()).unwrap();
+        assert!(receipt.completed(), "{:?}", receipt.failure());
+        assert_eq!(std::fs::read(t.path().join("right/file")).unwrap(), b"new");
+        receipt.rollback(&mut ctx()).unwrap();
+        assert_eq!(std::fs::read(t.path().join("right/file")).unwrap(), b"old");
+    }
+    #[test]
+    fn sync_deletion_requires_baseline_and_retains_original() {
+        let t = tempfile::tempdir().unwrap();
+        let left = t.path().join("left");
+        let right = t.path().join("right");
+        let storage = t.path().join("checkpoints");
+        for path in [&left, &right, &storage] {
+            std::fs::create_dir(path).unwrap();
+        }
+        for path in [&left, &right] {
+            std::fs::write(path.join("file"), b"original").unwrap();
+        }
+        let baseline = capture_sync_baseline(&left, &right, &mut ctx()).unwrap();
+        std::fs::remove_file(left.join("file")).unwrap();
+        let request = |use_baseline| Request::Sync {
+            left: left.clone(),
+            right: right.clone(),
+            bidirectional: true,
+            use_baseline,
+            propagate_file_deletions: true,
+        };
+        assert!(Preview::build(request(false), Some(&baseline), &mut ctx()).is_err());
+        let preview = Preview::build(request(true), Some(&baseline), &mut ctx()).unwrap();
+        let draft = preview.prepare(&[], &mut ctx()).unwrap();
+        assert!(matches!(
+            draft.operations(),
+            [PlannedMergeOperation::DeleteFile { .. }]
+        ));
+        let mut receipt = execute_reviewed(draft, &storage, &mut ctx()).unwrap();
+        assert!(receipt.completed(), "{:?}", receipt.failure());
+        assert!(!right.join("file").exists());
+        receipt.rollback(&mut ctx()).unwrap();
+        assert_eq!(std::fs::read(right.join("file")).unwrap(), b"original");
     }
     #[test]
     fn stale_text_preview_cannot_prepare() {
@@ -786,6 +866,57 @@ fn restore_record(
     let directory = checkpoint_path(root, id)?;
     encode(&restore_retained_original(directory, index, destination, ctx).map_err(err)?)
 }
+// Separate explicit action: the ordinary restore still refuses an occupied target.
+fn restore_preserving_record(
+    root: &Path,
+    id: &str,
+    index: usize,
+    destination: &Path,
+    confirmed: bool,
+    ctx: &mut CompareContext,
+) -> Result<String, String> {
+    if !confirmed {
+        return Err("Explicit replacement recovery confirmation required".into());
+    }
+    protect(root, &[destination.to_path_buf()])?;
+    let directory = checkpoint_path(root, id)?;
+    encode(
+        &restore_original_preserving_replacement(directory, index, destination, ctx)
+            .map_err(err)?,
+    )
+}
+
+#[tauri::command]
+pub async fn compare_studio_restore_preserving_replacement(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    job_id: u64,
+    checkpoint_id: String,
+    operation_index: usize,
+    destination: PathBuf,
+    confirmed: bool,
+) -> Result<String, String> {
+    primary(&window)?;
+    if !confirmed {
+        return Err("Explicit replacement recovery confirmation required".into());
+    }
+    let root = root(&app)?;
+    let job = Job::begin(job_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        require_idle_session()?;
+        restore_preserving_record(
+            &root,
+            &checkpoint_id,
+            operation_index,
+            &destination,
+            confirmed,
+            &mut context(&job),
+        )
+    })
+    .await
+    .map_err(err)?
+}
+
 #[tauri::command]
 pub async fn compare_studio_save_baseline(
     window: tauri::WebviewWindow,
@@ -953,6 +1084,85 @@ mod persistence_tests {
         assert!(restore_record(&root, id, 0, &root.join("inside"), true, &mut ctx()).is_err());
         assert!(!root.join("inside").exists());
     }
+    #[test]
+    fn replacement_recovery_preserves_both_files_and_requires_confirmation() {
+        let t = tempfile::tempdir().unwrap();
+        let base = t.path().canonicalize().unwrap();
+        let root = base.join("app");
+        let left = base.join("left");
+        let right = base.join("right");
+        for path in [&root, &left, &right] {
+            std::fs::create_dir(path).unwrap();
+        }
+        let destination = right.join("x");
+        std::fs::write(left.join("x"), b"new").unwrap();
+        std::fs::write(&destination, b"old").unwrap();
+        let preview =
+            preview_folder_sync(&left, &right, None, SyncOptions::default(), &mut ctx()).unwrap();
+        let plan = prepare_sync_plan(&preview, None, &mut ctx())
+            .unwrap()
+            .approve();
+        let checkpoint = prepare_merge_checkpoint(plan, &root, &mut ctx()).unwrap();
+        let receipt =
+            execute_merge_checkpoint_preserving_originals(checkpoint, &mut ctx()).unwrap();
+        assert!(receipt.completed());
+        let directory = receipt.checkpoint_directory().to_path_buf();
+        drop(receipt);
+        let id = directory.file_name().unwrap().to_str().unwrap();
+        let journal = directory.join("execution.jsonl");
+        let text = std::fs::read_to_string(&journal).unwrap();
+        let (before, last) = text.trim_end_matches('\n').rsplit_once('\n').unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(last).unwrap()["event"],
+            "completed"
+        );
+        std::fs::write(&journal, format!("{before}\n")).unwrap();
+        assert!(restore_preserving_record(&root, id, 0, &destination, false, &mut ctx()).is_err());
+        assert!(restore_record(&root, id, 0, &destination, true, &mut ctx()).is_err());
+        assert_eq!(std::fs::read(&destination).unwrap(), b"new");
+        let result =
+            restore_preserving_record(&root, id, 0, &destination, true, &mut ctx()).unwrap();
+        assert_eq!(result, "\"Restored\"");
+        assert_eq!(std::fs::read(&destination).unwrap(), b"old");
+        assert_eq!(
+            std::fs::read(directory.join("recovery-replacement-00000000.bin")).unwrap(),
+            b"new"
+        );
+    }
+
+    #[test]
+    fn replacement_recovery_rejects_private_target_and_invalid_identifier() {
+        let t = tempfile::tempdir().unwrap();
+        let base = t.path().canonicalize().unwrap();
+        let root = base.join("app");
+        std::fs::create_dir(&root).unwrap();
+        let target = root.join("private.txt");
+        std::fs::write(&target, b"keep").unwrap();
+        assert!(
+            restore_preserving_record(
+                &root,
+                "fileworks-checkpoint-test",
+                0,
+                &target,
+                true,
+                &mut ctx()
+            )
+            .is_err()
+        );
+        assert!(
+            restore_preserving_record(
+                &root,
+                "../outside",
+                0,
+                &base.join("outside"),
+                true,
+                &mut ctx()
+            )
+            .is_err()
+        );
+        assert_eq!(std::fs::read(&target).unwrap(), b"keep");
+    }
+
     #[cfg(unix)]
     #[test]
     fn refuses_linked_private_directories() {

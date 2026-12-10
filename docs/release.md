@@ -6,8 +6,8 @@ establish production readiness or replace a real Windows installation test.
 ## Before publishing
 
 - Close the stage 11 blockers in `docs/v0.7.0-release-gates.md` and review the
-  exact implementation and native Windows evidence. Do not bypass the current
-  create-only IPC gate merely to claim feature completion.
+  exact implementation and native Windows evidence. Do not publish the original-retention IPC path until native Windows
+  and recovery validation pass.
 
 - Verify `VERSION`, both Cargo manifests and lockfiles, Tauri metadata, frontend
   labels, GUI fixture, README and latest changelog using

@@ -277,4 +277,6 @@ mod recovery;
 pub use recovery::{RecoveryReport, RecoveryStatus, inspect_merge_checkpoint};
 
 mod restore;
-pub use restore::{OriginalRecoveryOutcome, restore_retained_original};
+pub use restore::{
+    OriginalRecoveryOutcome, restore_original_preserving_replacement, restore_retained_original,
+};

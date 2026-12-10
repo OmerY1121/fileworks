@@ -103,9 +103,9 @@ class WebsiteTests(unittest.TestCase):
 
     def test_development_scope_disclosure(self):
         self.assertIn('0.7.0 is in development', (ROOT / 'index.html').read_text(encoding='utf-8'))
-        self.assertIn('create-only', (ROOT / 'features.html').read_text(encoding='utf-8'))
+        self.assertIn('explicit original retention', (ROOT / 'features.html').read_text(encoding='utf-8'))
         self.assertIn('Outstanding release gates', (ROOT / 'changelog.html').read_text(encoding='utf-8'))
-        self.assertIn('replacement and deletion are not enabled', (ROOT / 'docs.html').read_text(encoding='utf-8'))
+        self.assertIn('explicit original-retention approval', (ROOT / 'docs.html').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

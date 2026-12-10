@@ -74,4 +74,6 @@ pub use folder::{
     save_sync_baseline,
 };
 
-pub use folder::{OriginalRecoveryOutcome, restore_retained_original};
+pub use folder::{
+    OriginalRecoveryOutcome, restore_original_preserving_replacement, restore_retained_original,
+};

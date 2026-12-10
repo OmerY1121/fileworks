@@ -149,6 +149,7 @@ fn journal_records_intent_completion_and_undo() {
         [
             "started",
             "intent",
+            "publish_intent",
             "created",
             "completed",
             "undo_intent",
@@ -437,9 +438,9 @@ fn preserving_rollback_restores_original_ntfs_stream() {
 #[test]
 fn preserving_rollback_restores_original_ntfs_dacl() {
     use std::process::Command;
-    fn dacl(path: &std::path::Path) -> String {
+    fn owner_and_dacl(path: &std::path::Path) -> String {
         let output = Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; (Get-Acl -LiteralPath $env:FW_TEST_ACL_PATH).GetSecurityDescriptorSddlForm([System.Security.AccessControl.AccessControlSections]::Access)"])
+            .args(["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; (Get-Acl -LiteralPath $env:FW_TEST_ACL_PATH).GetSecurityDescriptorSddlForm([System.Security.AccessControl.AccessControlSections]'Access, Owner')"])
             .env("FW_TEST_ACL_PATH", path)
             .output().expect("PowerShell required for native Windows ACL regression");
         assert!(
@@ -448,7 +449,10 @@ fn preserving_rollback_restores_original_ntfs_dacl() {
             String::from_utf8_lossy(&output.stderr)
         );
         let result = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-        assert!(result.starts_with("D:"), "Missing DACL: {result}");
+        assert!(
+            result.contains("O:") && result.contains("D:"),
+            "Missing owner or DACL: {result}"
+        );
         result
     }
     let f = Fixture::new();
@@ -464,16 +468,16 @@ fn preserving_rollback_restores_original_ntfs_dacl() {
         status.success(),
         "Could not protect test DACL from inheritance"
     );
-    let before = dacl(&dest);
+    let before = owner_and_dacl(&dest);
     let mut receipt =
         execute_merge_checkpoint_preserving_originals(f.checkpoint(), &mut context()).unwrap();
     assert!(receipt.completed(), "{:?}", receipt.failure());
     assert_eq!(
-        dacl(&receipt.checkpoint_directory().join("original-00000000.bin")),
+        owner_and_dacl(&receipt.checkpoint_directory().join("original-00000000.bin")),
         before
     );
     receipt.rollback(&mut context()).unwrap();
-    assert_eq!(dacl(&dest), before);
+    assert_eq!(owner_and_dacl(&dest), before);
     assert_eq!(fs::read(&dest).unwrap(), b"old");
 }
 
@@ -601,4 +605,241 @@ fn rollback_retains_created_file_ntfs_stream() {
         .checkpoint_directory()
         .join("rollback-created-00000001.bin");
     assert_eq!(fs::read(stream(&saved)).unwrap(), b"keep alternate data");
+}
+
+// Use the real execution path, then simulate loss of the in-memory receipt and
+// the final journal record. The filesystem contains the published replacement.
+fn interrupted_replacement(f: &Fixture) -> PathBuf {
+    fs::write(f.a.join("x"), b"new").unwrap();
+    fs::write(f.b.join("x"), b"old").unwrap();
+    let receipt =
+        execute_merge_checkpoint_preserving_originals(f.checkpoint(), &mut context()).unwrap();
+    assert!(receipt.completed(), "{:?}", receipt.failure());
+    let directory = receipt.checkpoint_directory().to_path_buf();
+    drop(receipt);
+    let journal = directory.join("execution.jsonl");
+    let text = fs::read_to_string(&journal).unwrap();
+    let (before, last) = text.trim_end_matches('\n').rsplit_once('\n').unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(last).unwrap()["event"],
+        "completed"
+    );
+    fs::write(journal, format!("{before}\n")).unwrap();
+    directory
+}
+
+#[test]
+fn crash_recovery_preserves_published_replacement_and_is_idempotent() {
+    let f = Fixture::new();
+    let directory = interrupted_replacement(&f);
+    let destination = f.b.join("x");
+    let replacement = FileSnapshot::capture(&destination, &mut context())
+        .unwrap()
+        .fingerprint(&mut context())
+        .unwrap();
+    assert!(restore_retained_original(&directory, 0, &destination, &mut context()).is_err());
+    assert_eq!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .unwrap(),
+        OriginalRecoveryOutcome::Restored
+    );
+    assert_eq!(fs::read(&destination).unwrap(), b"old");
+    let saved = directory.join("recovery-replacement-00000000.bin");
+    assert_eq!(
+        FileSnapshot::capture(saved, &mut context())
+            .unwrap()
+            .fingerprint(&mut context())
+            .unwrap(),
+        replacement
+    );
+    assert_eq!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .unwrap(),
+        OriginalRecoveryOutcome::OriginalAlreadyPresent
+    );
+}
+
+#[test]
+fn crash_recovery_rejects_modified_published_replacement() {
+    let f = Fixture::new();
+    let directory = interrupted_replacement(&f);
+    let destination = f.b.join("x");
+    fs::write(&destination, b"external").unwrap();
+    assert!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .is_err()
+    );
+    assert_eq!(fs::read(&destination).unwrap(), b"external");
+    assert_eq!(
+        fs::read(directory.join("original-00000000.bin")).unwrap(),
+        b"old"
+    );
+}
+
+#[test]
+fn crash_recovery_rejects_occupied_replacement_retention_path() {
+    let f = Fixture::new();
+    let directory = interrupted_replacement(&f);
+    let destination = f.b.join("x");
+    let saved = directory.join("recovery-replacement-00000000.bin");
+    fs::write(&saved, b"keep").unwrap();
+    assert!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .is_err()
+    );
+    assert_eq!(fs::read(&destination).unwrap(), b"new");
+    assert_eq!(fs::read(saved).unwrap(), b"keep");
+    assert_eq!(
+        fs::read(directory.join("original-00000000.bin")).unwrap(),
+        b"old"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn crash_recovery_retains_published_replacement_ntfs_stream() {
+    let f = Fixture::new();
+    let directory = interrupted_replacement(&f);
+    let destination = f.b.join("x");
+    let stream = |p: &std::path::Path| {
+        let mut name = p.as_os_str().to_os_string();
+        name.push(":fileworks-recovery");
+        PathBuf::from(name)
+    };
+    fs::write(stream(&destination), b"extra").unwrap();
+    assert_eq!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .unwrap(),
+        OriginalRecoveryOutcome::Restored
+    );
+    let saved = directory.join("recovery-replacement-00000000.bin");
+    assert_eq!(fs::read(stream(&saved)).unwrap(), b"extra");
+    assert_eq!(fs::read(&destination).unwrap(), b"old");
+}
+
+#[test]
+fn crash_recovery_after_publish_before_created_record() {
+    let f = Fixture::new();
+    let directory = interrupted_replacement(&f);
+    let journal = directory.join("execution.jsonl");
+    let text = fs::read_to_string(&journal).unwrap();
+    let (before, last) = text.trim_end_matches('\n').rsplit_once('\n').unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(last).unwrap()["event"],
+        "created"
+    );
+    fs::write(journal, format!("{before}\n")).unwrap();
+    let destination = f.b.join("x");
+    assert_eq!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .unwrap(),
+        OriginalRecoveryOutcome::Restored
+    );
+    assert_eq!(fs::read(&destination).unwrap(), b"old");
+    assert_eq!(
+        fs::read(directory.join("recovery-replacement-00000000.bin")).unwrap(),
+        b"new"
+    );
+}
+
+#[test]
+fn crash_recovery_after_replacement_retention_before_original_restore() {
+    let f = Fixture::new();
+    let directory = interrupted_replacement(&f);
+    let destination = f.b.join("x");
+    let saved = directory.join("recovery-replacement-00000000.bin");
+    // Simulate a crash after the replacement retention move.
+    let mut journal = fs::OpenOptions::new()
+        .append(true)
+        .open(directory.join("execution.jsonl"))
+        .unwrap();
+    use std::io::Write;
+    writeln!(
+        journal,
+        "{}",
+        serde_json::json!({"event":"recovery_retain_replacement_intent","path":destination})
+    )
+    .unwrap();
+    journal.sync_all().unwrap();
+    drop(journal);
+    fs::rename(&destination, &saved).unwrap();
+    assert_eq!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .unwrap(),
+        OriginalRecoveryOutcome::Restored
+    );
+    assert_eq!(fs::read(&destination).unwrap(), b"old");
+    assert_eq!(fs::read(saved).unwrap(), b"new");
+}
+
+#[test]
+fn interrupted_live_rollback_retains_both_versions() {
+    let f = Fixture::new();
+    fs::write(f.a.join("x"), b"new").unwrap();
+    let destination = f.b.join("x");
+    fs::write(&destination, b"old").unwrap();
+    let receipt =
+        execute_merge_checkpoint_preserving_originals(f.checkpoint(), &mut context()).unwrap();
+    assert!(receipt.completed(), "{:?}", receipt.failure());
+    let directory = receipt.checkpoint_directory().to_path_buf();
+    drop(receipt);
+    let replacement = directory.join("original-00000000.replacement.bin");
+    let journal_path = directory.join("execution.jsonl");
+    let mut journal = fs::OpenOptions::new()
+        .append(true)
+        .open(&journal_path)
+        .unwrap();
+    use std::io::Write;
+    let expected = FileSnapshot::capture(&destination, &mut context())
+        .unwrap()
+        .fingerprint(&mut context())
+        .unwrap();
+    writeln!(journal, "{}", serde_json::json!({"event":"undo_intent", "path":destination, "retained":replacement, "expected":expected})).unwrap();
+    journal.sync_all().unwrap();
+    drop(journal);
+    fs::rename(&destination, &replacement).unwrap();
+    assert_eq!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .unwrap(),
+        OriginalRecoveryOutcome::Restored
+    );
+    assert_eq!(fs::read(&destination).unwrap(), b"old");
+    assert_eq!(fs::read(&replacement).unwrap(), b"new");
+    assert_eq!(
+        restore_original_preserving_replacement(&directory, 0, &destination, &mut context())
+            .unwrap(),
+        OriginalRecoveryOutcome::OriginalAlreadyPresent
+    );
+}
+
+// A real second volume cannot be assumed on CI. Run explicitly with a disposable
+// writable directory on a different local filesystem (e.g. /dev/shm on Linux).
+#[test]
+#[ignore = "requires FW_TEST_OTHER_VOLUME on a different writable filesystem"]
+fn cross_volume_create_only_refused_before_mutation() {
+    let f = Fixture::new();
+    let other = std::env::var_os("FW_TEST_OTHER_VOLUME").expect("Set FW_TEST_OTHER_VOLUME");
+    let storage = tempfile::tempdir_in(other).unwrap();
+    let checkpoint_root = storage.path().canonicalize().unwrap();
+    fs::write(f.a.join("x"), b"new").unwrap();
+    let preview =
+        preview_folder_sync(&f.a, &f.b, None, SyncOptions::default(), &mut context()).unwrap();
+    let plan = prepare_sync_plan(&preview, None, &mut context())
+        .unwrap()
+        .approve();
+    let checkpoint = prepare_merge_checkpoint(plan, &checkpoint_root, &mut context()).unwrap();
+    let directory = checkpoint.directory().to_path_buf();
+    let error = execute_merge_checkpoint(checkpoint, &mut context()).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            CompareError::InvalidInput(
+                "Rollback retention requires the same filesystem for every destination"
+            )
+        ),
+        "{error:?}"
+    );
+    assert!(!directory.join("execution.jsonl").exists());
+    assert!(!f.b.join("x").exists());
+    assert_eq!(fs::read(f.a.join("x")).unwrap(), b"new");
 }

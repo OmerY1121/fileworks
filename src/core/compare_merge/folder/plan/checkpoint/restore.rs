@@ -30,6 +30,7 @@ struct Entry {
     operation: String,
     destination: PathBuf,
     expected_destination: Option<FileFingerprint>,
+    expected_source: Option<FileFingerprint>,
     expected_parent: Option<FileIdentity>,
     backup: Option<String>,
 }
@@ -39,6 +40,7 @@ struct Event {
     path: Option<PathBuf>,
     retained: Option<PathBuf>,
     expected: Option<FileFingerprint>,
+    expected_parent: Option<FileIdentity>,
 }
 fn invalid() -> CompareError {
     CompareError::InvalidInput("Unverified or unsupported recovery record")
@@ -76,9 +78,31 @@ pub fn restore_retained_original(
     destination: impl AsRef<Path>,
     ctx: &mut CompareContext,
 ) -> CompareResult<OriginalRecoveryOutcome> {
+    restore_inner(directory.as_ref(), index, destination.as_ref(), false, ctx)
+}
+
+/// Explicit opt-in recovery of an interrupted replacement. A matching published
+/// replacement is retained as a whole file object before restoring the original.
+/// Trusted private checkpoint and quiescent local filesystem required. This is
+/// not automatic recovery and does not authorize removal of any file object.
+pub fn restore_original_preserving_replacement(
+    directory: impl AsRef<Path>,
+    index: usize,
+    destination: impl AsRef<Path>,
+    ctx: &mut CompareContext,
+) -> CompareResult<OriginalRecoveryOutcome> {
+    restore_inner(directory.as_ref(), index, destination.as_ref(), true, ctx)
+}
+
+fn restore_inner(
+    directory: &Path,
+    index: usize,
+    destination: &Path,
+    preserve_replacement: bool,
+    ctx: &mut CompareContext,
+) -> CompareResult<OriginalRecoveryOutcome> {
     require_content(ctx)?;
-    let directory = canonical_directory(directory.as_ref(), ctx)?;
-    let destination = destination.as_ref();
+    let directory = canonical_directory(directory, ctx)?;
     super::super::super::super::snapshot::validate_path(destination)?;
     let parent = destination.parent().ok_or_else(invalid)?;
     let canonical_parent = canonical_directory(parent, ctx)?;
@@ -129,6 +153,7 @@ pub fn restore_retained_original(
         return Err(invalid());
     }
     let mut intent = false;
+    let mut published = None;
     let mut last = String::new();
     for (n, line) in journal.split_inclusive(|b| *b == b'\n').enumerate() {
         ctx.check_cancelled()?;
@@ -145,6 +170,8 @@ pub fn restore_retained_original(
             "started"
             | "intent"
             | "created"
+            | "publish_intent"
+            | "recovery_retain_replacement_intent"
             | "incomplete"
             | "completed"
             | "undo_intent"
@@ -164,6 +191,22 @@ pub fn restore_retained_original(
             }
             intent = true;
         }
+        if event.event == "publish_intent" && event.path.as_deref() == Some(destination) {
+            if !intent || published.is_some() {
+                return Err(invalid());
+            }
+            let replacement = event.expected.ok_or_else(invalid)?;
+            let source = entry.expected_source.as_ref().ok_or_else(invalid)?;
+            if entry.operation != "copy_file"
+                || event.expected_parent.as_ref() != Some(expected_parent)
+                || replacement.identity == expected.identity
+                || replacement.bytes != source.bytes
+                || replacement.hash != source.hash
+            {
+                return Err(invalid());
+            }
+            published = Some(replacement);
+        }
         last = event.event;
     }
     if !intent || matches!(last.as_str(), "completed" | "rollback_completed") {
@@ -171,22 +214,36 @@ pub fn restore_retained_original(
     }
     // A matching original already at its destination is an idempotent no-op,
     // including a crash before the retain move or after recovery publication.
-    if !missing(destination)? {
-        if missing(&retained)?
-            && FileSnapshot::capture(destination, ctx)?.fingerprint(ctx)? == *expected
-        {
+    let replacement = if missing(destination)? {
+        // Also rejects portable case aliases, reparse points and unsupported names.
+        let _ = missing_target(destination, ctx)?;
+        None
+    } else {
+        let snapshot = FileSnapshot::capture(destination, ctx)?;
+        let actual = snapshot.fingerprint(ctx)?;
+        if missing(&retained)? && actual == *expected {
             return Ok(OriginalRecoveryOutcome::OriginalAlreadyPresent);
         }
-        return Err(CompareError::SnapshotChanged);
-    }
-    // Also rejects portable case aliases, reparse points, and unsupported names.
-    let _ = missing_target(destination, ctx)?;
+        if !preserve_replacement || published.as_ref() != Some(&actual) {
+            return Err(CompareError::SnapshotChanged);
+        }
+        let path = directory.join(format!("recovery-replacement-{index:08}.bin"));
+        if !missing(&path)?
+            || !super::execution::same_volume(&actual.identity, &checkpoint_before.identity)
+        {
+            return Err(CompareError::SnapshotChanged);
+        }
+        Some((snapshot, path))
+    };
     let backup = FileSnapshot::capture(directory.join(backup_name), ctx)?.fingerprint(ctx)?;
     if backup.bytes != expected.bytes || backup.hash != expected.hash {
         return Err(CompareError::SnapshotChanged);
     }
     let retained_snapshot = FileSnapshot::capture(&retained, ctx)?;
-    if retained_snapshot.fingerprint(ctx)? != *expected {
+    if !super::execution::same_volume(&expected.identity, &checkpoint_before.identity)
+        || !super::execution::same_volume(&expected.identity, &parent_before.identity)
+        || retained_snapshot.fingerprint(ctx)? != *expected
+    {
         return Err(CompareError::SnapshotChanged);
     }
     // Confirm the checkpoint journal has not changed since inspection.
@@ -204,6 +261,34 @@ pub fn restore_retained_original(
     }
     let mut journal_file = options.open(&journal_path)?;
     journal_snapshot.verify_handle(&journal_file, &journal_file.metadata()?)?;
+    if let Some((snapshot, replacement_path)) = replacement {
+        append(
+            &mut journal_file,
+            "recovery_retain_replacement_intent",
+            destination,
+        )?;
+        ctx.check_cancelled()?;
+        if DirectorySnapshot::capture(parent, ctx)?.identity != parent_before.identity
+            || DirectorySnapshot::capture(&directory, ctx)?.identity != checkpoint_before.identity
+        {
+            return Err(CompareError::SnapshotChanged);
+        }
+        let expected_replacement = published.as_ref().ok_or_else(invalid)?;
+        if snapshot.fingerprint(ctx)? != *expected_replacement {
+            return Err(CompareError::SnapshotChanged);
+        }
+        retained_snapshot.verify(ctx)?;
+        crate::core::moving::rename_no_replace(destination, &replacement_path)?;
+        #[cfg(unix)]
+        {
+            File::open(parent)?.sync_all()?;
+            File::open(&directory)?.sync_all()?;
+        }
+        if FileSnapshot::capture(&replacement_path, ctx)?.fingerprint(ctx)? != *expected_replacement
+        {
+            return Err(CompareError::SnapshotChanged);
+        }
+    }
     append(&mut journal_file, "restore_original_intent", destination)?;
     ctx.check_cancelled()?;
     if missing_target(destination, ctx)?.identity != parent_before.identity

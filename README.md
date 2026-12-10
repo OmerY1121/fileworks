@@ -77,8 +77,9 @@ cleanup or diagnose physical disk health. No file is moved or deleted.
 
 Compare files, binary content, folders, renames, text, JSON, CSV and images.
 Review three-way text merge, multi-source merge and folder synchronization plans.
-The desktop execution path currently supports new files and directories only;
-replacement and deletion are not yet enabled. Persistent baselines, checkpoints
+The development desktop execution path also permits explicitly approved replacement
+and baseline-based file deletion, retaining originals on the checkpoint filesystem.
+New copies contain primary file contents only; source ACLs and ADS are not cloned. Persistent baselines, checkpoints
 and explicit single-original recovery are available subject to their validation
 limits. Live rollback retains verified created file objects in the checkpoint
 rather than unlinking them; cross-volume retention is refused. This development

@@ -398,4 +398,6 @@ pub use checkpoint::execute_merge_checkpoint_preserving_originals;
 
 pub use checkpoint::{RecoveryReport, RecoveryStatus, inspect_merge_checkpoint};
 
-pub use checkpoint::{OriginalRecoveryOutcome, restore_retained_original};
+pub use checkpoint::{
+    OriginalRecoveryOutcome, restore_original_preserving_replacement, restore_retained_original,
+};

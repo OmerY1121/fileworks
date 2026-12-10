@@ -26,6 +26,7 @@ fn main() {
             compare_studio::session::compare_studio_load_baseline,
             compare_studio::session::compare_studio_inspect_checkpoint,
             compare_studio::session::compare_studio_restore_original,
+            compare_studio::session::compare_studio_restore_preserving_replacement,
             explorer::home_directory,
             explorer::list_directory,
             file_ops::capture_source_identity,

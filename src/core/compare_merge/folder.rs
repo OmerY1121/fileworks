@@ -475,4 +475,6 @@ mod state_io;
 pub use plan::{RecoveryReport, RecoveryStatus, inspect_merge_checkpoint};
 pub use sync::{load_sync_baseline, save_sync_baseline};
 
-pub use plan::{OriginalRecoveryOutcome, restore_retained_original};
+pub use plan::{
+    OriginalRecoveryOutcome, restore_original_preserving_replacement, restore_retained_original,
+};

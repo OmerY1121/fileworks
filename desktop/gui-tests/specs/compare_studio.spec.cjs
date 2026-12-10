@@ -33,7 +33,7 @@ async function open(page, options={}) {
                 else preview={summary:{copies:1},entries:[{relative_path:"new.txt",action:{CopyFile:{source:"Left",replace:false}}}]};
                 return JSON.stringify({session_id:args.jobId,kind:r.kind,preview});
             }
-            case "compare_studio_merge_prepare":return JSON.stringify({session_id:args.sessionId,plan_id:args.jobId,executable:!options.blocked,operations:[{WriteNewUtf8:{destination:"/new.txt",contents:"local"}}]});
+            case "compare_studio_merge_prepare":return JSON.stringify({session_id:args.sessionId,plan_id:args.jobId,executable:!options.blocked,requires_original_retention:Boolean(options.retain),operations:options.retain?[{DeleteFile:{destination:"/right/old.txt",expected_destination:{}}}]:[{WriteNewUtf8:{destination:"/new.txt",contents:"local"}}]});
             case "compare_studio_merge_execute":return JSON.stringify({completed:true,created_count:1,checkpoint_directory:"/data/fileworks-checkpoint-1",failure:null});
             case "compare_studio_merge_rollback":return JSON.stringify({completed:true,created_count:0,rollback_error:null});
             case "compare_studio_merge_close":return null;
@@ -41,6 +41,7 @@ async function open(page, options={}) {
             case "compare_studio_save_baseline":return null;
             case "compare_studio_inspect_checkpoint":return JSON.stringify({status:"NeedsManualReview"});
             case "compare_studio_restore_original":return JSON.stringify({status:"Restored"});
+            case "compare_studio_restore_preserving_replacement":return JSON.stringify("Restored");
             default:return null;
             }
         }}};
@@ -61,9 +62,61 @@ test("invalid difference map is rejected",async({page})=>{const v=await open(pag
 test("text merge requires explicit approval and supports rollback",async({page})=>{const v=await open(page);await textMerge(v);const execute=v.getByRole("button",{name:"Execute approved plan"});await expect(execute).toBeDisabled();expect(JSON.parse((await calls(page,"compare_studio_merge_prepare"))[0].args.resolutionsJson)).toEqual([{conflict_id:0,choice:"Local"}]);await v.getByLabel(/I reviewed the complete operation plan/).check();page.once("dialog",d=>d.accept());await execute.click();await expect(v.getByText("Execution receipt",{exact:true})).toBeVisible();page.once("dialog",d=>d.accept());await v.getByRole("button",{name:"Rollback created files"}).click();await expect(v.getByText("Rollback receipt",{exact:true})).toBeVisible();expect((await calls(page,"compare_studio_merge_execute"))[0].args.confirmed).toBe(true);});
 test("non-executable plan never exposes an enabled execute button",async({page})=>{const v=await open(page,{blocked:true});await textMerge(v);await expect(v.getByText(/Execution blocked:/)).toBeVisible();await expect(v.getByRole("button",{name:"Execute approved plan"})).toBeHidden();expect(await calls(page,"compare_studio_merge_execute")).toHaveLength(0);});
 test("multi-source selections close stale preview before creating a new one",async({page})=>{const v=await open(page);await v.getByLabel("Studio tool").selectOption("multi");await v.getByLabel("Source directories (one absolute path per line)").fill("/a\n/b");await v.getByLabel("Empty destination directory",{exact:true}).fill("/out");await v.getByRole("button",{name:"Preview merge / sync"}).click();await v.getByLabel("Source for a.txt").selectOption("1");await v.getByRole("button",{name:"Apply source choices and preview again"}).click();await expect(v.getByText(/CopyFile/)).toBeVisible();const req=await calls(page,"compare_studio_merge_preview");expect(JSON.parse(req[1].args.requestJson).choices).toEqual({"a.txt":1});expect(await calls(page,"compare_studio_merge_close")).toHaveLength(1);});
-test("sync baseline capture save load and preview use distinct jobs",async({page})=>{const v=await open(page);await pair(v,"sync");await v.getByLabel("Baseline name").fill("work");await v.getByRole("button",{name:"Capture baseline"}).click();await expect(v.getByRole("status")).toHaveText("Captured baseline: 2 entries.");await v.getByRole("button",{name:"Save baseline"}).click();await expect(v.getByRole("status")).toHaveText("Baseline saved.");await v.getByRole("button",{name:"Load baseline"}).click();await expect(v.getByRole("status")).toHaveText("Loaded baseline: 2 entries.");await v.getByLabel("Bidirectional synchronization").check();await v.getByLabel("Use captured or loaded baseline").check();await v.getByRole("button",{name:"Preview merge / sync"}).click();await expect(v.getByText("Preview ready. No files changed.")).toBeVisible();expect(JSON.parse((await calls(page,"compare_studio_merge_preview"))[0].args.requestJson)).toMatchObject({bidirectional:true,use_baseline:true});});
+test("sync baseline capture save load and preview use distinct jobs",async({page})=>{const v=await open(page);await pair(v,"sync");await v.getByLabel("Baseline name").fill("work");page.once("dialog",d=>d.accept());await v.getByRole("button",{name:"Capture baseline"}).click();await expect(v.getByRole("status")).toHaveText("Captured baseline: 2 entries.");await v.getByRole("button",{name:"Save baseline"}).click();await expect(v.getByRole("status")).toHaveText("Baseline saved.");await v.getByRole("button",{name:"Load baseline"}).click();await expect(v.getByRole("status")).toHaveText("Loaded baseline: 2 entries.");await v.getByLabel("Bidirectional synchronization").check();await v.getByLabel("Use captured or loaded baseline").check();await v.getByRole("button",{name:"Preview merge / sync"}).click();await expect(v.getByText("Preview ready. No files changed.")).toBeVisible();expect(JSON.parse((await calls(page,"compare_studio_merge_preview"))[0].args.requestJson)).toMatchObject({bidirectional:true,use_baseline:true});});
 test("active job cancellation does not launch another comparison",async({page})=>{const v=await open(page,{pending:true});await pair(v,"file");await v.getByRole("button",{name:"Compare",exact:true}).click();await expect(v.getByRole("button",{name:"Cancel",exact:true})).toBeEnabled();await expect(v.getByRole("button",{name:"Compare",exact:true})).toBeDisabled();await v.getByRole("button",{name:"Cancel",exact:true}).click();await expect(v.getByRole("button",{name:"Compare",exact:true})).toBeEnabled();expect((await calls(page,"compare_studio_cancel"))[0].args.jobId).toBe((await calls(page,"compare_studio_run"))[0].args.jobId);});
 test("recovery requires explicit confirmation and does not restore on inspect",async({page})=>{const v=await open(page);await v.getByLabel("Studio tool").selectOption("recovery");await v.getByLabel("Checkpoint ID").fill("fileworks-checkpoint-1");await v.getByRole("button",{name:"Inspect checkpoint"}).click();await expect(v.getByText("Inspection complete. No files changed.")).toBeVisible();expect(await calls(page,"compare_studio_restore_original")).toHaveLength(0);await v.getByLabel("Operation index").fill("0");await v.getByLabel("Original destination file",{exact:true}).fill("/old.txt");page.once("dialog",d=>d.dismiss());await v.getByRole("button",{name:"Restore original to empty target"}).click();await expect(v.getByRole("status")).toHaveText("Recovery not approved.");expect(await calls(page,"compare_studio_restore_original")).toHaveLength(0);});
 test("binary ranges show offsets and lengths",async({page})=>{const v=await open(page);await pair(v,"binary");await v.getByRole("button",{name:"Compare",exact:true}).click();await expect(v.getByRole("cell",{name:"7",exact:true})).toBeVisible();await expect(v.getByRole("cell",{name:"2",exact:true})).toBeVisible();});
 test("rename report uses directory inputs and shows matches",async({page})=>{const v=await open(page);await pair(v,"rename");await v.getByRole("button",{name:"Compare",exact:true}).click();await expect(v.getByRole("cell").filter({hasText:"old.txt"})).toBeVisible();});
 test("backend errors are displayed and the comparison can be retried",async({page})=>{const v=await open(page,{error:true});await pair(v,"file");await v.getByRole("button",{name:"Compare",exact:true}).click();await expect(v.getByRole("status")).toHaveText("Fixture rejected");await expect(v.getByRole("button",{name:"Compare",exact:true})).toBeEnabled();});
+
+test("replacement recovery requires inspection and separate explicit approval",async({page})=>{
+    const v=await open(page);
+    await v.getByLabel("Studio tool").selectOption("recovery");
+    const restore=v.getByRole("button",{name:"Restore original and retain replacement"});
+    await expect(restore).toBeDisabled();
+    await v.getByLabel("Checkpoint ID").fill("fileworks-checkpoint-1");
+    await v.getByLabel("Operation index").fill("0");
+    await v.getByLabel("Original destination file",{exact:true}).fill("/old.txt");
+    await v.getByRole("button",{name:"Inspect checkpoint"}).click();
+    await expect(restore).toBeEnabled();
+    page.once("dialog",d=>d.dismiss());await restore.click();
+    await expect(v.getByRole("status")).toHaveText("Recovery not approved.");
+    expect(await calls(page,"compare_studio_restore_preserving_replacement")).toHaveLength(0);
+    page.once("dialog",d=>d.accept());await restore.click();
+    await expect(v.getByRole("status")).toHaveText("Recovery response received. Review result and retained files.");
+    expect((await calls(page,"compare_studio_restore_preserving_replacement"))[0].args).toMatchObject({checkpointId:"fileworks-checkpoint-1",operationIndex:0,destination:"/old.txt",confirmed:true});
+    expect(await calls(page,"compare_studio_restore_original")).toHaveLength(0);
+    await expect(restore).toBeDisabled();
+});
+
+
+test("sync deletion is opt-in and requires explicit retention approval",async({page})=>{
+    const v=await open(page,{retain:true});await pair(v,"sync");
+    const deletions=v.getByLabel(/Propagate verified file deletions/);
+    await expect(deletions).not.toBeChecked();
+    await v.getByLabel("Bidirectional synchronization").check();
+    await v.getByLabel("Use captured or loaded baseline").check();
+    await deletions.check();
+    await v.getByRole("button",{name:"Preview merge / sync"}).click();
+    await v.getByRole("button",{name:"Prepare operation plan"}).click();
+    const execute=v.getByRole("button",{name:"Execute approved plan"});
+    await expect(execute).toBeDisabled();
+    await expect(v.getByText(/original file objects are retained/)).toBeVisible();
+    await v.getByLabel(/I reviewed the complete operation plan and approve replacement/).check();
+    page.once("dialog",d=>d.dismiss());await execute.click();
+    await expect(v.getByRole("status")).toHaveText("Execution not approved.");
+    expect(await calls(page,"compare_studio_merge_execute")).toHaveLength(0);
+    page.once("dialog",d=>d.accept());await execute.click();
+    await expect(v.getByText("Execution receipt",{exact:true})).toBeVisible();
+    expect((await calls(page,"compare_studio_merge_execute"))[0].args.retainOriginals).toBe(true);
+    expect(JSON.parse((await calls(page,"compare_studio_merge_preview"))[0].args.requestJson).propagate_file_deletions).toBe(true);
+});
+
+
+test("baseline capture decline does not replace the common baseline",async({page})=>{
+    const v=await open(page);await pair(v,"sync");
+    page.once("dialog",d=>d.dismiss());
+    await v.getByRole("button",{name:"Capture baseline"}).click();
+    await expect(v.getByRole("status")).toHaveText("Baseline capture not approved.");
+    expect(await calls(page,"compare_studio_capture_baseline")).toHaveLength(0);
+});

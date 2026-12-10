@@ -197,6 +197,7 @@ fn publish_file(
     path: &Path,
     ctx: &mut CompareContext,
     buffer: &mut [u8],
+    journal: &mut File,
 ) -> CompareResult<FileFingerprint> {
     let parent_path = parent(path)?;
     let before = DirectorySnapshot::capture(parent_path, ctx)?;
@@ -261,13 +262,30 @@ fn publish_file(
     }
     ctx.check_cancelled()?;
     require_missing(path)?;
-    // Unlike rename, this does not overwrite an existing destination.
-    let _file = staged.persist_noclobber(path).map_err(|e| e.error)?;
-    Ok(FileFingerprint {
+    let fingerprint = FileFingerprint {
         identity,
         bytes,
         hash,
-    })
+    };
+    // Persist identity before publication: a crash can happen before the receipt
+    // is recorded. This record alone never authorizes deletion.
+    serde_json::to_writer(
+        &mut *journal,
+        &serde_json::json!({
+            "event": "publish_intent", "path": path, "expected": fingerprint,
+            "expected_parent": before.identity,
+        }),
+    )
+    .map_err(std::io::Error::other)?;
+    journal.write_all(b"\n")?;
+    journal.sync_all()?;
+    ctx.check_cancelled()?;
+    if DirectorySnapshot::capture(parent_path, ctx)?.identity != before.identity {
+        return Err(CompareError::SnapshotChanged);
+    }
+    require_missing(path)?;
+    let _file = staged.persist_noclobber(path).map_err(|e| e.error)?;
+    Ok(fingerprint)
 }
 
 /// Execute a checkpoint once, on a trusted filesystem. Preflight rejects the entire
@@ -284,7 +302,7 @@ pub fn execute_merge_checkpoint(
 /// Explicit opt-in for integration testing on a trusted, quiescent local filesystem.
 /// Retains the original file object, not merely a copy of its unnamed data stream.
 /// Cross-volume moves, existing quarantine names and stale plans are rejected.
-/// Not exposed through desktop IPC until native Windows metadata tests pass.
+/// Explicit desktop opt-in is available for development validation only.
 pub fn execute_merge_checkpoint_preserving_originals(
     checkpoint: MergeCheckpoint,
     ctx: &mut CompareContext,
@@ -292,7 +310,7 @@ pub fn execute_merge_checkpoint_preserving_originals(
     execute_inner(checkpoint, true, ctx)
 }
 
-fn same_volume(a: &FileIdentity, b: &FileIdentity) -> bool {
+pub(super) fn same_volume(a: &FileIdentity, b: &FileIdentity) -> bool {
     match (a, b) {
         (FileIdentity::Unix { device: a, .. }, FileIdentity::Unix { device: b, .. }) => a == b,
         (FileIdentity::Windows { volume: a, .. }, FileIdentity::Windows { volume: b, .. }) => {
@@ -322,8 +340,36 @@ fn execute_inner(
     checkpoint.plan().revalidate(ctx)?;
     super::super::super::check_directory_chain(checkpoint.directory(), ctx)?;
     let directory = DirectorySnapshot::capture(checkpoint.directory(), ctx)?;
-    if preserve_originals {
+    {
         for (i, op) in checkpoint.plan().operations().iter().enumerate() {
+            ctx.check_cancelled()?;
+            let destination = match op {
+                PlannedMergeOperation::CreateDirectory { destination }
+                | PlannedMergeOperation::CopyFile { destination, .. }
+                | PlannedMergeOperation::WriteNewUtf8 { destination, .. }
+                | PlannedMergeOperation::DeleteFile { destination, .. } => destination,
+            };
+            // Every plan must be able to retain its newly created files on undo.
+            // New parent directories may not exist yet; check the nearest existing ancestor.
+            let mut ancestor = parent(destination)?;
+            loop {
+                match fs::symlink_metadata(ancestor) {
+                    Ok(_) => break,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        ancestor = parent(ancestor)?
+                    }
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            super::super::super::check_directory_chain(ancestor, ctx)?;
+            if !same_volume(
+                &DirectorySnapshot::capture(ancestor, ctx)?.identity,
+                &directory.identity,
+            ) {
+                return Err(CompareError::InvalidInput(
+                    "Rollback retention requires the same filesystem for every destination",
+                ));
+            }
             if let Some(expected) = expected_original(op) {
                 let entry = checkpoint
                     .entries
@@ -391,6 +437,9 @@ fn execute_inner(
             };
             super::super::super::check_directory_chain(parent(destination)?, ctx)?;
             let operation_parent = DirectorySnapshot::capture(parent(destination)?, ctx)?.identity;
+            if !same_volume(&operation_parent, &directory.identity) {
+                return Err(CompareError::InvalidInput("Destination filesystem changed"));
+            }
             if DirectorySnapshot::capture(checkpoint.directory(), ctx)?.identity
                 != directory.identity
             {
@@ -427,6 +476,8 @@ fn execute_inner(
                 ctx.check_cancelled()?;
                 if &DirectorySnapshot::capture(parent(destination)?, ctx)?.identity
                     != expected_parent
+                    || DirectorySnapshot::capture(checkpoint.directory(), ctx)?.identity
+                        != directory.identity
                 {
                     return Err(CompareError::SnapshotChanged);
                 }
@@ -470,7 +521,8 @@ fn execute_inner(
                     parents.push(operation_parent);
                 }
                 _ => {
-                    let fingerprint = publish_file(op, destination, ctx, &mut buffer)?;
+                    let fingerprint =
+                        publish_file(op, destination, ctx, &mut buffer, &mut journal)?;
                     created.push(Created::File(destination.clone(), fingerprint));
                     parents.push(operation_parent);
                 }
