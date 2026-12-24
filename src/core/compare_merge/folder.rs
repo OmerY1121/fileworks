@@ -465,7 +465,7 @@ pub use plan::{
     prepare_sync_plan, prepare_text_plan,
 };
 
-pub use plan::{MergeCheckpoint, prepare_merge_checkpoint};
+pub use plan::{MergeCheckpoint, prepare_merge_checkpoint, prepare_multi_volume_checkpoint};
 
 pub use plan::{MergeExecution, execute_merge_checkpoint};
 

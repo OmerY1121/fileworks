@@ -17,6 +17,14 @@ struct CheckpointEntry {
     expected_parent: Option<FileIdentity>,
     backup: Option<String>,
     new_utf8_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    retention_volume: Option<usize>,
+}
+
+#[derive(Debug, Serialize)]
+struct VolumeLocation {
+    directory: PathBuf,
+    identity: FileIdentity,
 }
 
 #[derive(Serialize)]
@@ -24,6 +32,8 @@ struct Manifest<'a> {
     schema: u32,
     state: &'static str,
     entries: &'a [CheckpointEntry],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    volumes: Option<&'a [VolumeLocation]>,
 }
 
 /// Contains an approved plan and persistent backup files. Not an execution receipt.
@@ -32,6 +42,7 @@ pub struct MergeCheckpoint {
     directory: PathBuf,
     plan: ApprovedMergePlan,
     entries: Vec<CheckpointEntry>,
+    volumes: Option<Vec<VolumeLocation>>,
 }
 
 impl MergeCheckpoint {
@@ -45,11 +56,12 @@ impl MergeCheckpoint {
         self.entries.iter().filter(|e| e.backup.is_some()).count()
     }
     pub fn backup_path(&self, operation_index: usize) -> Option<PathBuf> {
-        self.entries
-            .get(operation_index)?
-            .backup
-            .as_ref()
-            .map(|name| self.directory.join(name))
+        let entry = self.entries.get(operation_index)?;
+        let directory = match &self.volumes {
+            Some(volumes) => &volumes.get(entry.retention_volume?)?.directory,
+            None => &self.directory,
+        };
+        entry.backup.as_ref().map(|name| directory.join(name))
     }
 }
 
@@ -149,11 +161,95 @@ pub fn prepare_merge_checkpoint(
     parent: impl AsRef<Path>,
     ctx: &mut CompareContext,
 ) -> CompareResult<MergeCheckpoint> {
-    let parent = check_location(&plan, parent.as_ref(), ctx)?;
+    prepare_inner(plan, parent.as_ref(), None, ctx)
+}
+
+/// Prepare verified backups on explicitly approved, trusted local volumes.
+/// The first parent hosts the central manifest; additional parents must be
+/// disjoint from plan roots and each other, with one parent per volume.
+/// Schema 2 is preparation-only until the multi-volume executor and recovery
+/// are implemented. No source or destination is modified by preparation.
+pub fn prepare_multi_volume_checkpoint(
+    plan: ApprovedMergePlan,
+    central_parent: impl AsRef<Path>,
+    additional_parents: &[PathBuf],
+    ctx: &mut CompareContext,
+) -> CompareResult<MergeCheckpoint> {
+    prepare_inner(plan, central_parent.as_ref(), Some(additional_parents), ctx)
+}
+
+fn prepare_inner(
+    plan: ApprovedMergePlan,
+    parent: &Path,
+    additional_parents: Option<&[PathBuf]>,
+    ctx: &mut CompareContext,
+) -> CompareResult<MergeCheckpoint> {
+    let parent = check_location(&plan, parent, ctx)?;
     plan.revalidate(ctx)?;
-    let directory = tempfile::Builder::new()
-        .prefix("fileworks-checkpoint-")
-        .tempdir_in(&parent)?;
+    let mut roots = vec![parent];
+    let mut identities = vec![super::DirectorySnapshot::capture(&roots[0], ctx)?.identity];
+    if let Some(additional) = additional_parents {
+        if additional.len() > 31 {
+            return Err(CompareError::LimitExceeded(
+                "Checkpoint volume limit exceeded",
+            ));
+        }
+        for candidate in additional {
+            ctx.check_cancelled()?;
+            let candidate = check_location(&plan, candidate, ctx)?;
+            for root in &roots {
+                disjoint(root, &candidate)?;
+            }
+            let identity = super::DirectorySnapshot::capture(&candidate, ctx)?.identity;
+            if identities
+                .iter()
+                .any(|other| placement::same_volume(other, &identity))
+            {
+                return Err(CompareError::InvalidInput("Duplicate checkpoint volume"));
+            }
+            roots.push(candidate);
+            identities.push(identity);
+        }
+    }
+    // Resolve every operation before creating any checkpoint material. Legacy
+    // preparation deliberately retains its existing single-volume behavior.
+    let mappings = if additional_parents.is_some() {
+        let mut mappings = Vec::with_capacity(plan.operations().len());
+        for operation in plan.operations() {
+            ctx.check_cancelled()?;
+            let destination = match operation {
+                PlannedMergeOperation::CreateDirectory { destination }
+                | PlannedMergeOperation::CopyFile { destination, .. }
+                | PlannedMergeOperation::DeleteFile { destination, .. }
+                | PlannedMergeOperation::WriteNewUtf8 { destination, .. } => destination,
+            };
+            let identity = placement::destination_parent_identity(destination, ctx)?;
+            mappings.push(placement::select_checkpoint(&identity, &identities)?);
+        }
+        Some(mappings)
+    } else {
+        None
+    };
+    let mut directories = Vec::with_capacity(roots.len());
+    let mut locations = Vec::with_capacity(roots.len());
+    for (root, identity) in roots.iter().zip(&identities) {
+        ctx.check_cancelled()?;
+        if super::DirectorySnapshot::capture(root, ctx)?.identity != *identity {
+            return Err(CompareError::SnapshotChanged);
+        }
+        let directory = tempfile::Builder::new()
+            .prefix("fileworks-checkpoint-")
+            .tempdir_in(root)?;
+        let snapshot = super::DirectorySnapshot::capture(directory.path(), ctx)?;
+        if !placement::same_volume(&snapshot.identity, identity) {
+            return Err(CompareError::SnapshotChanged);
+        }
+        locations.push(VolumeLocation {
+            directory: directory.path().to_path_buf(),
+            identity: snapshot.identity,
+        });
+        directories.push(directory);
+    }
     let mut entries = Vec::with_capacity(plan.operations().len());
     let mut buffer = vec![0u8; 64 * 1024];
     for (index, operation) in plan.operations().iter().enumerate() {
@@ -207,12 +303,25 @@ pub fn prepare_merge_checkpoint(
         } else {
             None
         };
+        let retention_volume = mappings.as_ref().map(|mapping| mapping[index]);
+        let location = &locations[retention_volume.unwrap_or(0)];
+        if (retention_volume.is_some() || expected_destination.is_some())
+            && super::DirectorySnapshot::capture(&location.directory, ctx)?.identity
+                != location.identity
+        {
+            return Err(CompareError::SnapshotChanged);
+        }
         let backup = if let Some(expected) = &expected_destination {
+            if retention_volume.is_some()
+                && !placement::same_volume(&expected.identity, &location.identity)
+            {
+                return Err(CompareError::SnapshotChanged);
+            }
             let name = format!("backup-{index:08}.bin");
             backup_file(
                 destination,
                 expected,
-                &directory.path().join(&name),
+                &location.directory.join(&name),
                 &mut buffer,
                 ctx,
             )?;
@@ -237,36 +346,62 @@ pub fn prepare_merge_checkpoint(
             expected_parent,
             backup,
             new_utf8_hash,
+            retention_volume,
         });
     }
     plan.revalidate(ctx)?;
+    for (root, expected) in roots.iter().zip(&identities) {
+        if super::DirectorySnapshot::capture(root, ctx)?.identity != *expected {
+            return Err(CompareError::SnapshotChanged);
+        }
+    }
+    for location in &locations {
+        if super::DirectorySnapshot::capture(&location.directory, ctx)?.identity
+            != location.identity
+        {
+            return Err(CompareError::SnapshotChanged);
+        }
+    }
+    let volumes = mappings.as_ref().map(|_| locations.as_slice());
     let manifest = Manifest {
-        schema: 1,
+        schema: if volumes.is_some() { 2 } else { 1 },
         state: "prepared_not_executed",
         entries: &entries,
+        volumes,
     };
-    let pending = directory.path().join("manifest.pending");
+    let central = &locations[0].directory;
+    let pending = central.join("manifest.pending");
     let mut file = new_file(&pending)?;
     serde_json::to_writer(&mut file, &manifest)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
     file.sync_all()?;
     drop(file);
     ctx.check_cancelled()?;
-    std::fs::rename(&pending, directory.path().join("manifest.json"))?;
+    // Flush each volume's backup directory before publishing the central manifest.
     #[cfg(unix)]
-    {
-        File::open(directory.path())?.sync_all()?;
-        File::open(&parent)?.sync_all()?;
+    for (root, location) in roots.iter().zip(&locations) {
+        File::open(&location.directory)?.sync_all()?;
+        File::open(root)?.sync_all()?;
     }
     ctx.check_cancelled()?;
-    // Keep the verified recovery material across process restarts.
-    let directory = directory.keep();
+    std::fs::rename(&pending, central.join("manifest.json"))?;
+    #[cfg(unix)]
+    File::open(central)?.sync_all()?;
+    // No fallible operation after keeping the directories. On earlier errors
+    // TempDir cleans up preparation artifacts; destination files stay untouched.
+    let directory = central.to_path_buf();
+    for directory in directories {
+        let _ = directory.keep();
+    }
     Ok(MergeCheckpoint {
         directory,
         plan,
         entries,
+        volumes: mappings.map(|_| locations),
     })
 }
+
+mod placement;
 
 mod execution;
 pub use execution::{MergeExecution, execute_merge_checkpoint};

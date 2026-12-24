@@ -147,3 +147,113 @@ fn cancelled_checkpoint_does_not_publish() {
     assert!(prepare_merge_checkpoint(plan, &f.checkpoints, &mut ctx).is_err());
     assert_eq!(fs::read_dir(&f.checkpoints).unwrap().count(), 0);
 }
+
+#[test]
+fn volume_manifest_records_backup_and_does_not_authorize_execution() {
+    let f = Fixture::new();
+    let checkpoint =
+        prepare_multi_volume_checkpoint(f.replacement(), &f.checkpoints, &[], &mut context())
+            .unwrap();
+    let directory = checkpoint.directory().to_path_buf();
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(directory.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(manifest["schema"], 2);
+    assert_eq!(manifest["volumes"].as_array().unwrap().len(), 1);
+    assert_eq!(manifest["entries"][0]["retention_volume"], 0);
+    assert_eq!(
+        fs::read(checkpoint.backup_path(0).unwrap()).unwrap(),
+        b"original"
+    );
+    assert!(inspect_merge_checkpoint(&directory, &mut context()).is_err());
+    assert!(execute_merge_checkpoint_preserving_originals(checkpoint, &mut context()).is_err());
+    assert!(!directory.join("execution.jsonl").exists());
+    assert_eq!(fs::read(f.b.join("x")).unwrap(), b"original");
+}
+
+#[test]
+fn duplicate_volume_roots_rejected_before_preparation() {
+    let f = Fixture::new();
+    let extra = f.checkpoints.parent().unwrap().join("extra");
+    fs::create_dir(&extra).unwrap();
+    let plan = f.replacement();
+    assert!(matches!(
+        prepare_multi_volume_checkpoint(
+            plan,
+            &f.checkpoints,
+            std::slice::from_ref(&extra),
+            &mut context()
+        ),
+        Err(CompareError::InvalidInput("Duplicate checkpoint volume"))
+    ));
+    assert_eq!(fs::read_dir(&extra).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(&f.checkpoints).unwrap().count(), 0);
+    assert_eq!(fs::read(f.b.join("x")).unwrap(), b"original");
+}
+
+#[test]
+fn additional_checkpoint_root_inside_plan_rejected() {
+    let f = Fixture::new();
+    let plan = f.replacement();
+    assert!(
+        prepare_multi_volume_checkpoint(
+            plan,
+            &f.checkpoints,
+            std::slice::from_ref(&f.b),
+            &mut context()
+        )
+        .is_err()
+    );
+    assert_eq!(fs::read_dir(&f.checkpoints).unwrap().count(), 0);
+    assert_eq!(fs::read(f.b.join("x")).unwrap(), b"original");
+}
+
+#[test]
+fn volume_preparation_create_only_is_blocked_by_legacy_executor() {
+    let f = Fixture::new();
+    fs::write(f.a.join("new"), b"new").unwrap();
+    let checkpoint =
+        prepare_multi_volume_checkpoint(f.plan(), &f.checkpoints, &[], &mut context()).unwrap();
+    let directory = checkpoint.directory().to_path_buf();
+    assert!(matches!(
+        execute_merge_checkpoint(checkpoint, &mut context()),
+        Err(CompareError::InvalidInput(
+            "Multi-volume execution is not supported yet"
+        ))
+    ));
+    assert!(!directory.join("execution.jsonl").exists());
+    assert!(!f.b.join("new").exists());
+}
+
+#[test]
+#[ignore = "requires FW_TEST_OTHER_VOLUME on a different writable filesystem"]
+fn multi_volume_preparation_places_backup_on_destination_volume() {
+    let f = Fixture::new();
+    let other = std::env::var_os("FW_TEST_OTHER_VOLUME").expect("Set FW_TEST_OTHER_VOLUME");
+    let storage = tempfile::tempdir_in(other).unwrap();
+    let central = storage.path().canonicalize().unwrap();
+    let plan = f.replacement();
+    assert!(matches!(
+        prepare_multi_volume_checkpoint(plan, &central, &[], &mut context()),
+        Err(CompareError::InvalidInput(
+            "Rollback retention requires the same filesystem for every destination"
+        ))
+    ));
+    assert_eq!(fs::read_dir(&central).unwrap().count(), 0);
+    let checkpoint = prepare_multi_volume_checkpoint(
+        f.plan(),
+        &central,
+        std::slice::from_ref(&f.checkpoints),
+        &mut context(),
+    )
+    .unwrap();
+    let directory = checkpoint.directory().to_path_buf();
+    let backup = checkpoint.backup_path(0).unwrap();
+    assert!(directory.starts_with(&central));
+    assert!(backup.starts_with(&f.checkpoints));
+    assert_eq!(fs::read(&backup).unwrap(), b"original");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(directory.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(manifest["volumes"].as_array().unwrap().len(), 2);
+    assert_eq!(manifest["entries"][0]["retention_volume"], 1);
+    assert_eq!(fs::read(f.b.join("x")).unwrap(), b"original");
+}

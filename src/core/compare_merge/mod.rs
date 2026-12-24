@@ -61,7 +61,7 @@ pub use folder::{
     prepare_sync_plan, prepare_text_plan,
 };
 
-pub use folder::{MergeCheckpoint, prepare_merge_checkpoint};
+pub use folder::{MergeCheckpoint, prepare_merge_checkpoint, prepare_multi_volume_checkpoint};
 
 pub use folder::{MergeExecution, execute_merge_checkpoint};
 

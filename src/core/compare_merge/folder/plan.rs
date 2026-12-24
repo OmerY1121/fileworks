@@ -390,7 +390,7 @@ pub fn prepare_text_plan(
 }
 
 mod checkpoint;
-pub use checkpoint::{MergeCheckpoint, prepare_merge_checkpoint};
+pub use checkpoint::{MergeCheckpoint, prepare_merge_checkpoint, prepare_multi_volume_checkpoint};
 
 pub use checkpoint::{MergeExecution, execute_merge_checkpoint};
 

@@ -2,6 +2,7 @@
 //! Requires a trusted, quiescent local filesystem; path checks are not race-free.
 use super::super::{ApprovedMergePlan, DirectorySnapshot, PlannedMergeOperation};
 use super::MergeCheckpoint;
+use super::placement::{destination_parent_identity, same_volume, select_checkpoint};
 use crate::core::compare_merge::{CompareContext, CompareError, CompareResult, FileSnapshot};
 use crate::core::identity::{FileFingerprint, FileIdentity, identity_from_handle};
 use std::fs::{self, File, OpenOptions};
@@ -310,15 +311,6 @@ pub fn execute_merge_checkpoint_preserving_originals(
     execute_inner(checkpoint, true, ctx)
 }
 
-pub(super) fn same_volume(a: &FileIdentity, b: &FileIdentity) -> bool {
-    match (a, b) {
-        (FileIdentity::Unix { device: a, .. }, FileIdentity::Unix { device: b, .. }) => a == b,
-        (FileIdentity::Windows { volume: a, .. }, FileIdentity::Windows { volume: b, .. }) => {
-            a == b
-        }
-        _ => false,
-    }
-}
 fn expected_original(op: &PlannedMergeOperation) -> Option<&FileFingerprint> {
     match op {
         PlannedMergeOperation::DeleteFile {
@@ -337,6 +329,11 @@ fn execute_inner(
     preserve_originals: bool,
     ctx: &mut CompareContext,
 ) -> CompareResult<MergeExecution> {
+    if checkpoint.volumes.is_some() {
+        return Err(CompareError::InvalidInput(
+            "Multi-volume execution is not supported yet",
+        ));
+    }
     checkpoint.plan().revalidate(ctx)?;
     super::super::super::check_directory_chain(checkpoint.directory(), ctx)?;
     let directory = DirectorySnapshot::capture(checkpoint.directory(), ctx)?;
@@ -349,27 +346,11 @@ fn execute_inner(
                 | PlannedMergeOperation::WriteNewUtf8 { destination, .. }
                 | PlannedMergeOperation::DeleteFile { destination, .. } => destination,
             };
-            // Every plan must be able to retain its newly created files on undo.
-            // New parent directories may not exist yet; check the nearest existing ancestor.
-            let mut ancestor = parent(destination)?;
-            loop {
-                match fs::symlink_metadata(ancestor) {
-                    Ok(_) => break,
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                        ancestor = parent(ancestor)?
-                    }
-                    Err(e) => return Err(e.into()),
-                }
-            }
-            super::super::super::check_directory_chain(ancestor, ctx)?;
-            if !same_volume(
-                &DirectorySnapshot::capture(ancestor, ctx)?.identity,
-                &directory.identity,
-            ) {
-                return Err(CompareError::InvalidInput(
-                    "Rollback retention requires the same filesystem for every destination",
-                ));
-            }
+            // Each destination needs a same-volume retention location before any writes.
+            // The current executor still has exactly one checkpoint; the selector
+            // prepares the multi-volume mapping without enabling unsafe execution.
+            let identity = destination_parent_identity(destination, ctx)?;
+            select_checkpoint(&identity, std::slice::from_ref(&directory.identity))?;
             if let Some(expected) = expected_original(op) {
                 let entry = checkpoint
                     .entries
