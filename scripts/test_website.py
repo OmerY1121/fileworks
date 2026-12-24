@@ -102,7 +102,7 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn(token, css)
 
     def test_development_scope_disclosure(self):
-        self.assertIn('0.7.0 is in development', (ROOT / 'index.html').read_text(encoding='utf-8'))
+        self.assertIn('0.7.1 is in development', (ROOT / 'index.html').read_text(encoding='utf-8'))
         self.assertIn('explicit original retention', (ROOT / 'features.html').read_text(encoding='utf-8'))
         self.assertIn('Outstanding release gates', (ROOT / 'changelog.html').read_text(encoding='utf-8'))
         self.assertIn('explicit original-retention approval', (ROOT / 'docs.html').read_text(encoding='utf-8'))

@@ -268,6 +268,8 @@ pub fn prepare_merge_checkpoint(
     })
 }
 
+mod placement;
+
 mod execution;
 pub use execution::{MergeExecution, execute_merge_checkpoint};
 

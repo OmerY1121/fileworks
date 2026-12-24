@@ -6,7 +6,7 @@ async function open(page, options={}) {
         const report=request=>({schema_version:1,report_type:"fileworks_storage_assessment",capacity:request.volume?(options.quota?{available:false,reason:"quota_ambiguous"}:{available:true,score:50,level:"needs_attention",total_bytes:"1000",available_bytes:"100",available_percent:10,scope:"filesystem"}):{available:false,reason:"not_requested"},duplicates:{available:false,reason:"not_requested"},recommendations:[options.quota?"capacity_assessment_unavailable":"review_available_space"],privacy:{includes_file_paths:false,includes_file_hashes:false},limitations:{hardware_health_assessment:false,guaranteed_physical_savings:false,cleanup_authorization:mock.bad,assessment_scopes_are_independent:true}});
         window.__TAURI__={core:{async invoke(command,args={}){
             mock.calls.push({command,args});switch(command){
-                case "app_version":return "0.7.0";
+                case "app_version":return "0.7.1";
                 case "home_directory":return "/data";
                 case "list_directory":return {path:args.path,parent:null,entries:[],skipped:0};
                 case "recycle_supported":return false;

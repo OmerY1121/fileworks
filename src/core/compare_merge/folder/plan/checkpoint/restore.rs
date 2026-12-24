@@ -229,7 +229,7 @@ fn restore_inner(
         }
         let path = directory.join(format!("recovery-replacement-{index:08}.bin"));
         if !missing(&path)?
-            || !super::execution::same_volume(&actual.identity, &checkpoint_before.identity)
+            || !super::placement::same_volume(&actual.identity, &checkpoint_before.identity)
         {
             return Err(CompareError::SnapshotChanged);
         }
@@ -240,8 +240,8 @@ fn restore_inner(
         return Err(CompareError::SnapshotChanged);
     }
     let retained_snapshot = FileSnapshot::capture(&retained, ctx)?;
-    if !super::execution::same_volume(&expected.identity, &checkpoint_before.identity)
-        || !super::execution::same_volume(&expected.identity, &parent_before.identity)
+    if !super::placement::same_volume(&expected.identity, &checkpoint_before.identity)
+        || !super::placement::same_volume(&expected.identity, &parent_before.identity)
         || retained_snapshot.fingerprint(ctx)? != *expected
     {
         return Err(CompareError::SnapshotChanged);

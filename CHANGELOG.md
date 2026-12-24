@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1
+
+Development in progress; not approved for release.
+
+### Changed
+
+- Begin safe merge execution completion with read-only retention volume selection.
+- Cross-volume execution remains blocked until per-volume retention and recovery are integrated and validated.
+
 ## 0.7.0
 
 Development candidate; public beta not approved.
