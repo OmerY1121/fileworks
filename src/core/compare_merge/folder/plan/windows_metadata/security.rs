@@ -15,7 +15,7 @@ use windows_sys::Win32::Security::{
     PSECURITY_DESCRIPTOR, PSID, SE_DACL_PROTECTED, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, WRITE_DAC, WRITE_OWNER,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, READ_CONTROL, WRITE_DAC, WRITE_OWNER,
 };
 
 pub(super) struct Security {
@@ -113,7 +113,9 @@ impl Security {
         if current.digest()? == expected {
             return Ok(());
         }
-        let mut rights = WRITE_DAC | FILE_READ_ATTRIBUTES;
+        // Security updates and verification need both descriptor read access
+        // and DACL write access on the independently verified staging handle.
+        let mut rights = READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES;
         let mut flags = DACL_SECURITY_INFORMATION
             | if self.protected {
                 PROTECTED_DACL_SECURITY_INFORMATION
@@ -129,7 +131,8 @@ impl Security {
         let handle = OpenOptions::new()
             .access_mode(rights)
             .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(staged.path())?;
+            .open(staged.path())
+            .map_err(|error| security_error("open staging security handle", error))?;
         if identity_from_handle(&handle)? != identity_from_handle(staged.as_file())?
             || staged.as_file().metadata()?.len() != 0
         {
@@ -149,11 +152,22 @@ impl Security {
             )
         };
         if status != 0 {
-            return Err(io::Error::from_raw_os_error(status as i32));
+            return Err(security_error(
+                "apply source owner and DACL to staging file",
+                io::Error::from_raw_os_error(status as i32),
+            ));
         }
-        if Self::read(staged.as_file())?.digest()? != expected {
+        if Self::read(&handle)
+            .map_err(|error| security_error("verify staging owner and DACL", error))?
+            .digest()?
+            != expected
+        {
             return Err(io::Error::other("Cannot reproduce source owner and DACL"));
         }
         Ok(())
     }
+}
+
+fn security_error(operation: &str, error: io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("Cannot {operation}: {error}"))
 }

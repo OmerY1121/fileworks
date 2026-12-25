@@ -6,6 +6,7 @@ Development in progress; not approved for release.
 
 ### Changed
 
+- Request descriptor read access alongside DACL write access on the verified Windows staging handle. Report which security operation fails. Native Windows confirmation is pending.
 - Add checkpoint regressions for missing sources, missing destination roots and unreviewed destination collisions.
 - Reconcile metadata disclosures and current release documentation with the implemented Core APIs.
 - Skip unnecessary folder payload reads, bound comparison buffers, reuse sorted folder results and batch frontend syntax checks.
