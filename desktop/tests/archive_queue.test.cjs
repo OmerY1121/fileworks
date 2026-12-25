@@ -729,3 +729,57 @@ test("never prunes queued or running operations", () => {
         2
     );
 });
+
+test("failed rendering leaves no executable job behind", async () => {
+    const h = setup();
+    h.context.byId = () => null;
+    await assert.rejects(h.api.enqueue("rollback", inspect));
+    assert.equal(h.queue.length, 0);
+    assert.equal(h.queueStarts(), 0);
+});
+
+test("view failure settles a job and leaves the next one usable", async () => {
+    const h = setup();
+    const first = h.api.enqueue("first", inspect);
+    const second = h.api.enqueue("second", inspect);
+    const update = h.context.updateJob;
+    h.context.updateJob = () => { throw new Error("detached view"); };
+    await h.api.execute(h.queue[0]);
+    assert.equal((await first).ok, false);
+    assert.equal(h.queue[0].state, "incomplete");
+    h.context.updateJob = update;
+    await h.api.execute(h.queue[1]);
+    assert.equal((await second).ok, true);
+    assert.equal(h.timers.size, 0);
+});
+
+test("timer setup failure releases the archive form", async () => {
+    const h = setup();
+    h.context.setInterval = () => { throw new Error("no timer"); };
+    const pending = h.api.enqueue("timer", inspect);
+    await h.api.execute(h.queue[0]);
+    assert.equal((await pending).ok, false);
+    assert.equal(h.queue[0].request, null);
+});
+
+test("a late rendering error preserves the backend result", async () => {
+    const h = setup();
+    const pending = h.api.enqueue("late", inspect);
+    h.context.updateJob = job => {
+        if (job.state === "completed") throw new Error("detached view");
+    };
+    await h.api.execute(h.queue[0]);
+    assert.equal((await pending).ok, true);
+    assert.equal(h.timers.size, 0);
+});
+
+test("contradictory and non-boolean successes are rejected", async () => {
+    for (const reply of [{ ok: "false" }, { ok: true, progress: { status: "cancelled" } }]) {
+        const h = setup(async () => ({ job_id: "invalid", ...reply }));
+        const pending = h.api.enqueue("invalid", inspect);
+        await h.api.execute(h.queue[0]);
+        assert.equal((await pending).ok, false);
+        assert.equal(h.queue[0].state, "incomplete");
+        assert.equal(h.timers.size, 0);
+    }
+});

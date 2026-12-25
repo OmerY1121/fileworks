@@ -107,6 +107,7 @@ impl JournalEntry {
 #[derive(Debug)]
 pub struct Journal {
     root: PathBuf,
+    identity: super::identity::FileIdentity,
 }
 
 fn timestamp() -> io::Result<u64> {
@@ -133,6 +134,18 @@ fn validate_id(id: &str) -> io::Result<()> {
     Ok(())
 }
 
+const MAX_RECORD_BYTES: u64 = 8 * 1024 * 1024;
+
+fn check_size(bytes: u64) -> io::Result<()> {
+    if bytes > MAX_RECORD_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Journal record exceeds 8 MiB",
+        ));
+    }
+    Ok(())
+}
+
 fn persist_json<T: Serialize>(
     mut temporary: tempfile::NamedTempFile,
     path: &Path,
@@ -141,6 +154,7 @@ fn persist_json<T: Serialize>(
     serde_json::to_writer(temporary.as_file_mut(), value).map_err(io::Error::other)?;
 
     temporary.as_file_mut().write_all(b"\n")?;
+    check_size(temporary.as_file().metadata()?.len())?;
     temporary.as_file().sync_all()?;
 
     temporary
@@ -153,7 +167,17 @@ fn persist_json<T: Serialize>(
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> io::Result<T> {
     let (file, metadata) = super::hashing::open_checked(path)?;
 
-    let result = serde_json::from_reader(&file).map_err(io::Error::other)?;
+    use std::io::Read;
+    check_size(metadata.len())?;
+    let mut bytes = Vec::new();
+    (&file).take(metadata.len() + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 != metadata.len() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Journal record changed",
+        ));
+    }
+    let result = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
 
     super::hashing::verify_checked(path, &file, &metadata)?;
 
@@ -165,13 +189,32 @@ impl Journal {
         &self.root
     }
 
+    pub(super) fn verify_root(&self) -> io::Result<()> {
+        super::operations::validate_parent(&self.root)?;
+        if super::directory_move::directory_identity(&self.root)? != self.identity {
+            return Err(io::Error::other("Journal directory changed"));
+        }
+        Ok(())
+    }
+
     pub fn open(root: impl AsRef<Path>) -> io::Result<Self> {
         let root = std::path::absolute(root)?;
 
+        for ancestor in root.ancestors() {
+            match fs::symlink_metadata(ancestor) {
+                Ok(_) => {
+                    super::operations::validate_parent(ancestor)?;
+                    break;
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e),
+            }
+        }
         fs::create_dir_all(&root)?;
         super::operations::validate_parent(&root)?;
 
         Ok(Self {
+            identity: super::directory_move::directory_identity(&root)?,
             root: fs::canonicalize(root)?,
         })
     }
@@ -330,7 +373,7 @@ impl Journal {
     }
 
     fn persist_start(&self, mut record: OperationStart) -> io::Result<String> {
-        super::operations::validate_parent(&self.root)?;
+        self.verify_root()?;
 
         let temporary = tempfile::Builder::new()
             .prefix("op-")
@@ -374,7 +417,7 @@ impl Journal {
     ) -> io::Result<()> {
         validate_id(id)?;
 
-        super::operations::validate_parent(&self.root)?;
+        self.verify_root()?;
 
         let entry = self.get(id)?;
 
@@ -402,6 +445,7 @@ impl Journal {
     pub fn get(&self, id: &str) -> io::Result<JournalEntry> {
         validate_id(id)?;
 
+        self.verify_root()?;
         let start: OperationStart = read_json(&self.start_path(id))?;
 
         if start.id != id {
@@ -428,6 +472,7 @@ impl Journal {
     }
 
     pub fn entries(&self) -> io::Result<Vec<JournalEntry>> {
+        self.verify_root()?;
         let mut entries = Vec::new();
 
         for file in fs::read_dir(&self.root)? {

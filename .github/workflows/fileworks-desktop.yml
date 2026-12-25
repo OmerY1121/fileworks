@@ -50,22 +50,21 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Rust toolchain
-        run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup component add rustfmt clippy
+      - name: Verify pinned Rust and lint policy
+        run: python scripts/rust_guard.py --install-ci
 
       - name: Restore validation Rust cache
         id: validation_cache
         uses: Swatinem/rust-cache@v2
         with:
           # The desktop dependency graph includes Core; prune the shared target once.
-          key: desktop-validation-shared-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+          key: desktop-validation-shared-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'scripts/rust-version.txt') }}
           workspaces: |
             desktop/src-tauri -> ../../target
           cache-on-failure: "false"
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: >-
+            ${{ github.ref == 'refs/heads/main' ||
+                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.7.1') }}
 
       - name: Report validation cache status
         run: echo "Exact cache hit = ${{ steps.validation_cache.outputs.cache-hit }}"
@@ -194,17 +193,17 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Rust toolchain
-        run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup target add x86_64-pc-windows-msvc
+      - name: Verify pinned Rust and lint policy
+        run: python scripts/rust_guard.py --install-ci
+
+      - name: Ensure MSVC build target
+        run: rustup target add x86_64-pc-windows-msvc
 
       - name: Restore Windows release cache
         id: release_cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: desktop-release-x64
+          key: desktop-release-x64-${{ hashFiles('scripts/rust-version.txt') }}
           workspaces: |
             desktop/src-tauri -> target
           cache-on-failure: "false"

@@ -156,3 +156,37 @@ fn cli_exit_codes_and_no_mutation() {
     assert!(cli(&["--help"], temp.path()).status.success());
     assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 2);
 }
+
+#[test]
+fn duplicate_csv_keys_rejected_before_reading_inputs() {
+    let (_dir, a, b) = fixture(b"", b"");
+    let value = json!({"kind":"csv","left":a,"right":b,"key_columns":["id","id"]});
+    let request = CompareRequest::parse(&value.to_string()).unwrap();
+    assert!(request.validate().is_err());
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn comparison_refuses_redirected_input_ancestors() {
+    let (dir, a, _) = fixture(b"abc", b"abc");
+    let root = dir.path().canonicalize().unwrap();
+    fs::create_dir_all(root.join("real/nested")).unwrap();
+    fs::write(root.join("real/nested/file"), b"abc").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(root.join("real"), root.join("alias")).unwrap();
+    #[cfg(windows)]
+    assert!(
+        Command::new("cmd.exe")
+            .current_dir(&root)
+            .args(["/D", "/C", "mklink", "/J", "alias", "real"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    for kind in ["file", "binary", "text"] {
+        assert!(run(json!({"kind":kind,"left":a,"right":root.join("alias/nested/file")})).is_err());
+    }
+    for kind in ["folder", "rename"] {
+        assert!(run(json!({"kind":kind,"left":root.join("real/nested"),"right":root.join("alias/nested")})).is_err());
+    }
+}

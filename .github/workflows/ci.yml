@@ -34,19 +34,13 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Set up Rust
-        run: rustup update stable
-
-      - name: Select stable toolchain
-        run: rustup default stable
-
-      - name: Install Rust components
-        run: rustup component add rustfmt clippy
+      - name: Verify pinned Rust and lint policy
+        run: python scripts/rust_guard.py --install-ci
 
       - name: Restore Core Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: core-validation-compact-v1
+          key: core-validation-compact-v1-${{ hashFiles('scripts/rust-version.txt') }}
           workspaces: |
             . -> target
           cache-on-failure: "false"

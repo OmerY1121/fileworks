@@ -10,6 +10,82 @@ from check_release_version import ROOT, verify as verify_version
 from ci_timings import REQUIRED, INSTALLER, BUILD, PROMOTION, summarize, fetch
 from verify_windows_artifacts import APP, EXPLORER, MANIFEST, verify
 from test_reporting import emit_unittest
+import clippy_checks
+import quick_check
+import rust_guard
+
+
+class RustGuardTests(unittest.TestCase):
+    def test_pin_is_exact(self):
+        self.assertEqual(rust_guard.version("1.90.1\n"), "1.90.1")
+        for bad in ["stable", "1.90", "1.90.1-nightly", "1.90.1\nA=B", "--help"]:
+            with self.assertRaises(ValueError):
+                rust_guard.version(bad)
+
+    def test_mismatch(self):
+        with patch.object(Path, "read_text", return_value="1.90.0"), patch(
+                "rust_guard.compiler", return_value="1.90.1"):
+            with self.assertRaises(ValueError):
+                rust_guard.verify()
+
+    def test_local_install_refused(self):
+        with patch.dict("os.environ", {}, clear=True), patch("rust_guard.subprocess.run") as run:
+            with self.assertRaises(ValueError):
+                rust_guard.install_ci()
+            run.assert_not_called()
+
+    def test_clippy_flags(self):
+        for flag in ["-Awarnings", "--allow=clippy::all", "--cap-lints warn", "-A\x1fwarnings"]:
+            self.assertTrue(rust_guard.lint_flags(flag))
+        self.assertFalse(rust_guard.lint_flags("-Dwarnings -C debuginfo=0"))
+
+    def test_attributes(self):
+        for attr in ["#![allow(warnings)]", "#[allow(\n clippy::all)]"]:
+            self.assertTrue(rust_guard.lint_source(attr))
+        self.assertFalse(rust_guard.lint_source("// #[allow(warnings)]"))
+
+    def test_fast_modes(self):
+        core = list(quick_check.commands())
+        merge = list(quick_check.commands(True))
+        self.assertEqual(core[-1], clippy_checks.clippy_command("core"))
+        self.assertIn("scripts/check_merge.py", merge[-1])
+        self.assertEqual(core[:5], merge[:5])
+        self.assertEqual(core[1], ["git", "diff", "--cached", "--check"])
+
+    def test_quick_check_stops_on_error(self):
+        from subprocess import CompletedProcess
+        with patch("sys.argv", ["quick_check.py"]), patch(
+                "quick_check.subprocess.run", return_value=CompletedProcess([], 17)) as run:
+            self.assertEqual(quick_check.main(), 17)
+            run.assert_called_once()
+
+    def test_workflow_pins(self):
+        for name, count in [("ci.yml", 1), ("fileworks-desktop.yml", 2)]:
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            self.assertEqual(text.count("python scripts/rust_guard.py --install-ci"), count)
+            self.assertNotIn("rustup update stable", text)
+            self.assertNotIn("rustup default stable", text)
+
+
+class ClippyTests(unittest.TestCase):
+    def test_full_packages(self):
+        for package in ("core", "desktop"):
+            cmd = clippy_checks.clippy_command(package)
+            self.assertEqual(cmd[:3], ["cargo", "clippy", "--locked"])
+            self.assertEqual(cmd[-4:], ["--all-targets", "--", "-D", "warnings"])
+            self.assertEqual("desktop/src-tauri/Cargo.toml" in cmd, package == "desktop")
+
+    def test_targeted(self):
+        cmd = clippy_checks.clippy_command("core", ["a", "b"])
+        self.assertEqual(cmd[3:], ["--lib", "--test", "a", "--test", "b", "--", "-D", "warnings"])
+
+    @patch("clippy_checks.rust_guard.verify", return_value="1.90.0")
+    def test_stop_on_first_lint_error(self, _verify):
+        from subprocess import CompletedProcess
+        with patch("clippy_checks.subprocess.run", side_effect=[
+                CompletedProcess([], code) for code in (0, 0, 101)]) as run:
+            self.assertEqual(clippy_checks.main(), 101)
+            self.assertEqual(run.call_count, 3)
 
 
 def executable(machine):

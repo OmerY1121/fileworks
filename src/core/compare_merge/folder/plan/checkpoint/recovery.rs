@@ -39,6 +39,13 @@ pub fn inspect_merge_checkpoint(
             "Unsupported checkpoint manifest",
         ));
     }
+    inspect_journal(directory, ctx)
+}
+
+pub(super) fn inspect_journal(
+    directory: &Path,
+    ctx: &mut CompareContext,
+) -> CompareResult<RecoveryReport> {
     let journal_path = directory.join("execution.jsonl");
     let mut report = RecoveryReport {
         status: RecoveryStatus::NeedsManualReview,

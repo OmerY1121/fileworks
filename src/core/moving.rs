@@ -153,6 +153,15 @@ pub fn execute_move(plan: &MovePlan) -> io::Result<MoveResult> {
         ));
     }
 
+    super::operations::validate_parent(
+        plan.source()
+            .parent()
+            .ok_or_else(|| io::Error::other("Missing source parent"))?,
+    )?;
+    super::operations::validate_destination(plan.destination())?;
+    if super::identity::file_identity(plan.source())? != *plan.identity() {
+        return Err(io::Error::other("Move source identity changed"));
+    }
     rename_no_replace(&current.source, &current.destination)?;
 
     Ok(MoveResult {

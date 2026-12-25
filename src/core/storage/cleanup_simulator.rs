@@ -22,6 +22,7 @@ pub struct CleanupGroupPreview {
     pub selected_copy_indices: Vec<usize>,
     pub selected_paths: Vec<PathBuf>,
     pub selected_logical_bytes: u128,
+    pub expected_content: GuardianContent,
     pub guardian: GuardianAssessment,
 }
 
@@ -158,6 +159,7 @@ pub fn simulate_duplicate_cleanup(
             selected_copy_indices: copy_indices,
             selected_paths,
             selected_logical_bytes,
+            expected_content: content,
             guardian,
         });
     }

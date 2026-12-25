@@ -167,8 +167,8 @@ pub fn prepare_merge_checkpoint(
 /// Prepare verified backups on explicitly approved, trusted local volumes.
 /// The first parent hosts the central manifest; additional parents must be
 /// disjoint from plan roots and each other, with one parent per volume.
-/// Schema 2 is preparation-only until the multi-volume executor and recovery
-/// are implemented. No source or destination is modified by preparation.
+/// Schema 2 requires explicit execution with a live rollback receipt.
+/// Preparation alone never modifies a source or destination.
 pub fn prepare_multi_volume_checkpoint(
     plan: ApprovedMergePlan,
     central_parent: impl AsRef<Path>,

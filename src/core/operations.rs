@@ -12,6 +12,20 @@ pub struct CopyPlan {
 }
 
 pub(super) fn validate_parent(path: &Path) -> io::Result<()> {
+    for ancestor in path.ancestors().filter(|p| !p.as_os_str().is_empty()) {
+        #[cfg(windows)]
+        if matches!(
+            ancestor.components().next_back(),
+            Some(std::path::Component::Prefix(_))
+        ) {
+            break;
+        }
+        validate_directory(ancestor)?;
+    }
+    Ok(())
+}
+
+fn validate_directory(path: &Path) -> io::Result<()> {
     let metadata = fs::symlink_metadata(path)?;
 
     if metadata.file_type().is_symlink() {
@@ -45,7 +59,33 @@ pub(super) fn validate_parent(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+fn check_name(path: &Path) -> io::Result<()> {
+    if path
+        .components()
+        .any(|part| matches!(part, std::path::Component::ParentDir))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Unresolved parent traversal",
+        ));
+    }
+    #[cfg(windows)]
+    for component in path.components() {
+        if let std::path::Component::Normal(name) = component {
+            let name = name.to_string_lossy();
+            if name.contains(':') || name.ends_with(['.', ' ']) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "Ambiguous Windows file path",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn validate_destination(path: &Path) -> io::Result<()> {
+    check_name(path)?;
     if path.file_name().is_none() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -73,6 +113,12 @@ pub fn plan_copy(source: impl AsRef<Path>, destination: impl AsRef<Path>) -> io:
     let source = std::path::absolute(source)?;
     let destination = std::path::absolute(destination)?;
 
+    check_name(&source)?;
+    validate_parent(
+        source
+            .parent()
+            .ok_or_else(|| io::Error::other("Missing source parent"))?,
+    )?;
     let (file, metadata) = open_checked(&source)?;
 
     validate_destination(&destination)?;
@@ -155,6 +201,23 @@ impl<R: io::Read> io::Read for CancelReader<'_, R> {
     }
 }
 
+// A callback may replace the temporary path. Never let automatic cleanup
+// remove a file whose identity no longer matches our open handle.
+fn check_stage(
+    temp: &tempfile::NamedTempFile,
+    parent: &Path,
+    id: &super::identity::FileIdentity,
+) -> io::Result<()> {
+    validate_parent(parent)?;
+    if &super::directory_move::directory_identity(parent)? != id
+        || super::identity::file_identity(temp.path())?
+            != super::identity::identity_from_handle(temp.as_file())?
+    {
+        return Err(io::Error::other("Staging location changed"));
+    }
+    Ok(())
+}
+
 pub fn execute_copy(plan: &CopyPlan) -> io::Result<CopyResult> {
     let cancel = std::sync::atomic::AtomicBool::new(false);
 
@@ -166,7 +229,7 @@ pub fn execute_copy_with_progress(
     cancel: &std::sync::atomic::AtomicBool,
     mut on_progress: impl FnMut(CopyProgress),
 ) -> io::Result<CopyResult> {
-    use super::hashing::{BUFFER_SIZE, HashAlgorithm, hash_reader};
+    use super::hashing::{BUFFER_SIZE, HashAlgorithm, hash_snapshot};
     use std::io::{Read, Seek, SeekFrom, Write};
     use std::time::Instant;
 
@@ -197,6 +260,7 @@ pub fn execute_copy_with_progress(
         .parent()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Missing destination parent"))?;
 
+    let parent_id = super::directory_move::directory_identity(parent)?;
     let start = Instant::now();
 
     let mut report = |phase: CopyPhase, bytes: u64| {
@@ -228,87 +292,112 @@ pub fn execute_copy_with_progress(
     report(CopyPhase::Copying, 0);
     check_cancel(cancel)?;
 
+    validate_destination(&current.destination)?;
+    if super::directory_move::directory_identity(parent)? != parent_id {
+        return Err(io::Error::other("Destination directory changed"));
+    }
     let mut temporary = tempfile::Builder::new()
         .prefix(".fileworks-")
         .suffix(".part")
         .tempfile_in(parent)?;
 
-    let mut buffer = vec![0u8; BUFFER_SIZE];
-    let mut bytes_copied = 0u64;
+    temporary.disable_cleanup(true);
+    let prepare = (|| -> io::Result<(u64, String)> {
+        let mut buffer = vec![0u8; BUFFER_SIZE];
+        let mut bytes_copied = 0u64;
 
-    while bytes_copied < current.bytes {
+        while bytes_copied < current.bytes {
+            check_cancel(cancel)?;
+
+            let remaining = current.bytes - bytes_copied;
+
+            let limit = remaining.min(BUFFER_SIZE as u64) as usize;
+
+            let count = match source.read(&mut buffer[..limit]) {
+                Ok(0) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "Incomplete file copy",
+                    ));
+                }
+                Ok(count) => count,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+
+            check_cancel(cancel)?;
+
+            temporary.as_file_mut().write_all(&buffer[..count])?;
+
+            bytes_copied += count as u64;
+
+            report(CopyPhase::Copying, bytes_copied);
+        }
+
         check_cancel(cancel)?;
 
-        let remaining = current.bytes - bytes_copied;
+        verify_checked(&current.source, &source, &metadata)?;
 
-        let limit = remaining.min(BUFFER_SIZE as u64) as usize;
+        report(CopyPhase::Verifying, bytes_copied);
+        check_cancel(cancel)?;
 
-        let count = match source.read(&mut buffer[..limit]) {
-            Ok(0) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    "Incomplete file copy",
-                ));
-            }
-            Ok(count) => count,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {
-                continue;
-            }
-            Err(error) => return Err(error),
-        };
+        report(CopyPhase::Publishing, bytes_copied);
+        check_cancel(cancel)?;
+        check_stage(&temporary, parent, &parent_id)?;
+        source.seek(SeekFrom::Start(0))?;
+
+        let source_hash = hash_snapshot(
+            CancelReader {
+                reader: &mut source,
+                cancel,
+            },
+            current.bytes,
+            HashAlgorithm::Blake3,
+        )?;
+
+        temporary.as_file_mut().seek(SeekFrom::Start(0))?;
+
+        let copied_hash = hash_snapshot(
+            CancelReader {
+                reader: temporary.as_file_mut(),
+                cancel,
+            },
+            current.bytes,
+            HashAlgorithm::Blake3,
+        )?;
+
+        if source_hash != copied_hash {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Copy verification failed",
+            ));
+        }
 
         check_cancel(cancel)?;
 
-        temporary.as_file_mut().write_all(&buffer[..count])?;
+        temporary.as_file().sync_all()?;
 
-        bytes_copied += count as u64;
+        verify_checked(&current.source, &source, &metadata)?;
 
-        report(CopyPhase::Copying, bytes_copied);
-    }
+        validate_destination(&current.destination)?;
 
-    check_cancel(cancel)?;
-
-    verify_checked(&current.source, &source, &metadata)?;
-
-    report(CopyPhase::Verifying, bytes_copied);
-    check_cancel(cancel)?;
-
-    source.seek(SeekFrom::Start(0))?;
-
-    let source_hash = hash_reader(
-        CancelReader {
-            reader: &mut source,
-            cancel,
-        },
-        HashAlgorithm::Blake3,
-    )?;
-
-    temporary.as_file_mut().seek(SeekFrom::Start(0))?;
-
-    let copied_hash = hash_reader(
-        CancelReader {
-            reader: temporary.as_file_mut(),
-            cancel,
-        },
-        HashAlgorithm::Blake3,
-    )?;
-
-    if source_hash != copied_hash {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "Copy verification failed",
-        ));
-    }
-
-    check_cancel(cancel)?;
-
-    temporary.as_file().sync_all()?;
-
-    verify_checked(&current.source, &source, &metadata)?;
-
-    validate_destination(&current.destination)?;
-
-    report(CopyPhase::Publishing, bytes_copied);
+        validate_parent(
+            current
+                .source
+                .parent()
+                .ok_or_else(|| io::Error::other("Missing source parent"))?,
+        )?;
+        if super::identity::file_identity(&current.source)? != current.source_identity {
+            return Err(io::Error::other("Source changed before publication"));
+        }
+        check_cancel(cancel)?;
+        Ok((bytes_copied, copied_hash))
+    })();
+    check_stage(&temporary, parent, &parent_id)?;
+    temporary.disable_cleanup(false);
+    let (bytes_copied, copied_hash) = prepare?;
     check_cancel(cancel)?;
 
     temporary

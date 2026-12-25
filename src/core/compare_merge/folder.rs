@@ -292,11 +292,17 @@ fn compare_entry(
                     .ok_or(CompareError::InvalidInput("Missing parent"))?;
                 check_directory_chain(parent, context)?;
             }
-            // The existing file engine charges content reads and differences.
-            match compare_snapshots(a.clone(), b.clone(), context)?.outcome {
-                CompareOutcome::MetadataMatchUnverified => Outcome::MetadataMatchUnverified,
-                CompareOutcome::IdenticalContent => Outcome::IdenticalContent,
-                CompareOutcome::Different => Outcome::Different,
+            // Folder reports only need an outcome. The final tree checks still
+            // verify both snapshots even when the lengths prove a difference.
+            if a.bytes() != b.bytes() {
+                context.record_difference()?;
+                Outcome::Different
+            } else {
+                match compare_snapshots(a.clone(), b.clone(), context)?.outcome {
+                    CompareOutcome::MetadataMatchUnverified => Outcome::MetadataMatchUnverified,
+                    CompareOutcome::IdenticalContent => Outcome::IdenticalContent,
+                    CompareOutcome::Different => Outcome::Different,
+                }
             }
         }
         (Some(ObservedEntry::Directory(_)), Some(ObservedEntry::Directory(_))) => {
@@ -417,6 +423,37 @@ impl FolderComparison {
                 .any(|part| !matches!(part, std::path::Component::Normal(_)))
         {
             return Err(CompareError::InvalidInput("Invalid relative folder prefix"));
+        }
+        // The normal BTreeMap traversal already emits exact path order.
+        // Public reports can be rearranged, so check before using that order.
+        if matches!(sort, FolderSort::PathAscending | FolderSort::PathDescending)
+            && self
+                .entries
+                .is_sorted_by(|a, b| a.relative_path <= b.relative_path)
+        {
+            let mut total_matches = 0;
+            let mut entries = Vec::new();
+            let mut ordered = self.entries.iter();
+            let descending = sort == FolderSort::PathDescending;
+            while let Some(entry) = if descending {
+                ordered.next_back()
+            } else {
+                ordered.next()
+            } {
+                if outcome.is_none_or(|value| entry.outcome == value)
+                    && prefix.is_none_or(|path| entry.relative_path.starts_with(path))
+                {
+                    if total_matches >= offset && entries.len() < limit {
+                        entries.push(entry);
+                    }
+                    total_matches += 1;
+                }
+            }
+            return Ok(FolderPage {
+                total_matches,
+                offset,
+                entries,
+            });
         }
         let mut matches: Vec<_> = self
             .entries

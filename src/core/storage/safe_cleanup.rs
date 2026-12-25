@@ -84,6 +84,7 @@ fn checked_directory(path: &Path) -> io::Result<PathBuf> {
 }
 
 fn acquire_lock(journal: &Journal) -> io::Result<File> {
+    journal.verify_root()?;
     validate_directory_chain(journal.root())?;
 
     let path = journal.root().join("operation.lock");
@@ -126,13 +127,19 @@ fn acquire_lock(journal: &Journal) -> io::Result<File> {
         options.share_mode(0x00000003);
     }
 
-    let file = options.open(path)?;
+    let file = options.open(&path)?;
 
     if !file.metadata()?.is_file() {
         return Err(invalid("Operation lock is not a regular file"));
     }
 
     fs2::FileExt::try_lock_exclusive(&file)?;
+    journal.verify_root()?;
+    if crate::core::identity::identity_from_handle(&file)?
+        != crate::core::identity::file_identity(&path)?
+    {
+        return Err(invalid("Cleanup lock changed during acquisition"));
+    }
 
     Ok(file)
 }
@@ -209,6 +216,7 @@ fn verify_retained(
 fn move_to_recovery(
     journal: &Journal,
     item: &mut CleanupExecutionItem,
+    recovery_id: &crate::core::identity::FileIdentity,
     expected: &FileFingerprint,
     cancellation: &ScanCancellation,
 ) -> io::Result<()> {
@@ -238,6 +246,15 @@ fn move_to_recovery(
 
     check_cancel(cancellation)?;
 
+    journal.verify_root()?;
+    let batch = item
+        .destination
+        .parent()
+        .ok_or_else(|| invalid("Missing recovery directory"))?;
+    validate_directory_chain(batch)?;
+    if &crate::core::directory_move::directory_identity(batch)? != recovery_id {
+        return Err(invalid("Recovery batch directory changed"));
+    }
     // Same-volume rename only.
     // No replacement and no copy-and-delete fallback.
     execute_move(&plan)?;
@@ -333,6 +350,7 @@ pub fn execute_duplicate_cleanup(
         .prefix("cleanup-")
         .tempdir_in(&vault)?
         .keep();
+    let recovery_id = crate::core::directory_move::directory_identity(&recovery_directory)?;
 
     let mut result = CleanupExecutionReport {
         status: CleanupExecutionStatus::Completed,
@@ -386,7 +404,7 @@ pub fn execute_duplicate_cleanup(
                         cancellation,
                     )?;
 
-                    move_to_recovery(journal, &mut item, &expected, cancellation)
+                    move_to_recovery(journal, &mut item, &recovery_id, &expected, cancellation)
                 })();
 
                 if let Err(error) = operation {

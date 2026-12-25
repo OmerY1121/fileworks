@@ -85,7 +85,12 @@ impl CompareRequest {
         }
         if let Self::Csv { key_columns, .. } = self
             && (key_columns.len() > 256
-                || key_columns.iter().any(|k| k.len() > 4096 || k.is_empty()))
+                || key_columns.iter().any(|k| k.len() > 4096 || k.is_empty())
+                || key_columns
+                    .iter()
+                    .collect::<std::collections::HashSet<_>>()
+                    .len()
+                    != key_columns.len())
         {
             return Err("Invalid CSV key columns".into());
         }

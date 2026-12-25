@@ -57,6 +57,8 @@ enum PlanSource {
 /// Approval is an explicit in-process transition, not a serialized capability.
 #[derive(Debug, PartialEq, Eq)]
 pub struct MergePlanDraft {
+    #[cfg(windows)]
+    metadata: Vec<windows_metadata::Stamp>,
     source: PlanSource,
     operations: Vec<PlannedMergeOperation>,
 }
@@ -199,6 +201,8 @@ pub fn prepare_sync_plan(
     }
     ctx.check_cancelled()?;
     Ok(MergePlanDraft {
+        #[cfg(windows)]
+        metadata: windows_metadata::capture_plan(&operations, ctx)?,
         source: PlanSource::Sync {
             preview: fresh,
             baseline: baseline.cloned(),
@@ -286,6 +290,8 @@ pub fn prepare_multi_plan(
     }
     roots.push((target, target_snapshot));
     Ok(MergePlanDraft {
+        #[cfg(windows)]
+        metadata: windows_metadata::capture_plan(&operations, ctx)?,
         source: PlanSource::Multi {
             preview: fresh,
             options: options.clone(),
@@ -374,6 +380,8 @@ pub fn prepare_text_plan(
         .try_into()
         .map_err(|_| CompareError::InvalidInput("Invalid text input count"))?;
     Ok(MergePlanDraft {
+        #[cfg(windows)]
+        metadata: vec![windows_metadata::Stamp::default()],
         source: PlanSource::Text {
             inputs: (*inputs).clone(),
             fingerprints,
@@ -388,6 +396,11 @@ pub fn prepare_text_plan(
         }],
     })
 }
+
+#[cfg(any(test, windows))]
+mod stream_copy;
+#[cfg(windows)]
+mod windows_metadata;
 
 mod checkpoint;
 pub use checkpoint::{MergeCheckpoint, prepare_merge_checkpoint, prepare_multi_volume_checkpoint};

@@ -457,3 +457,63 @@ fn incomplete_scan_never_returns_a_partial_report() {
         Err(CompareError::LimitExceeded(_))
     ));
 }
+
+#[test]
+fn unequal_sizes_need_no_folder_payload_budget() {
+    let f = Fixture::new();
+    f.write(&f.left, "large", b"a");
+    f.write(&f.right, "large", &[0; 8192]);
+    let mut ctx = context(CompareMode::Content, CompareLimits::new(4, 1, 1).unwrap());
+    let report = f.compare(&mut ctx);
+    assert_eq!(report.summary.different_files, 1);
+    assert_eq!(ctx.progress().bytes_read, 0);
+    assert_eq!(ctx.progress().differences_recorded, 1);
+}
+
+#[test]
+fn mixed_sizes_still_verify_equal_length_pairs() {
+    let f = Fixture::new();
+    f.write(&f.left, "a", b"abc");
+    f.write(&f.right, "a", b"x");
+    f.write(&f.left, "b", b"abc");
+    f.write(&f.right, "b", b"abd");
+    let mut ctx = context(CompareMode::Content, CompareLimits::new(6, 2, 6).unwrap());
+    let report = f.compare(&mut ctx);
+    assert_eq!(report.summary.different_files, 2);
+    assert_eq!(ctx.progress().bytes_read, 6);
+}
+
+#[test]
+fn ordered_pages_match_unsorted_fallback() {
+    let f = Fixture::new();
+    for path in ["data/a", "data/b", "data/c", "other/d"] {
+        f.write(&f.left, path, b"left");
+    }
+    let sorted = f.compare(&mut content());
+    let mut shuffled = sorted.clone();
+    shuffled.entries.reverse();
+    for order in [FolderSort::PathAscending, FolderSort::PathDescending] {
+        for offset in [0, 1, 3, usize::MAX] {
+            let page = sorted
+                .page(
+                    Some(FolderEntryOutcome::LeftOnly),
+                    Some(Path::new("data")),
+                    order,
+                    offset,
+                    2,
+                )
+                .unwrap();
+            let reference = shuffled
+                .page(
+                    Some(FolderEntryOutcome::LeftOnly),
+                    Some(Path::new("data")),
+                    order,
+                    offset,
+                    2,
+                )
+                .unwrap();
+            assert_eq!(page, reference);
+            assert_eq!(page.total_matches, 4);
+        }
+    }
+}

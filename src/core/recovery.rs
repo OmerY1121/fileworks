@@ -5,10 +5,9 @@ pub use archive::{
     inspect_archive_unresolved,
 };
 
-use super::hashing::{HashAlgorithm, hash_reader, open_checked, verify_checked};
+use super::hashing::{HashAlgorithm, hash_snapshot, open_checked, verify_checked};
 use super::journal::{Journal, OperationKind};
-use std::fs;
-use std::io::{self, Seek};
+use std::io;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,24 +36,25 @@ pub struct RecoveryReport {
 }
 
 fn inspect_path(path: &Path) -> io::Result<PathState> {
-    match fs::symlink_metadata(path) {
-        Ok(_) => {}
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(PathState::Missing);
+    let expected = match archive::inspect_path(path) {
+        ArchivePathState::Missing => return Ok(PathState::Missing),
+        ArchivePathState::File { bytes } => bytes,
+        ArchivePathState::Unavailable { reason } => return Err(io::Error::other(reason)),
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Unsafe recovery path",
+            ));
         }
-        Err(error) => return Err(error),
+    };
+    let (file, metadata) = open_checked(path)?;
+    let identity = super::identity::identity_from_handle(&file)?;
+    let hash = hash_snapshot(&file, expected, HashAlgorithm::Blake3)?;
+    if archive::inspect_path(path) != (ArchivePathState::File { bytes: expected })
+        || super::identity::file_identity(path)? != identity
+    {
+        return Err(io::Error::other("Recovery file changed during inspection"));
     }
-
-    let (mut file, metadata) = open_checked(path)?;
-
-    let hash = hash_reader(&mut file, HashAlgorithm::Blake3)?;
-
-    if file.stream_position()? != metadata.len() {
-        return Err(io::Error::other(
-            "File size changed during recovery inspection",
-        ));
-    }
-
     verify_checked(path, &file, &metadata)?;
 
     Ok(PathState::Present {

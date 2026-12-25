@@ -260,3 +260,23 @@ fn cancelled_comparisons_never_return_success() {
     ));
     assert_eq!(ctx.progress().bytes_read, 0);
 }
+
+#[test]
+fn asymmetric_binary_buffers_preserve_the_long_tail() {
+    let long = vec![3; BUFFER_SIZE * 2 + 7];
+    for n in [0, 1, 17, BUFFER_SIZE - 1] {
+        let (_dir, left, right) = pair(&long[..n], &long);
+        for (a, b) in [(&left, &right), (&right, &left)] {
+            let mut ctx = content();
+            let report = compare_binary_files(a, b, &mut ctx).unwrap();
+            assert_eq!(
+                report.ranges,
+                vec![DifferenceRange {
+                    offset: n as u64,
+                    length: (long.len() - n) as u64
+                }]
+            );
+            assert_eq!(ctx.progress().bytes_read, (long.len() + n) as u64);
+        }
+    }
+}

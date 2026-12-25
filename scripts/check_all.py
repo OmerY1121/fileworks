@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from test_reporting import Report, print_summary, run_rust, run_tests, run_gui
 from test_python import run_python_suites
+from clippy_checks import clippy_command
 
 ROOT = Path(__file__).resolve().parents[1]
 DESKTOP = "desktop/src-tauri/Cargo.toml"
@@ -49,6 +50,9 @@ def check(name, command):
     return success
 
 
+if not check("Rust toolchain and lint policy", [sys.executable, "-B", "scripts/rust_guard.py"]):
+    raise SystemExit(1)
+
 check("Release version consistency", [
     sys.executable, "scripts/check_release_version.py",
 ])
@@ -62,11 +66,10 @@ check("Desktop formatting", [
     "--", "--check",
 ])
 
-for path in sorted((ROOT / "desktop/ui").rglob("*.js")):
-    check(
-        f"JavaScript: {path.name}",
-        ["node", "--check", str(path)],
-    )
+javascript_sources = sorted((ROOT / "desktop/ui").rglob("*.js"))
+check("Frontend JavaScript syntax", [
+    "node", "scripts/check_ui_syntax.cjs", *map(str, javascript_sources),
+])
 
 javascript_tests = sorted(
     (ROOT / "desktop/tests").glob("*.test.cjs")
@@ -102,16 +105,8 @@ if not args.ci:
 else:
     print("Compilation validation covered by Clippy.")
 
-check("Core Clippy", [
-    "cargo", "clippy", "--locked", "--all-targets",
-    "--", "-D", "warnings",
-])
-
-check("Desktop Clippy", [
-    "cargo", "clippy", "--locked",
-    "--manifest-path", DESKTOP, "--all-targets",
-    "--", "-D", "warnings",
-])
+check("Core Clippy", clippy_command("core"))
+check("Desktop Clippy", clippy_command("desktop"))
 
 def check_frontend_whitespace():
     start = perf_counter()

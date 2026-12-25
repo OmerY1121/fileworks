@@ -1,4 +1,6 @@
 //! Explicit, single-file crash recovery. Never removes or overwrites a destination.
+mod batch;
+mod volume;
 use super::super::super::state_io::read_state;
 use super::super::{
     DirectorySnapshot, canonical_directory, disjoint, missing_target, require_content,
@@ -24,6 +26,12 @@ struct Manifest {
     schema: u32,
     state: String,
     entries: Vec<Entry>,
+    volumes: Option<Vec<Volume>>,
+}
+#[derive(Deserialize)]
+struct Volume {
+    directory: PathBuf,
+    identity: FileIdentity,
 }
 #[derive(Deserialize)]
 struct Entry {
@@ -33,6 +41,7 @@ struct Entry {
     expected_source: Option<FileFingerprint>,
     expected_parent: Option<FileIdentity>,
     backup: Option<String>,
+    retention_volume: Option<usize>,
 }
 #[derive(Deserialize)]
 struct Event {
@@ -78,7 +87,14 @@ pub fn restore_retained_original(
     destination: impl AsRef<Path>,
     ctx: &mut CompareContext,
 ) -> CompareResult<OriginalRecoveryOutcome> {
-    restore_inner(directory.as_ref(), index, destination.as_ref(), false, ctx)
+    restore_inner(
+        directory.as_ref(),
+        index,
+        destination.as_ref(),
+        false,
+        None,
+        ctx,
+    )
 }
 
 /// Explicit opt-in recovery of an interrupted replacement. A matching published
@@ -91,7 +107,14 @@ pub fn restore_original_preserving_replacement(
     destination: impl AsRef<Path>,
     ctx: &mut CompareContext,
 ) -> CompareResult<OriginalRecoveryOutcome> {
-    restore_inner(directory.as_ref(), index, destination.as_ref(), true, ctx)
+    restore_inner(
+        directory.as_ref(),
+        index,
+        destination.as_ref(),
+        true,
+        None,
+        ctx,
+    )
 }
 
 fn restore_inner(
@@ -99,8 +122,37 @@ fn restore_inner(
     index: usize,
     destination: &Path,
     preserve_replacement: bool,
+    approved_retention: Option<&Path>,
     ctx: &mut CompareContext,
 ) -> CompareResult<OriginalRecoveryOutcome> {
+    restore_checked(
+        directory,
+        index,
+        destination,
+        preserve_replacement,
+        approved_retention,
+        Pass::Single,
+        ctx,
+    )?
+    .ok_or_else(invalid)
+}
+
+#[derive(PartialEq, Eq)]
+enum Pass {
+    Single,
+    Preflight,
+    Apply,
+}
+
+fn restore_checked(
+    directory: &Path,
+    index: usize,
+    destination: &Path,
+    preserve_replacement: bool,
+    approved_retention: Option<&Path>,
+    pass: Pass,
+    ctx: &mut CompareContext,
+) -> CompareResult<Option<OriginalRecoveryOutcome>> {
     require_content(ctx)?;
     let directory = canonical_directory(directory, ctx)?;
     super::super::super::super::snapshot::validate_path(destination)?;
@@ -112,10 +164,12 @@ fn restore_inner(
     disjoint(&directory, parent)?;
     let parent_before = DirectorySnapshot::capture(parent, ctx)?;
     let checkpoint_before = DirectorySnapshot::capture(&directory, ctx)?;
+    let manifest_path = directory.join("manifest.json");
+    let manifest_snapshot = FileSnapshot::capture(&manifest_path, ctx)?;
     let manifest: Manifest =
-        serde_json::from_slice(&read_state(&directory.join("manifest.json"), ctx)?)
-            .map_err(std::io::Error::other)?;
-    if manifest.schema != 1 || manifest.state != "prepared_not_executed" {
+        serde_json::from_slice(&read_state(&manifest_path, ctx)?).map_err(std::io::Error::other)?;
+    manifest_snapshot.verify(ctx)?;
+    if manifest.state != "prepared_not_executed" {
         return Err(invalid());
     }
     if manifest.entries.len() > ctx.options().limits.max_entries() {
@@ -136,6 +190,34 @@ fn restore_inner(
     {
         return Err(invalid());
     }
+    let (retention, retention_id) = if let Some(approved) = approved_retention {
+        let locations = manifest.checked_volumes(&directory, &checkpoint_before.identity, ctx)?;
+        let selected = locations
+            .get(entry.retention_volume.ok_or_else(invalid)?)
+            .ok_or_else(invalid)?;
+        let approved = canonical_directory(approved, ctx)?;
+        if approved != selected.directory
+            || DirectorySnapshot::capture(&approved, ctx)?.identity != selected.identity
+        {
+            return Err(CompareError::SnapshotChanged);
+        }
+        disjoint(&approved, parent)?;
+        (approved, &selected.identity)
+    } else {
+        if manifest.schema != 1 || manifest.volumes.is_some() || entry.retention_volume.is_some() {
+            return Err(invalid());
+        }
+        (directory.clone(), &checkpoint_before.identity)
+    };
+    let check_storage = |ctx: &CompareContext| -> CompareResult<()> {
+        manifest_snapshot.verify(ctx)?;
+        if DirectorySnapshot::capture(&directory, ctx)?.identity != checkpoint_before.identity
+            || DirectorySnapshot::capture(&retention, ctx)?.identity != *retention_id
+        {
+            return Err(CompareError::SnapshotChanged);
+        }
+        Ok(())
+    };
     let expected = entry.expected_destination.as_ref().ok_or_else(invalid)?;
     let expected_parent = entry.expected_parent.as_ref().ok_or_else(invalid)?;
     if &parent_before.identity != expected_parent {
@@ -145,13 +227,15 @@ fn restore_inner(
     if entry.backup.as_deref() != Some(backup_name.as_str()) {
         return Err(invalid());
     }
-    let retained = directory.join(format!("original-{index:08}.bin"));
+    let retained = retention.join(format!("original-{index:08}.bin"));
     let journal_path = directory.join("execution.jsonl");
     let journal_snapshot = FileSnapshot::capture(&journal_path, ctx)?;
     let journal = read_state(&journal_path, ctx)?;
     if !journal.ends_with(b"\n") {
         return Err(invalid());
     }
+    let strict = pass != Pass::Single || approved_retention.is_some();
+    let mut progress = volume::Progress::default();
     let mut intent = false;
     let mut published = None;
     let mut last = String::new();
@@ -182,6 +266,9 @@ fn restore_inner(
             | "restore_original_intent" => (),
             _ => return Err(invalid()),
         }
+        if strict {
+            progress.observe(&event, destination, &retained, published.as_ref())?;
+        }
         if event.event == "retain_original_intent" && event.path.as_deref() == Some(destination) {
             if intent
                 || event.retained.as_deref() != Some(retained.as_path())
@@ -209,7 +296,10 @@ fn restore_inner(
         }
         last = event.event;
     }
-    if !intent || matches!(last.as_str(), "completed" | "rollback_completed") {
+    if !intent
+        || matches!(last.as_str(), "completed" | "rollback_completed")
+        || (strict && !progress.interrupted())
+    {
         return Err(invalid());
     }
     // A matching original already at its destination is an idempotent no-op,
@@ -222,25 +312,36 @@ fn restore_inner(
         let snapshot = FileSnapshot::capture(destination, ctx)?;
         let actual = snapshot.fingerprint(ctx)?;
         if missing(&retained)? && actual == *expected {
-            return Ok(OriginalRecoveryOutcome::OriginalAlreadyPresent);
+            return Ok(Some(OriginalRecoveryOutcome::OriginalAlreadyPresent));
         }
         if !preserve_replacement || published.as_ref() != Some(&actual) {
             return Err(CompareError::SnapshotChanged);
         }
-        let path = directory.join(format!("recovery-replacement-{index:08}.bin"));
-        if !missing(&path)?
-            || !super::placement::same_volume(&actual.identity, &checkpoint_before.identity)
-        {
+        let path = retention.join(format!("recovery-replacement-{index:08}.bin"));
+        if !missing(&path)? || !super::placement::same_volume(&actual.identity, retention_id) {
             return Err(CompareError::SnapshotChanged);
         }
         Some((snapshot, path))
     };
-    let backup = FileSnapshot::capture(directory.join(backup_name), ctx)?.fingerprint(ctx)?;
-    if backup.bytes != expected.bytes || backup.hash != expected.hash {
+    if strict {
+        progress.check_files(
+            replacement.is_some(),
+            &retained,
+            index,
+            published.as_ref(),
+            ctx,
+        )?;
+    }
+    let backup = FileSnapshot::capture(retention.join(backup_name), ctx)?.fingerprint(ctx)?;
+    if backup.bytes != expected.bytes
+        || backup.hash != expected.hash
+        || !super::placement::same_volume(&backup.identity, retention_id)
+        || backup.identity == expected.identity
+    {
         return Err(CompareError::SnapshotChanged);
     }
     let retained_snapshot = FileSnapshot::capture(&retained, ctx)?;
-    if !super::placement::same_volume(&expected.identity, &checkpoint_before.identity)
+    if !super::placement::same_volume(&expected.identity, retention_id)
         || !super::placement::same_volume(&expected.identity, &parent_before.identity)
         || retained_snapshot.fingerprint(ctx)? != *expected
     {
@@ -259,8 +360,12 @@ fn restore_inner(
         use std::os::windows::fs::OpenOptionsExt;
         options.custom_flags(0x0020_0000);
     }
+    check_storage(ctx)?;
     let mut journal_file = options.open(&journal_path)?;
     journal_snapshot.verify_handle(&journal_file, &journal_file.metadata()?)?;
+    if pass == Pass::Preflight {
+        return Ok(None);
+    }
     if let Some((snapshot, replacement_path)) = replacement {
         append(
             &mut journal_file,
@@ -268,9 +373,8 @@ fn restore_inner(
             destination,
         )?;
         ctx.check_cancelled()?;
-        if DirectorySnapshot::capture(parent, ctx)?.identity != parent_before.identity
-            || DirectorySnapshot::capture(&directory, ctx)?.identity != checkpoint_before.identity
-        {
+        check_storage(ctx)?;
+        if DirectorySnapshot::capture(parent, ctx)?.identity != parent_before.identity {
             return Err(CompareError::SnapshotChanged);
         }
         let expected_replacement = published.as_ref().ok_or_else(invalid)?;
@@ -282,7 +386,7 @@ fn restore_inner(
         #[cfg(unix)]
         {
             File::open(parent)?.sync_all()?;
-            File::open(&directory)?.sync_all()?;
+            File::open(&retention)?.sync_all()?;
         }
         if FileSnapshot::capture(&replacement_path, ctx)?.fingerprint(ctx)? != *expected_replacement
         {
@@ -291,9 +395,8 @@ fn restore_inner(
     }
     append(&mut journal_file, "restore_original_intent", destination)?;
     ctx.check_cancelled()?;
-    if missing_target(destination, ctx)?.identity != parent_before.identity
-        || DirectorySnapshot::capture(&directory, ctx)?.identity != checkpoint_before.identity
-    {
+    check_storage(ctx)?;
+    if missing_target(destination, ctx)?.identity != parent_before.identity {
         return Err(CompareError::SnapshotChanged);
     }
     retained_snapshot.verify(ctx)?;
@@ -301,11 +404,11 @@ fn restore_inner(
     #[cfg(unix)]
     {
         File::open(parent)?.sync_all()?;
-        File::open(&directory)?.sync_all()?;
+        File::open(&retention)?.sync_all()?;
     }
     if FileSnapshot::capture(destination, ctx)?.fingerprint(ctx)? != *expected {
         return Err(CompareError::SnapshotChanged);
     }
     append(&mut journal_file, "undone", destination)?;
-    Ok(OriginalRecoveryOutcome::Restored)
+    Ok(Some(OriginalRecoveryOutcome::Restored))
 }

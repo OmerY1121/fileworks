@@ -213,8 +213,8 @@ pub fn compare_binary_files(
     require_pair_budget(&result, context)?;
     let (mut left_file, left_meta) = result.left.open_for_comparison()?;
     let (mut right_file, right_meta) = result.right.open_for_comparison()?;
-    let mut a = vec![0u8; BUFFER_SIZE];
-    let mut b = vec![0u8; BUFFER_SIZE];
+    let mut a = vec![0u8; result.left.bytes().min(BUFFER_SIZE as u64) as usize];
+    let mut b = vec![0u8; result.right.bytes().min(BUFFER_SIZE as u64) as usize];
     let mut left_hash = blake3::Hasher::new();
     let mut right_hash = blake3::Hasher::new();
     let mut ranges = Vec::new();

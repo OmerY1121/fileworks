@@ -35,6 +35,9 @@ pub(super) fn validate_path(path: &Path) -> CompareResult<()> {
 }
 
 fn open_regular(path: &Path) -> CompareResult<(File, Metadata)> {
+    if let Some(parent) = path.parent() {
+        crate::core::operations::validate_parent(parent)?;
+    }
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -131,7 +134,7 @@ impl FileSnapshot {
         self.matches_handle(&file, &metadata)?;
         let mut hasher = blake3::Hasher::new();
         let mut remaining = self.bytes;
-        let mut buffer = vec![0u8; BUFFER_SIZE];
+        let mut buffer = vec![0u8; remaining.min(BUFFER_SIZE as u64) as usize];
         while remaining > 0 {
             context.check_cancelled()?;
             let count = remaining.min(BUFFER_SIZE as u64) as usize;

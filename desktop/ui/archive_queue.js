@@ -241,7 +241,9 @@
 
                 byId("queue-empty").hidden = true;
             } catch (error) {
-                job.element?.remove();
+                const index = operationQueue.indexOf(job);
+                if (index >= 0) operationQueue.splice(index, 1);
+                job.element?.remove?.();
                 reject(error);
                 return;
             }
@@ -272,36 +274,36 @@
         job.state = "running";
         job.message = "Preparing archive operation...";
 
-        updateJob(job);
-
-        let polling = false;
-
-        const timer = setInterval(async () => {
-            if (polling || job.state !== "running") return;
-
-            polling = true;
-
-            try {
-                const progress = await explorerInvoke(
-                    "archive_studio_progress",
-                    { jobId: job.id }
-                );
-
-                if (progress && job.state === "running") {
-                    job.progress = progress;
-                    job.message = "Processing archive...";
-                    updateJob(job);
-                }
-            } catch {
-                // The final backend response remains authoritative.
-            } finally {
-                polling = false;
-            }
-        }, 250);
-
+        let timer;
         let response;
 
         try {
+            updateJob(job);
+            let polling = false;
+
+            timer = setInterval(async () => {
+                if (polling || job.state !== "running") return;
+
+                polling = true;
+
+                try {
+                    const progress = await explorerInvoke(
+                        "archive_studio_progress",
+                        { jobId: job.id }
+                    );
+
+                    if (progress && job.state === "running") {
+                        job.progress = progress;
+                        job.message = "Processing archive...";
+                        updateJob(job);
+                    }
+                } catch {
+                    // The final backend response remains authoritative.
+                } finally {
+                    polling = false;
+                }
+            }, 250);
+
             response = await explorerInvoke(
                 "archive_studio_run",
                 {
@@ -310,7 +312,9 @@
                 }
             );
 
-            if (!response || response.job_id !== job.id) {
+            if (!response || response.job_id !== job.id
+                || typeof response.ok !== "boolean"
+                || (response.ok && ["failed", "cancelled"].includes(response.progress?.status))) {
                 throw new Error("Invalid archive backend response.");
             }
 
@@ -333,7 +337,7 @@
             }
         } catch (error) {
             job.state = "incomplete";
-            job.message = String(error.message || error);
+            job.message = String(error?.message || error);
 
             response = {
                 job_id: job.id,
@@ -344,12 +348,16 @@
 
             job.progress = response.progress;
         } finally {
-            clearInterval(timer);
+            if (timer !== undefined) clearInterval(timer);
 
             // Resolve the form even if updating the queue view fails.
             settle(job, response);
 
-            updateJob(job);
+            try {
+                updateJob(job);
+            } catch {
+                // A detached view must not block the next queued operation.
+            }
 
             if (typeof loadHistory === "function"
                 && typeof activePage !== "undefined"
@@ -416,7 +424,7 @@
         } catch (error) {
             if (job.state === "running") {
                 job.cancelRequested = false;
-                job.message = String(error.message || error);
+                job.message = String(error?.message || error);
             }
 
             return false;

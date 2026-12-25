@@ -6,8 +6,18 @@ Development in progress; not approved for release.
 
 ### Changed
 
+- Skip unnecessary folder payload reads, bound comparison buffers, reuse sorted folder results and batch frontend syntax checks.
+- Reject redirected comparison inputs and duplicate CSV keys. Validate merge plans and image results, and preserve UTF-8 boundaries in previews.
+- Check archive staging identity, handle queue setup failures and reject redirected recovery paths.
+- Bind duplicate cleanup reviews to file content, check recovery and journal directories, and validate overwrite sources before hashing.
+- Recheck copy staging and move paths, reject redirected ancestors, and bind journal access to the original directory. Limit individual journal records to 8 MiB.
 - Begin safe merge execution completion with read-only retention volume selection.
-- Cross-volume execution remains blocked until per-volume retention and recovery are integrated and validated.
+- Add opt-in core execution and live rollback using a verified retention directory on each destination volume.
+- Support inspection and explicit recovery of one retained original after a multi-volume interruption. Preserve verified replacements on the target volume.
+- Stage and verify source owner, DACL and named NTFS data streams for Windows merge file copies before moving an existing target. Reject stale metadata and unsupported copies.
+- Add reviewed batch recovery for retained originals, with preflight and retry. New files and directories require separate review.
+- Pin validation and build tools to the reviewed Rust release. Add lint policy checks and a fast local validation command.
+- Native Windows validation and desktop multi-volume execution remain pending.
 
 ## 0.7.0
 

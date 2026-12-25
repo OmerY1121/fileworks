@@ -2,7 +2,7 @@
 //! Requires a trusted, quiescent local filesystem; path checks are not race-free.
 use super::super::{ApprovedMergePlan, DirectorySnapshot, PlannedMergeOperation};
 use super::MergeCheckpoint;
-use super::placement::{destination_parent_identity, same_volume, select_checkpoint};
+use super::placement::{destination_parent_identity, same_volume};
 use crate::core::compare_merge::{CompareContext, CompareError, CompareResult, FileSnapshot};
 use crate::core::identity::{FileFingerprint, FileIdentity, identity_from_handle};
 use std::fs::{self, File, OpenOptions};
@@ -16,14 +16,106 @@ enum Created {
     Original(PathBuf, PathBuf, FileFingerprint),
 }
 
+#[derive(Debug)]
+struct Receipt {
+    action: Created,
+    parent: FileIdentity,
+    operation: usize,
+}
+
+// Resolve only from the immutable, approved in-memory checkpoint. Persisted
+// paths are evidence and never supply destinations or authorize a rename.
+struct Retention<'a> {
+    central: &'a Path,
+    central_id: &'a FileIdentity,
+    directory: &'a Path,
+    identity: &'a FileIdentity,
+}
+
+impl Retention<'_> {
+    fn verify(&self, ctx: &CompareContext) -> CompareResult<()> {
+        if DirectorySnapshot::capture(self.central, ctx)?.identity != *self.central_id
+            || (self.directory != self.central
+                && DirectorySnapshot::capture(self.directory, ctx)?.identity != *self.identity)
+        {
+            return Err(CompareError::SnapshotChanged);
+        }
+        Ok(())
+    }
+}
+
+impl MergeCheckpoint {
+    /// Explicit validation API for trusted, idle local filesystems only.
+    /// Full rollback requires the live receipt. Restart recovery is per original.
+    /// Do not expose this through desktop or CLI commands.
+    pub fn execute_multi_volume_preserving_originals(
+        self,
+        ctx: &mut CompareContext,
+    ) -> CompareResult<MergeExecution> {
+        let volumes = self.volumes.as_deref().ok_or(CompareError::InvalidInput(
+            "A multi-volume checkpoint is required",
+        ))?;
+        if volumes.first().map(|v| v.directory.as_path()) != Some(self.directory()) {
+            return Err(CompareError::SnapshotChanged);
+        }
+        for volume in volumes {
+            if DirectorySnapshot::capture(&volume.directory, ctx)?.identity != volume.identity {
+                return Err(CompareError::SnapshotChanged);
+            }
+        }
+        let manifest = super::Manifest {
+            schema: 2,
+            state: "prepared_not_executed",
+            entries: &self.entries,
+            volumes: Some(volumes),
+        };
+        let stored = super::super::super::state_io::read_state(
+            &self.directory().join("manifest.json"),
+            ctx,
+        )?;
+        if stored != serde_json::to_vec(&manifest).map_err(std::io::Error::other)? {
+            return Err(CompareError::SnapshotChanged);
+        }
+        drop(stored);
+        run_checkpoint(self, true, ctx)
+    }
+
+    fn retention<'a>(
+        &'a self,
+        operation: usize,
+        central_id: &'a FileIdentity,
+    ) -> CompareResult<Retention<'a>> {
+        let central = self.directory();
+        let (directory, identity) = if let Some(volumes) = &self.volumes {
+            if volumes.first().map(|v| &v.identity) != Some(central_id) {
+                return Err(CompareError::SnapshotChanged);
+            }
+            let location = self
+                .entries
+                .get(operation)
+                .and_then(|entry| entry.retention_volume)
+                .and_then(|index| volumes.get(index))
+                .ok_or(CompareError::InvalidInput("Missing retention volume"))?;
+            (location.directory.as_path(), &location.identity)
+        } else {
+            (central, central_id)
+        };
+        Ok(Retention {
+            central,
+            central_id,
+            directory,
+            identity,
+        })
+    }
+}
+
 /// Partial outcomes are retained even if an operation or journal write fails.
 /// Recovery after a process crash is manual; the journal is not an executable plan.
 #[derive(Debug)]
 pub struct MergeExecution {
     checkpoint: MergeCheckpoint,
     journal: File,
-    created: Vec<Created>,
-    parents: Vec<FileIdentity>,
+    created: Vec<Receipt>,
     checkpoint_identity: FileIdentity,
     failure: Option<CompareError>,
 }
@@ -47,17 +139,19 @@ impl MergeExecution {
     /// Use a fresh context; an execution cancellation must not block recovery.
     /// Stop on first unsafe or failed operation. Never recursively remove anything.
     pub fn rollback(&mut self, ctx: &mut CompareContext) -> CompareResult<()> {
-        while let Some(created) = self.created.last() {
+        while let Some(receipt) = self.created.last() {
+            let created = &receipt.action;
+            let location = self
+                .checkpoint
+                .retention(receipt.operation, &self.checkpoint_identity)?;
+            location.verify(ctx)?;
             ctx.check_cancelled()?;
             let path = match created {
                 Created::File(p, _) | Created::Directory(p, _) | Created::Original(p, _, _) => p,
             };
             let parent_path = parent(path)?;
-            super::super::super::check_directory_chain(parent_path, ctx)?;
-            super::super::super::check_directory_chain(self.checkpoint.directory(), ctx)?;
-            if self.parents.last() != Some(&DirectorySnapshot::capture(parent_path, ctx)?.identity)
-                || DirectorySnapshot::capture(self.checkpoint.directory(), ctx)?.identity
-                    != self.checkpoint_identity
+            if DirectorySnapshot::capture(parent_path, ctx)?.identity != receipt.parent
+                || !same_volume(&receipt.parent, location.identity)
             {
                 return Err(CompareError::SnapshotChanged);
             }
@@ -66,10 +160,18 @@ impl MergeExecution {
                     // Preserve replacements as whole file objects: the primary data hash
                     // does not cover alternate streams, ACLs or other metadata.
                     let mut replacement_backup = None;
-                    if let Some(Created::Original(original_path, retained, original)) =
-                        self.created.iter().rev().nth(1)
+                    if let Some(Receipt {
+                        action: Created::Original(original_path, retained, original),
+                        operation,
+                        ..
+                    }) = self.created.iter().rev().nth(1)
                         && original_path == p
                     {
+                        if *operation != receipt.operation
+                            || parent(retained)? != location.directory
+                        {
+                            return Err(CompareError::SnapshotChanged);
+                        }
                         super::super::super::check_directory_chain(parent(retained)?, ctx)?;
                         if FileSnapshot::capture(retained, ctx)?.fingerprint(ctx)? != *original {
                             return Err(CompareError::SnapshotChanged);
@@ -82,11 +184,11 @@ impl MergeExecution {
                         return Err(CompareError::SnapshotChanged);
                     }
                     let backup = replacement_backup.unwrap_or_else(|| {
-                        self.checkpoint
-                            .directory()
+                        location
+                            .directory
                             .join(format!("rollback-created-{:08}.bin", self.created.len()))
                     });
-                    if !same_volume(&expected.identity, &self.checkpoint_identity) {
+                    if !same_volume(&expected.identity, location.identity) {
                         return Err(CompareError::InvalidInput(
                             "Rollback retention requires the same filesystem",
                         ));
@@ -99,11 +201,8 @@ impl MergeExecution {
                     self.journal.write_all(b"\n")?;
                     self.journal.sync_all()?;
                     ctx.check_cancelled()?;
-                    if self.parents.last()
-                        != Some(&DirectorySnapshot::capture(parent_path, ctx)?.identity)
-                        || DirectorySnapshot::capture(self.checkpoint.directory(), ctx)?.identity
-                            != self.checkpoint_identity
-                    {
+                    location.verify(ctx)?;
+                    if DirectorySnapshot::capture(parent_path, ctx)?.identity != receipt.parent {
                         return Err(CompareError::SnapshotChanged);
                     }
                     crate::core::moving::rename_no_replace(p, &backup)?;
@@ -111,16 +210,16 @@ impl MergeExecution {
                 Created::Original(p, retained, expected) => {
                     super::super::super::check_directory_chain(parent(retained)?, ctx)?;
                     require_missing(p)?;
-                    if FileSnapshot::capture(retained, ctx)?.fingerprint(ctx)? != *expected {
+                    if parent(retained)? != location.directory
+                        || !same_volume(&expected.identity, location.identity)
+                        || FileSnapshot::capture(retained, ctx)?.fingerprint(ctx)? != *expected
+                    {
                         return Err(CompareError::SnapshotChanged);
                     }
                     log(&mut self.journal, "restore_original_intent", Some(p))?;
                     ctx.check_cancelled()?;
-                    if self.parents.last()
-                        != Some(&DirectorySnapshot::capture(parent_path, ctx)?.identity)
-                        || DirectorySnapshot::capture(self.checkpoint.directory(), ctx)?.identity
-                            != self.checkpoint_identity
-                    {
+                    location.verify(ctx)?;
+                    if DirectorySnapshot::capture(parent_path, ctx)?.identity != receipt.parent {
                         return Err(CompareError::SnapshotChanged);
                     }
                     crate::core::moving::rename_no_replace(retained, p)?;
@@ -131,15 +230,20 @@ impl MergeExecution {
                     }
                     log(&mut self.journal, "undo_intent", Some(p))?;
                     ctx.check_cancelled()?;
+                    location.verify(ctx)?;
+                    if DirectorySnapshot::capture(parent_path, ctx)?.identity != receipt.parent
+                        || DirectorySnapshot::capture(p, ctx)?.identity != *expected
+                    {
+                        return Err(CompareError::SnapshotChanged);
+                    }
                     fs::remove_dir(p)?;
                 }
             }
             let path = path.clone();
             let retained_file = matches!(created, Created::File(..) | Created::Original(..));
             self.created.pop();
-            self.parents.pop();
             if retained_file {
-                sync_directory(self.checkpoint.directory())?;
+                sync_directory(location.directory)?;
             }
             sync_directory(parent(&path)?)?;
             log(&mut self.journal, "undone", Some(&path))?;
@@ -193,16 +297,26 @@ fn require_missing(path: &Path) -> CompareResult<()> {
         Ok(_) => Err(CompareError::SnapshotChanged),
     }
 }
-fn publish_file(
-    op: &PlannedMergeOperation,
+struct StagedFile {
+    file: tempfile::NamedTempFile,
+    fingerprint: FileFingerprint,
+}
+
+// Finish all fallible source copying and verification while any original is
+// still in place. Only the final no-clobber publication needs an empty target.
+fn stage_file(
+    plan: &ApprovedMergePlan,
+    index: usize,
     path: &Path,
     ctx: &mut CompareContext,
     buffer: &mut [u8],
-    journal: &mut File,
-) -> CompareResult<FileFingerprint> {
+    expected_parent: &FileIdentity,
+) -> CompareResult<StagedFile> {
+    let op = &plan.operations()[index];
     let parent_path = parent(path)?;
-    let before = DirectorySnapshot::capture(parent_path, ctx)?;
-    require_missing(path)?;
+    if &DirectorySnapshot::capture(parent_path, ctx)?.identity != expected_parent {
+        return Err(CompareError::SnapshotChanged);
+    }
     let mut staged = tempfile::Builder::new()
         .prefix(".fileworks-stage-")
         .tempfile_in(parent_path)?;
@@ -219,8 +333,17 @@ fn publish_file(
             {
                 return Err(CompareError::SnapshotChanged);
             }
-            ctx.require_read_budget(expected_source.bytes)?;
             let (mut input, metadata) = snapshot.open_for_comparison()?;
+            #[cfg(windows)]
+            super::super::windows_metadata::stage(
+                &input,
+                source,
+                &staged,
+                &plan.0.metadata[index],
+                ctx,
+                buffer,
+            )?;
+            ctx.require_read_budget(expected_source.bytes)?;
             let mut remaining = expected_source.bytes;
             let mut hasher = blake3::Hasher::new();
             while remaining != 0 {
@@ -258,16 +381,37 @@ fn publish_file(
     if verified.identity != identity || verified.bytes != bytes || verified.hash != hash {
         return Err(CompareError::SnapshotChanged);
     }
-    if DirectorySnapshot::capture(parent_path, ctx)?.identity != before.identity {
+    if &DirectorySnapshot::capture(parent_path, ctx)?.identity != expected_parent {
         return Err(CompareError::SnapshotChanged);
     }
     ctx.check_cancelled()?;
+    Ok(StagedFile {
+        file: staged,
+        fingerprint: verified,
+    })
+}
+
+fn publish_file(
+    staged: StagedFile,
+    path: &Path,
+    ctx: &mut CompareContext,
+    journal: &mut File,
+    location: &Retention<'_>,
+    expected_parent: &FileIdentity,
+) -> CompareResult<FileFingerprint> {
+    let parent_path = parent(path)?;
+    let before = DirectorySnapshot::capture(parent_path, ctx)?;
+    if &before.identity != expected_parent {
+        return Err(CompareError::SnapshotChanged);
+    }
     require_missing(path)?;
-    let fingerprint = FileFingerprint {
-        identity,
-        bytes,
-        hash,
-    };
+    let StagedFile {
+        file: staged,
+        fingerprint,
+    } = staged;
+    if identity_from_handle(staged.as_file())? != fingerprint.identity {
+        return Err(CompareError::SnapshotChanged);
+    }
     // Persist identity before publication: a crash can happen before the receipt
     // is recorded. This record alone never authorizes deletion.
     serde_json::to_writer(
@@ -285,6 +429,7 @@ fn publish_file(
         return Err(CompareError::SnapshotChanged);
     }
     require_missing(path)?;
+    location.verify(ctx)?;
     let _file = staged.persist_noclobber(path).map_err(|e| e.error)?;
     Ok(fingerprint)
 }
@@ -334,6 +479,14 @@ fn execute_inner(
             "Multi-volume execution is not supported yet",
         ));
     }
+    run_checkpoint(checkpoint, preserve_originals, ctx)
+}
+
+fn run_checkpoint(
+    checkpoint: MergeCheckpoint,
+    preserve_originals: bool,
+    ctx: &mut CompareContext,
+) -> CompareResult<MergeExecution> {
     checkpoint.plan().revalidate(ctx)?;
     super::super::super::check_directory_chain(checkpoint.directory(), ctx)?;
     let directory = DirectorySnapshot::capture(checkpoint.directory(), ctx)?;
@@ -347,10 +500,13 @@ fn execute_inner(
                 | PlannedMergeOperation::DeleteFile { destination, .. } => destination,
             };
             // Each destination needs a same-volume retention location before any writes.
-            // The current executor still has exactly one checkpoint; the selector
-            // prepares the multi-volume mapping without enabling unsafe execution.
             let identity = destination_parent_identity(destination, ctx)?;
-            select_checkpoint(&identity, std::slice::from_ref(&directory.identity))?;
+            let location = checkpoint.retention(i, &directory.identity)?;
+            if !same_volume(&identity, location.identity) {
+                return Err(CompareError::InvalidInput(
+                    "Rollback retention requires the same filesystem for every destination",
+                ));
+            }
             if let Some(expected) = expected_original(op) {
                 let entry = checkpoint
                     .entries
@@ -368,23 +524,28 @@ fn execute_inner(
                 {
                     return Err(CompareError::SnapshotChanged);
                 }
-                if !same_volume(&expected.identity, &directory.identity) {
+                if !same_volume(&expected.identity, location.identity) {
                     return Err(CompareError::InvalidInput(
                         "Original retention requires the same filesystem",
                     ));
                 }
-                require_missing(&checkpoint.directory().join(format!("original-{i:08}.bin")))?;
+                require_missing(&location.directory.join(format!("original-{i:08}.bin")))?;
                 let backup = checkpoint
                     .backup_path(i)
                     .ok_or(CompareError::InvalidInput("Missing backup"))?;
                 let verified = FileSnapshot::capture(backup, ctx)?.fingerprint(ctx)?;
-                if verified.bytes != expected.bytes || verified.hash != expected.hash {
+                if !same_volume(&verified.identity, location.identity)
+                    || verified.bytes != expected.bytes
+                    || verified.hash != expected.hash
+                {
                     return Err(CompareError::SnapshotChanged);
                 }
             }
         }
     }
-    super::super::super::check_directory_chain(checkpoint.directory(), ctx)?;
+    if DirectorySnapshot::capture(checkpoint.directory(), ctx)?.identity != directory.identity {
+        return Err(CompareError::SnapshotChanged);
+    }
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -396,7 +557,6 @@ fn execute_inner(
     log(&mut journal, "started", None)?;
     sync_directory(checkpoint.directory())?;
     let mut created = Vec::new();
-    let mut parents = Vec::new();
     let mut buffer = vec![0u8; 64 * 1024];
     let result = (|| -> CompareResult<()> {
         let operations = checkpoint.plan().operations();
@@ -418,14 +578,28 @@ fn execute_inner(
             };
             super::super::super::check_directory_chain(parent(destination)?, ctx)?;
             let operation_parent = DirectorySnapshot::capture(parent(destination)?, ctx)?.identity;
-            if !same_volume(&operation_parent, &directory.identity) {
+            let location = checkpoint.retention(i, &directory.identity)?;
+            location.verify(ctx)?;
+            if !same_volume(&operation_parent, location.identity) {
                 return Err(CompareError::InvalidInput("Destination filesystem changed"));
             }
-            if DirectorySnapshot::capture(checkpoint.directory(), ctx)?.identity
-                != directory.identity
-            {
-                return Err(CompareError::SnapshotChanged);
-            }
+            let staged = match op {
+                PlannedMergeOperation::CopyFile { .. }
+                | PlannedMergeOperation::WriteNewUtf8 { .. } => {
+                    if expected_original(op).is_none() {
+                        require_missing(destination)?;
+                    }
+                    Some(stage_file(
+                        checkpoint.plan(),
+                        i,
+                        destination,
+                        ctx,
+                        &mut buffer,
+                        &operation_parent,
+                    )?)
+                }
+                _ => None,
+            };
             if let Some(expected) = expected_original(op) {
                 if !preserve_originals {
                     return Err(CompareError::InvalidInput(
@@ -447,7 +621,7 @@ fn execute_inner(
                 {
                     return Err(CompareError::SnapshotChanged);
                 }
-                let retained = checkpoint.directory().join(format!("original-{i:08}.bin"));
+                let retained = location.directory.join(format!("original-{i:08}.bin"));
                 require_missing(&retained)?;
                 // Intent contains both paths before the atomic no-replace move.
                 serde_json::to_writer(&mut journal, &serde_json::json!({"event": "retain_original_intent", "path": destination, "retained": retained, "expected": expected}))
@@ -457,20 +631,22 @@ fn execute_inner(
                 ctx.check_cancelled()?;
                 if &DirectorySnapshot::capture(parent(destination)?, ctx)?.identity
                     != expected_parent
-                    || DirectorySnapshot::capture(checkpoint.directory(), ctx)?.identity
-                        != directory.identity
                 {
                     return Err(CompareError::SnapshotChanged);
                 }
+                location.verify(ctx)?;
                 crate::core::moving::rename_no_replace(destination, &retained)?;
-                created.push(Created::Original(
-                    destination.clone(),
-                    retained.clone(),
-                    expected.clone(),
-                ));
-                parents.push(operation_parent.clone());
+                created.push(Receipt {
+                    action: Created::Original(
+                        destination.clone(),
+                        retained.clone(),
+                        expected.clone(),
+                    ),
+                    parent: operation_parent.clone(),
+                    operation: i,
+                });
                 sync_directory(parent(destination)?)?;
-                sync_directory(checkpoint.directory())?;
+                sync_directory(location.directory)?;
                 if FileSnapshot::capture(&retained, ctx)?.fingerprint(ctx)? != *expected {
                     return Err(CompareError::SnapshotChanged);
                 }
@@ -482,13 +658,11 @@ fn execute_inner(
             require_missing(destination)?;
             log(&mut journal, "intent", Some(destination))?;
             ctx.check_cancelled()?;
-            if DirectorySnapshot::capture(parent(destination)?, ctx)?.identity != operation_parent
-                || DirectorySnapshot::capture(checkpoint.directory(), ctx)?.identity
-                    != directory.identity
-            {
+            location.verify(ctx)?;
+            if DirectorySnapshot::capture(parent(destination)?, ctx)?.identity != operation_parent {
                 return Err(CompareError::SnapshotChanged);
             }
-            match op {
+            let action = match op {
                 PlannedMergeOperation::CreateDirectory { .. } => {
                     fs::create_dir(destination)?;
                     // If capture fails, the unmatched intent remains for manual recovery.
@@ -498,16 +672,26 @@ fn execute_inner(
                     );
                     let identity =
                         DirectorySnapshot::capture(destination, &receipt_context)?.identity;
-                    created.push(Created::Directory(destination.clone(), identity));
-                    parents.push(operation_parent);
+                    Created::Directory(destination.clone(), identity)
                 }
                 _ => {
-                    let fingerprint =
-                        publish_file(op, destination, ctx, &mut buffer, &mut journal)?;
-                    created.push(Created::File(destination.clone(), fingerprint));
-                    parents.push(operation_parent);
+                    let staged = staged.ok_or(CompareError::InvalidInput("Missing staged file"))?;
+                    let fingerprint = publish_file(
+                        staged,
+                        destination,
+                        ctx,
+                        &mut journal,
+                        &location,
+                        &operation_parent,
+                    )?;
+                    Created::File(destination.clone(), fingerprint)
                 }
-            }
+            };
+            created.push(Receipt {
+                action,
+                parent: operation_parent,
+                operation: i,
+            });
             sync_directory(parent(destination)?)?;
             log(&mut journal, "created", Some(destination))?;
         }
@@ -522,7 +706,6 @@ fn execute_inner(
         checkpoint,
         journal,
         created,
-        parents,
         checkpoint_identity: directory.identity,
         failure,
     })

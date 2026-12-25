@@ -81,15 +81,21 @@ pub fn plan_overwrite(
         return Err(invalid("Backup must be in the destination directory"));
     }
 
+    // Validate both paths before hashing or starting a journal operation.
+    let source_plan = plan_copy(&source, &backup)?;
+    let backup_move = required_move(&destination, &backup)?;
     let source_fingerprint = fingerprint_file(&source)?;
+    if source_plan.source_identity != source_fingerprint.identity
+        || source_plan.bytes != source_fingerprint.bytes
+    {
+        return Err(invalid("Overwrite source changed during planning"));
+    }
 
     let destination_fingerprint = fingerprint_file(&destination)?;
 
     if source_fingerprint.identity == destination_fingerprint.identity {
         return Err(invalid("Source and destination refer to the same file"));
     }
-
-    let backup_move = required_move(&destination, &backup)?;
 
     if backup_move.identity() != &destination_fingerprint.identity {
         return Err(invalid("Destination identity changed during planning"));

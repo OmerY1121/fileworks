@@ -44,7 +44,7 @@ fn is_link(metadata: &fs::Metadata) -> bool {
     }
 }
 
-fn inspect_path(path: &Path) -> ArchivePathState {
+pub(super) fn inspect_path(path: &Path) -> ArchivePathState {
     if !path.is_absolute() {
         return ArchivePathState::Unavailable {
             reason: "Absolute path required".into(),
