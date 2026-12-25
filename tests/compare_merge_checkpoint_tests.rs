@@ -99,6 +99,37 @@ fn checkpoint_inside_plan_root_rejected() {
     assert_eq!(fs::read_dir(&f.b).unwrap().count(), 1);
 }
 #[test]
+fn missing_source_rejected_without_changing_original() {
+    let f = Fixture::new();
+    let plan = f.replacement();
+    fs::remove_file(f.a.join("x")).unwrap();
+    assert!(prepare_merge_checkpoint(plan, &f.checkpoints, &mut context()).is_err());
+    assert_eq!(fs::read(f.b.join("x")).unwrap(), b"original");
+    assert_eq!(fs::read_dir(&f.checkpoints).unwrap().count(), 0);
+}
+
+#[test]
+fn destination_name_collision_preserves_unreviewed_file() {
+    let f = Fixture::new();
+    fs::write(f.a.join("new"), b"planned").unwrap();
+    let plan = f.plan();
+    fs::write(f.b.join("new"), b"unreviewed").unwrap();
+    assert!(prepare_merge_checkpoint(plan, &f.checkpoints, &mut context()).is_err());
+    assert_eq!(fs::read(f.b.join("new")).unwrap(), b"unreviewed");
+    assert_eq!(fs::read_dir(&f.checkpoints).unwrap().count(), 0);
+}
+
+#[test]
+fn missing_destination_directory_rejects_plan_without_recreating_it() {
+    let f = Fixture::new();
+    fs::write(f.a.join("new"), b"planned").unwrap();
+    let plan = f.plan();
+    fs::remove_dir(&f.b).unwrap();
+    assert!(prepare_merge_checkpoint(plan, &f.checkpoints, &mut context()).is_err());
+    assert!(!f.b.exists());
+    assert_eq!(fs::read_dir(&f.checkpoints).unwrap().count(), 0);
+}
+#[test]
 fn deletion_preimage_preserved() {
     let f = Fixture::new();
     fs::write(f.a.join("x"), b"same").unwrap();

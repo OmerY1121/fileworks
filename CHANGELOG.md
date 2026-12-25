@@ -6,6 +6,8 @@ Development in progress; not approved for release.
 
 ### Changed
 
+- Add checkpoint regressions for missing sources, missing destination roots and unreviewed destination collisions.
+- Reconcile metadata disclosures and current release documentation with the implemented Core APIs.
 - Skip unnecessary folder payload reads, bound comparison buffers, reuse sorted folder results and batch frontend syntax checks.
 - Reject redirected comparison inputs and duplicate CSV keys. Validate merge plans and image results, and preserve UTF-8 boundaries in previews.
 - Check archive staging identity, handle queue setup failures and reject redirected recovery paths.

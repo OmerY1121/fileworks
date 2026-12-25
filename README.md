@@ -79,10 +79,16 @@ Compare files, binary content, folders, renames, text, JSON, CSV and images.
 Review three-way text merge, multi-source merge and folder synchronization plans.
 The development desktop execution path also permits explicitly approved replacement
 and baseline-based file deletion, retaining originals on the checkpoint filesystem.
-New copies contain primary file contents only; source ACLs and ADS are not cloned. Persistent baselines, checkpoints
+On Windows, merge file copies stage and verify source owner, DACL and supported
+named NTFS data streams before publication. Unsupported metadata copies fail
+closed; this is not a complete clone of all filesystem metadata and still needs
+native Windows validation. Persistent baselines, checkpoints
 and explicit single-original recovery are available subject to their validation
 limits. Live rollback retains verified created file objects in the checkpoint
-rather than unlinking them; cross-volume retention is refused. This development
+rather than unlinking them. Desktop cross-volume retention remains refused.
+An opt-in Core API provides per-volume retention, live rollback and explicit
+single-original or reviewed batch recovery. It requires trusted, idle filesystems
+and is not exposed through desktop commands. This development
 candidate is not approved for public beta.
 
 The static product website is in `website/`.
