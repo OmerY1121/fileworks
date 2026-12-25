@@ -80,6 +80,7 @@ function setup(autoMount = false) {
         }
     });
 
+    vm.runInContext(fs.readFileSync(path.join(ui, "icons.js"), "utf8"), context);
     vm.runInContext(source, context);
 
     return {

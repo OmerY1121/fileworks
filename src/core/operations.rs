@@ -11,7 +11,7 @@ pub struct CopyPlan {
     pub bytes: u64,
 }
 
-pub(super) fn validate_parent(path: &Path) -> io::Result<()> {
+pub(crate) fn validate_parent(path: &Path) -> io::Result<()> {
     for ancestor in path.ancestors().filter(|p| !p.as_os_str().is_empty()) {
         #[cfg(windows)]
         if matches!(
@@ -84,7 +84,7 @@ fn check_name(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn validate_destination(path: &Path) -> io::Result<()> {
+pub(crate) fn validate_destination(path: &Path) -> io::Result<()> {
     check_name(path)?;
     if path.file_name().is_none() {
         return Err(io::Error::new(
@@ -227,7 +227,22 @@ pub fn execute_copy(plan: &CopyPlan) -> io::Result<CopyResult> {
 pub fn execute_copy_with_progress(
     plan: &CopyPlan,
     cancel: &std::sync::atomic::AtomicBool,
+    on_progress: impl FnMut(CopyProgress),
+) -> io::Result<CopyResult> {
+    execute_copy_checked(plan, cancel, on_progress, None)
+}
+
+#[derive(Debug)]
+pub(crate) struct CopyExpectation {
+    pub hash: String,
+    pub destination_parent: super::identity::FileIdentity,
+}
+
+pub(crate) fn execute_copy_checked(
+    plan: &CopyPlan,
+    cancel: &std::sync::atomic::AtomicBool,
     mut on_progress: impl FnMut(CopyProgress),
+    expected: Option<&CopyExpectation>,
 ) -> io::Result<CopyResult> {
     use super::hashing::{BUFFER_SIZE, HashAlgorithm, hash_snapshot};
     use std::io::{Read, Seek, SeekFrom, Write};
@@ -261,6 +276,11 @@ pub fn execute_copy_with_progress(
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Missing destination parent"))?;
 
     let parent_id = super::directory_move::directory_identity(parent)?;
+    if expected.is_some_and(|value| value.destination_parent != parent_id) {
+        return Err(io::Error::other(
+            "Approved copy destination directory changed",
+        ));
+    }
     let start = Instant::now();
 
     let mut report = |phase: CopyPhase, bytes: u64| {
@@ -373,6 +393,9 @@ pub fn execute_copy_with_progress(
                 io::ErrorKind::InvalidData,
                 "Copy verification failed",
             ));
+        }
+        if expected.is_some_and(|value| value.hash != copied_hash) {
+            return Err(io::Error::other("Approved copy source content changed"));
         }
 
         check_cancel(cancel)?;

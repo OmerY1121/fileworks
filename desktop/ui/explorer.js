@@ -247,7 +247,7 @@ class ExplorerPanel {
             name.className = "file-name";
 
             name.innerHTML = icon(
-                entry.kind === "directory" ? "folder" : "files"
+                entry.kind === "directory" ? "folder" : "file"
             );
 
             const label = document.createElement("span");

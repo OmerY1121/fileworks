@@ -5,10 +5,14 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1">
     <title>FileWorks</title>
+    <link rel="icon" href="fileworks-mark.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="archive_studio.css">
     <link rel="stylesheet" href="storage_studio.css">
     <link rel="stylesheet" href="compare_studio.css">
+    <link rel="stylesheet" href="fileflow.css">
+    <script src="icons.js" defer></script>
+    <script src="fileflow.js" defer></script>
     <script src="compare_studio.js" defer></script>
     <script src="archive_studio.js" defer></script>
     <script src="archive_progress.js" defer></script>
@@ -37,30 +41,38 @@
     <script src="path_pickers.js" defer></script>
 </head>
 <body>
+    <svg class="icon-palette" width="0" height="0" aria-hidden="true">
+        <defs>
+            <linearGradient id="fw-paper" x2="0" y2="100%"><stop stop-color="#fff9e8"/><stop offset="1" stop-color="#c1d0d2"/></linearGradient>
+            <linearGradient id="fw-brass" x2="0" y2="100%"><stop stop-color="#fff0a6"/><stop offset=".43" stop-color="#e9b951"/><stop offset="1" stop-color="#b37b36"/></linearGradient>
+            <linearGradient id="fw-blue" x2="0" y2="100%"><stop stop-color="#bcdef2"/><stop offset=".48" stop-color="#6498bc"/><stop offset="1" stop-color="#3f6382"/></linearGradient>
+            <linearGradient id="fw-rust" x2="0" y2="100%"><stop stop-color="#efb080"/><stop offset=".55" stop-color="#c86f52"/><stop offset="1" stop-color="#914331"/></linearGradient>
+            <linearGradient id="fw-green" x2="0" y2="100%"><stop stop-color="#c6e5a5"/><stop offset=".52" stop-color="#7bac76"/><stop offset="1" stop-color="#4b7969"/></linearGradient>
+            <linearGradient id="fw-steel" x2="0" y2="100%"><stop stop-color="#e1edf0"/><stop offset=".5" stop-color="#a2b5bc"/><stop offset="1" stop-color="#697f8a"/></linearGradient>
+        </defs>
+    </svg>
     <a class="workspace-skip" href="#page-title">Skip to workspace</a>
     <div class="app-shell">
         <aside class="sidebar">
             <div class="brand">
-                <div class="brand-icon" data-icon="folder"></div>
+                <img class="brand-icon" src="fileworks-mark.png" width="43" height="43" alt="">
                 <div>
                     <strong>FileWorks</strong>
-                    <small>Desktop workspace</small>
                 </div>
             </div>
 
-            <div class="section-label">WORKSPACE</div>
             <nav id="navigation" aria-label="Workspace"></nav>
 
             <div class="sidebar-footer">
-                <span id="version">v0.7.1</span>
+                <span id="version">v0.8.0</span>
                 <small id="connection">Connecting...</small>
             </div>
         </aside>
 
         <main class="workspace">
             <header class="topbar">
-                <div>
-                    <div class="eyebrow">WORKSPACE</div>
+                <div class="page-caption">
+                    <span id="page-icon" data-icon="folder" aria-hidden="true"></span>
                     <h1 id="page-title" tabindex="-1">File Explorer</h1>
                 </div>
 
@@ -73,14 +85,6 @@
 
 
     <section id="explorer-view">
-        <div class="toolbar">
-            <button id="dual-toggle"
-                    aria-pressed="false">
-                <span data-icon="columns"></span>
-                <span>Dual pane</span>
-            </button>
-        </div>
-
         <div class="toolbar actions">
             <button disabled data-file-operation="copy">
                 <span data-icon="copy"></span> Copy
@@ -96,6 +100,10 @@
             </button>
             <button id="trash-button" disabled>
                 <span data-icon="trash"></span> Trash
+            </button>
+            <button id="dual-toggle" aria-pressed="false">
+                <span data-icon="columns"></span>
+                <span>Dual pane</span>
             </button>
         </div>
 
@@ -280,6 +288,67 @@
 
 <section id="compare-studio-view" class="tool-view" aria-label="Compare &amp; Merge Studio" hidden></section>
 
+<section id="fileflow-view" class="tool-view" aria-label="FileFlow Automation" hidden>
+    <fieldset id="fileflow-editor" class="tool-card fileflow-panel">
+        <legend>Workflow builder</legend>
+        <label for="fileflow-name">Workflow name</label>
+        <input id="fileflow-name" maxlength="1024" value="Untitled workflow">
+        <label for="fileflow-trigger">Trigger</label>
+        <select id="fileflow-trigger"></select>
+        <div id="fileflow-trigger-fields" class="fileflow-fields"></div>
+        <div class="fileflow-builder">
+            <section aria-labelledby="fileflow-filters-label">
+                <h2 id="fileflow-filters-label">Conditions</h2>
+                <p>All conditions must match.</p>
+                <div class="fileflow-controls">
+                    <select id="fileflow-conditions-kind" aria-label="Condition type"></select>
+                    <button type="button" id="fileflow-conditions-add">Add condition</button>
+                </div>
+                <ol id="fileflow-conditions"></ol>
+            </section>
+            <section aria-labelledby="fileflow-actions-label">
+                <h2 id="fileflow-actions-label">Actions</h2>
+                <p>Drag to reorder, or use the move buttons.</p>
+                <div class="fileflow-controls">
+                    <select id="fileflow-actions-kind" aria-label="Action type"></select>
+                    <button type="button" id="fileflow-actions-add">Add action</button>
+                </div>
+                <ol id="fileflow-actions"></ol>
+            </section>
+        </div>
+        <label for="fileflow-source">Preview input relative to the source folder</label>
+        <input id="fileflow-source" maxlength="1024" placeholder="incoming/report.csv">
+        <div class="fileflow-controls">
+            <button type="button" class="primary-button" id="fileflow-preview">Preview workflow</button>
+            <button type="button" id="fileflow-wait" hidden>Wait for trigger</button>
+        </div>
+    </fieldset>
+    <fieldset id="fileflow-library" class="tool-card fileflow-panel">
+        <legend>Local library</legend>
+        <label for="fileflow-record">Record ID</label>
+        <input id="fileflow-record" maxlength="64" placeholder="weekly-reports">
+        <label><input id="fileflow-template" type="checkbox"> Store as a template</label>
+        <div class="fileflow-controls">
+            <button type="button" id="fileflow-save">Save new record</button>
+            <button type="button" id="fileflow-load">Load record</button>
+            <button type="button" id="fileflow-export">Export JSON</button>
+        </div>
+        <label for="fileflow-import">Import workflow JSON</label>
+        <input id="fileflow-import" type="file" accept=".json,application/json">
+    </fieldset>
+    <p id="fileflow-status" role="status"></p>
+    <button type="button" id="fileflow-cancel" hidden>Cancel preview</button>
+    <section class="tool-card fileflow-panel">
+        <h2>Preview review</h2>
+        <p>Preview checks the selected folders. Wait for trigger observes a folder or timer for up to 60 seconds. File-changing execution is unavailable.</p>
+        <ol id="fileflow-review"></ol>
+        <details>
+            <summary>Preview history for this session</summary>
+            <ul id="fileflow-history"></ul>
+        </details>
+    </section>
+</section>
+
 <section id="duplicates-view" class="tool-view" hidden>
     <form id="duplicates-form" class="tool-card">
         <h2>Duplicate finder</h2>
@@ -347,8 +416,6 @@
             </button>
         </div>
 
-        <p>Review recorded file operations.</p>
-
         <label for="history-search">Search operations</label>
         <input id="history-search" type="search"
                placeholder="Search by path, ID or status">
@@ -365,8 +432,8 @@
     <form id="recovery-form" class="tool-card">
         <h2>Operation Recovery</h2>
 
-        <p>Select an operation from History to inspect
-           or recover it.</p>
+        <button id="browse-recovery-operations" class="path-picker"
+                type="button">Browse operations</button>
 
         <label for="recovery-id">Operation ID</label>
         <input id="recovery-id" readonly>
@@ -506,7 +573,7 @@
 
     <div class="settings-card">
         <h2>About FileWorks</h2>
-        <p>Version 0.7.1</p>
+        <p>Version 0.8.0</p>
         <p>Local-first file management and automation.</p>
         <p>Development release. Use test files until platform validation is complete.</p>
     </div>

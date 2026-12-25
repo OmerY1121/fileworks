@@ -273,6 +273,7 @@ test("supports checksum verification and SHA-256 inspection", async ({ page }) =
 
 test("renders X-Ray findings without claiming antivirus verification", async ({ page }) => {
     const { panel } = await setup(page, "Archive X-Ray", {
+        selections: [archive],
         responses: {
             xray: {
                 data: {
@@ -293,7 +294,9 @@ test("renders X-Ray findings without claiming antivirus verification", async ({ 
         }
     });
 
-    await panel.getByLabel("Source archive").fill(archive);
+    await panel.getByRole("button", { name: "Browse", exact: true }).click();
+    await expect(panel.getByLabel("Source archive")).toHaveValue(archive);
+    expect(await panel.getByLabel("Source archive").evaluate(input => input.previousElementSibling?.textContent)).toBe("Browse");
 
     await panel.getByLabel(
         "Verify archive checksums where supported"

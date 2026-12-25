@@ -9,6 +9,11 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            fileflow::fileflow_save_definition,
+            fileflow::fileflow_load_definition,
+            fileflow::fileflow_validate_definition,
+            fileflow::fileflow_preview,
+            fileflow::fileflow_cancel_preview,
             archive_studio::archive_studio_run,
             archive_studio::archive_studio_progress,
             archive_studio::archive_studio_cancel,
@@ -104,6 +109,7 @@ mod tools;
 
 mod progress;
 
+mod fileflow;
 mod history;
 
 mod recycle;

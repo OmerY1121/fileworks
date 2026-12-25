@@ -52,7 +52,7 @@
             try { busy=true; refresh(); const result=await (save?dialog.save({title:label}):dialog.open({title:label,directory,multiple:false})); if(typeof result==="string") input.value=result; }
             catch(e){status.textContent=String(e);} finally{busy=false;refresh();}
         });
-        pick.setAttribute("aria-label","Browse "+label); pick.dataset.requiresPicker=save?"save":"open"; row.append(pick); return input;
+        pick.setAttribute("aria-label","Browse "+label); pick.dataset.requiresPicker=save?"save":"open"; pick.className="path-picker"; row.prepend(pick); return input;
     }
     function val(key) { return fields[key]?.value ?? ""; }
     function required(key) { const v=val(key); if(!v.trim()) throw new Error("Fill in "+fields[key].getAttribute("aria-label")); return v; }

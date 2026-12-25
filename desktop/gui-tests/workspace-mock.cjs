@@ -44,7 +44,7 @@ async function installWorkspaceMock(page, selections = []) {
                             return false;
 
                         case "app_version":
-                            return "0.7.1";
+                            return "0.8.0";
 
                         case "home_directory":
                             return home;

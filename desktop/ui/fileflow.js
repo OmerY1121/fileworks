@@ -1,0 +1,353 @@
+"use strict";
+
+(() => {
+    const get = id => document.getElementById(`fileflow-${id}`);
+    const limit = 1024 * 1024;
+    const definitions = {
+        trigger: {
+            manual: ["Manual"],
+            file_created: ["File created", ["folder", "Watch folder"]],
+            file_modified: ["File modified", ["folder", "Watch folder"]],
+            usb_connected: ["USB connected", ["volume_label", "Volume label"]],
+            interval: ["Interval", ["seconds", "Seconds", 1, 4294967295]]
+        },
+        conditions: {
+            extension: ["Extension", ["value", "Extension without dot"]],
+            name_contains: ["Name contains", ["value", "Text"]],
+            path_prefix: ["Path prefix", ["path", "Relative path"]],
+            size: ["File size", ["min_bytes", "Minimum bytes", 0], ["max_bytes", "Maximum bytes", 0]],
+            modified_after: ["Modified after", ["unix_seconds", "Unix timestamp in seconds", 0]]
+        },
+        actions: {
+            copy: ["Copy", ["destination", "Relative destination"]],
+            move: ["Move", ["destination", "Relative destination"]],
+            rename: ["Rename", ["destination", "Relative destination"]],
+            zip: ["ZIP", ["destination", "Relative .zip destination"]],
+            hash: ["Hash"],
+            compare: ["Compare", ["other", "Relative comparison file"]],
+            sync: ["Preview one-way sync", ["destination", "Relative destination folder"]]
+        }
+    };
+    let draft = { name: get("name").value, trigger: { kind: "manual" }, conditions: [], actions: [] };
+    let dragged;
+    let busy = false;
+    let activePreview;
+    let lastId = 0;
+
+    const message = text => { get("status").textContent = text; };
+    function clearReview() { get("review").replaceChildren(); }
+    function invoke(command, args) {
+        const core = globalThis.__TAURI__?.core;
+        if (!core) throw new Error("Open the FileWorks desktop app for this action.");
+        return core.invoke(command, args);
+    }
+    function errorText(error) { return error instanceof Error ? error.message : String(error); }
+    function element(tag, text) {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+    function button(label, onClick) {
+        const node = element("button", label);
+        node.type = "button";
+        node.addEventListener("click", onClick);
+        return node;
+    }
+    function specs(group, kind) {
+        if (!Object.hasOwn(definitions[group], kind)) throw new Error("Unknown FileFlow block.");
+        return definitions[group][kind];
+    }
+    function newBlock(group, kind) {
+        const [, ...fields] = specs(group, kind);
+        return { kind, ...Object.fromEntries(fields.map(([key, , min]) => [key, min ?? ""])) };
+    }
+    function initializeOptions(select, group) {
+        for (const [kind, [title]] of Object.entries(definitions[group])) {
+            const option = element("option", title);
+            option.value = kind;
+            select.append(option);
+        }
+    }
+    function renderFields(group, block, container) {
+        const [, ...fields] = specs(group, block.kind);
+        container.replaceChildren();
+        for (const [key, title, min, max = Number.MAX_SAFE_INTEGER] of fields) {
+            const label = element("label", title);
+            const input = element("input");
+            input.value = block[key];
+            input.required = true;
+            if (min !== undefined) {
+                input.type = "number";
+                input.min = min;
+                input.max = max;
+                input.step = 1;
+            } else {
+                input.maxLength = 1024;
+            }
+            input.addEventListener("input", () => {
+                block[key] = min === undefined ? input.value : input.valueAsNumber;
+                clearReview();
+            });
+            label.append(input);
+            container.append(label);
+        }
+    }
+    function move(group, from, to, focus) {
+        if (busy || from === to || to < 0 || to >= draft[group].length) return;
+        const [block] = draft[group].splice(from, 1);
+        draft[group].splice(to, 0, block);
+        clearReview();
+        renderList(group);
+        if (focus) {
+            const row = get(group).children[to];
+            (row.querySelector(`button[data-move="${focus}"]:not(:disabled)`) ?? row.querySelector("button")).focus();
+        }
+    }
+    function renderList(group) {
+        const list = get(group);
+        list.replaceChildren();
+        draft[group].forEach((block, index) => {
+            const [title] = specs(group, block.kind);
+            const row = element("li");
+            row.className = "fileflow-block";
+            row.setAttribute("aria-label", `${title} block ${index + 1}`);
+            const handle = element("strong", title);
+            handle.draggable = true;
+            handle.addEventListener("dragstart", event => {
+                if (busy) { event.preventDefault(); return; }
+                dragged = { group, index };
+                event.dataTransfer.setData("text/plain", title);
+                event.dataTransfer.effectAllowed = "move";
+            });
+            handle.addEventListener("dragend", () => { dragged = undefined; });
+            row.addEventListener("dragover", event => {
+                if (dragged?.group === group) event.preventDefault();
+            });
+            row.addEventListener("drop", event => {
+                if (dragged?.group !== group) return;
+                event.preventDefault();
+                move(group, dragged.index, index);
+                dragged = undefined;
+            });
+            const fields = element("div");
+            fields.className = "fileflow-fields";
+            renderFields(group, block, fields);
+            const controls = element("div");
+            controls.className = "fileflow-controls";
+            const up = button("Move up", () => move(group, index, index - 1, "up"));
+            const down = button("Move down", () => move(group, index, index + 1, "down"));
+            up.dataset.move = "up";
+            down.dataset.move = "down";
+            up.disabled = index === 0;
+            down.disabled = index + 1 === draft[group].length;
+            const remove = button("Remove", () => {
+                draft[group].splice(index, 1);
+                clearReview();
+                renderList(group);
+                get(`${group}-add`).focus();
+            });
+            controls.append(up, down, remove);
+            row.append(handle, fields, controls);
+            list.append(row);
+        });
+        get(`${group}-add`).disabled = draft[group].length >= 64;
+    }
+    function render() {
+        get("name").value = draft.name;
+        get("trigger").value = draft.trigger.kind;
+        renderFields("trigger", draft.trigger, get("trigger-fields"));
+        updateTriggerControls();
+        renderList("conditions");
+        renderList("actions");
+        clearReview();
+    }
+    function updateTriggerControls() {
+        get("wait").hidden = !["file_created", "file_modified", "interval"].includes(draft.trigger.kind);
+    }
+    function shape(object, keys) {
+        if (!object || typeof object !== "object" || Array.isArray(object)
+            || Object.keys(object).length !== keys.length
+            || keys.some(key => !Object.hasOwn(object, key))) {
+            throw new Error("Unexpected fields in the FileFlow document.");
+        }
+    }
+    function text(value) {
+        if (typeof value !== "string" || !value.trim() || /\p{Cc}/u.test(value)
+            || new TextEncoder().encode(value).length > 1024) {
+            throw new Error("Fill in each text field using 1–1024 UTF-8 bytes.");
+        }
+    }
+    function checkBlock(group, block) {
+        if (typeof block?.kind !== "string") throw new Error("Missing FileFlow block type.");
+        const [, ...fields] = specs(group, block.kind);
+        shape(block, ["kind", ...fields.map(([key]) => key)]);
+        for (const [key, title, min, max = Number.MAX_SAFE_INTEGER] of fields) {
+            if (min === undefined) text(block[key]);
+            else if (!Number.isSafeInteger(block[key]) || block[key] < min || block[key] > max) {
+                throw new Error(`${title} is outside the supported whole-number range.`);
+            }
+        }
+        if (block.kind === "size" && block.min_bytes > block.max_bytes) {
+            throw new Error("Minimum bytes must not exceed maximum bytes.");
+        }
+    }
+    function validate(document) {
+        shape(document, ["version", "workflow"]);
+        if (document.version !== 1) throw new Error("Unsupported FileFlow document version.");
+        const workflow = document.workflow;
+        shape(workflow, ["name", "trigger", "conditions", "actions"]);
+        text(workflow.name);
+        checkBlock("trigger", workflow.trigger);
+        for (const group of ["conditions", "actions"]) {
+            const blocks = workflow[group];
+            if (!Array.isArray(blocks) || blocks.length > 64 || (group === "actions" && !blocks.length)) {
+                throw new Error("Use up to 64 conditions and 1–64 actions.");
+            }
+            blocks.forEach(block => checkBlock(group, block));
+        }
+        return workflow;
+    }
+    function encode() {
+        const document = { version: 1, workflow: draft };
+        validate(document);
+        const json = JSON.stringify(document);
+        if (new TextEncoder().encode(json).length > limit) throw new Error("Workflow is too large.");
+        return json;
+    }
+    function load(json) {
+        if (new TextEncoder().encode(json).length > limit) throw new Error("Workflow is too large.");
+        draft = validate(JSON.parse(json));
+        render();
+    }
+    async function task(work, start) {
+        if (busy) return;
+        busy = true;
+        get("editor").disabled = get("library").disabled = true;
+        message(start);
+        try {
+            await work();
+        } catch (error) {
+            message(errorText(error));
+        } finally {
+            busy = false;
+            get("editor").disabled = get("library").disabled = false;
+        }
+    }
+    function recordArgs() {
+        const id = get("record").value;
+        if (!/^[a-z0-9-]{1,64}$/.test(id)) throw new Error("Use lowercase letters, digits or hyphens for the record ID.");
+        return { id, template: get("template").checked };
+    }
+    function history(text) {
+        const list = get("history");
+        list.prepend(element("li", text));
+        if (list.children.length > 20) list.lastElementChild.remove();
+    }
+
+    initializeOptions(get("trigger"), "trigger");
+    get("trigger").addEventListener("change", () => {
+        draft.trigger = newBlock("trigger", get("trigger").value);
+        renderFields("trigger", draft.trigger, get("trigger-fields"));
+        updateTriggerControls();
+        clearReview();
+    });
+    get("name").addEventListener("input", () => { draft.name = get("name").value; clearReview(); });
+    get("source").addEventListener("input", clearReview);
+    for (const group of ["conditions", "actions"]) {
+        initializeOptions(get(`${group}-kind`), group);
+        get(`${group}-add`).addEventListener("click", () => {
+            draft[group].push(newBlock(group, get(`${group}-kind`).value));
+            clearReview();
+            renderList(group);
+            const row = get(group).lastElementChild;
+            (row.querySelector("input") ?? row.querySelector("button:last-child")).focus();
+        });
+    }
+    get("save").addEventListener("click", () => task(async () => {
+        await invoke("fileflow_save_definition", { ...recordArgs(), document: encode() });
+        message("Saved a new local record.");
+    }, "Saving workflow…"));
+    get("load").addEventListener("click", () => task(async () => {
+        load(await invoke("fileflow_load_definition", recordArgs()));
+        message("Loaded local record.");
+    }, "Loading workflow…"));
+    get("export").addEventListener("click", () => task(async () => {
+        const url = URL.createObjectURL(new Blob([encode()], { type: "application/json" }));
+        const link = element("a");
+        link.href = url;
+        link.download = "fileflow-workflow.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        message("Exported workflow JSON.");
+    }, "Exporting workflow…"));
+    get("import").addEventListener("change", () => {
+        const file = get("import").files[0];
+        get("import").value = "";
+        if (!file) return;
+        void task(async () => {
+            if (file.size > limit) throw new Error("Workflow is too large.");
+            const document = await file.text();
+            validate(JSON.parse(document));
+            await invoke("fileflow_validate_definition", { document });
+            load(document);
+            message("Imported workflow into the builder.");
+        }, "Importing workflow…");
+    });
+    function preview(waitForTrigger) {
+        return task(async () => {
+            clearReview();
+            const document = encode();
+            const source = get("source").value;
+            if (!waitForTrigger || draft.trigger.kind === "interval") text(source);
+            lastId = Math.max(lastId + 1, Date.now());
+            const request = { id: lastId, cancelled: false };
+            activePreview = request;
+            get("cancel").hidden = false;
+            try {
+                const args = { id: request.id, document, source };
+                if (waitForTrigger) args.waitForTrigger = true;
+                const result = await invoke("fileflow_preview", args);
+                if (request.cancelled) return;
+                const reviewLabels = {
+                    read_only: "Read only",
+                    new_output: "New output",
+                    source_change: "Changes source location",
+                    sync_review: "Sync review"
+                };
+                result.steps.forEach((step, index) => {
+                    const label = specs("actions", draft.actions[index].kind)[0];
+                    const counts = step.review === "sync_review"
+                        ? `, ${step.replacements} replacements, ${step.conflicts} conflicts` : "";
+                    get("review").append(element("li",
+                        `${label} — ${reviewLabels[step.review]}, ${step.destination_payload_bytes} payload bytes${counts}`
+                        + (step.detail ? ` · ${step.detail}` : "")));
+                });
+                const status = result.skipped ? "Conditions did not match." : "Preview ready for review. No files changed.";
+                message(status);
+                history(`${draft.name} · ${status}`);
+            } catch (error) {
+                if (!request.cancelled) throw error;
+            } finally {
+                activePreview = undefined;
+                get("cancel").hidden = true;
+            }
+        }, waitForTrigger
+            ? "Choose the folders to start observing the trigger."
+            : "Choose source and destination folders in the desktop dialogs.");
+    }
+    get("preview").addEventListener("click", () => preview(false));
+    get("wait").addEventListener("click", () => preview(true));
+    get("cancel").addEventListener("click", async () => {
+        const request = activePreview;
+        if (!request || request.cancelled) return;
+        request.cancelled = true;
+        message("Cancelling preview. Close any open folder dialog.");
+        try {
+            await invoke("fileflow_cancel_preview", { id: request.id });
+            if (!activePreview || activePreview === request) message("Preview cancelled.");
+        } catch (error) {
+            if (!activePreview || activePreview === request) message(errorText(error));
+        }
+    });
+    render();
+})();

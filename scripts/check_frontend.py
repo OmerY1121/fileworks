@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "desktop/ui"
 
 SCRIPT_ORDER = [
+    "icons.js",
+    "fileflow.js",
     "compare_studio.js",
     "archive_studio.js",
     "archive_progress.js",
@@ -139,7 +141,7 @@ def validate(html, scripts):
 
         expected = {
             "hash", "compare", "compare-studio", "duplicates", "archive-studio",
-            "storage-studio",
+            "storage-studio", "fileflow",
             "queue", "history", "recovery"
         }
 

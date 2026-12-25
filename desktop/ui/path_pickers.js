@@ -40,6 +40,7 @@
         button.type = "button";
         button.textContent = config.label;
         button.dataset.pathPicker = config.id;
+        button.className = "path-picker";
         button.setAttribute("aria-label", config.accessibleLabel);
 
         const status = document.createElement("span");
@@ -47,7 +48,7 @@
         status.setAttribute("role", "status");
         status.hidden = true;
 
-        let row = input.closest(".tool-input-row, .path-form");
+        let row = input.closest(".tool-input-row, .path-form, .fw-picker-row");
 
         if (!row) {
             row = document.createElement("div");
@@ -57,7 +58,7 @@
             row.append(input);
         }
 
-        row.append(button);
+        input.before(button);
         row.after(status);
 
         const available = () => Boolean(
@@ -195,6 +196,21 @@
 
                 return activePage;
             }
+        });
+    }
+
+    const historySearch = byId("history-search");
+    for (const [id, mode, label] of [
+        ["history-file", "file", "Browse file"],
+        ["history-folder", "directory", "Browse folder"]
+    ]) {
+        attach(historySearch, {
+            id,
+            mode,
+            label,
+            accessibleLabel: `Browse history by ${mode === "file" ? "file" : "folder"}`,
+            context: () => activePage,
+            apply: selected => filterHistoryByPath(selected, mode === "directory")
         });
     }
 

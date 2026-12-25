@@ -9,7 +9,7 @@ async function openDisk(page, options = {}) {
             async invoke(command, args = {}) {
                 mock.calls.push({ command, args });
                 switch (command) {
-                    case "app_version": return "0.7.1";
+                    case "app_version": return "0.8.0";
                     case "home_directory": return "C:\\Data";
                     case "startup_location": return null;
                     case "list_directory": return { path: args.path, parent: null, entries: [], skipped: 0 };

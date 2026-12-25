@@ -21,6 +21,7 @@ class MockElement {
         this.value = "";
         this.disabled = false;
         this.focused = false;
+        this.isConnected = true;
         this.listeners = new Map();
     }
 
@@ -30,6 +31,10 @@ class MockElement {
 
     addEventListener(name, callback) {
         this.listeners.set(name, callback);
+    }
+
+    setAttribute(name, value) {
+        this[name] = value;
     }
 
     focus() {
@@ -203,7 +208,18 @@ test("preserves manual path entry when native dialogs are unavailable", () => {
     field.input.value = "manual.zip";
 
     assert.equal(field.input.value, "manual.zip");
-    assert.equal(findButton(field.row, "Browse"), null);
+    assert.equal(findButton(field.row, "Browse").disabled, true);
+});
+
+test("ignores a picker result after the user changes the path", async () => {
+    let finish;
+    const ui = setup({ open: () => new Promise(resolve => { finish = resolve; }) });
+    const field = ui.pathField("Archive", { picker: "open" });
+    const selection = findButton(field.row, "Browse").click();
+    field.input.value = "manual.zip";
+    finish("picked.zip");
+    await selection;
+    assert.equal(field.input.value, "manual.zip");
 });
 
 test("reports picker errors and restores button availability", async () => {

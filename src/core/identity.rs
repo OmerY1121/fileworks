@@ -18,7 +18,7 @@ pub struct FileFingerprint {
 }
 
 #[cfg(unix)]
-pub(super) fn identity_from_handle(file: &File) -> io::Result<FileIdentity> {
+pub(crate) fn identity_from_handle(file: &File) -> io::Result<FileIdentity> {
     use std::os::unix::fs::MetadataExt;
 
     let metadata = file.metadata()?;
@@ -30,7 +30,7 @@ pub(super) fn identity_from_handle(file: &File) -> io::Result<FileIdentity> {
 }
 
 #[cfg(windows)]
-pub(super) fn identity_from_handle(file: &File) -> io::Result<FileIdentity> {
+pub(crate) fn identity_from_handle(file: &File) -> io::Result<FileIdentity> {
     use std::mem::MaybeUninit;
     use std::os::windows::io::AsRawHandle;
 
@@ -68,7 +68,7 @@ pub(super) fn identity_from_handle(file: &File) -> io::Result<FileIdentity> {
 }
 
 #[cfg(not(any(unix, windows)))]
-pub(super) fn identity_from_handle(_file: &File) -> io::Result<FileIdentity> {
+pub(crate) fn identity_from_handle(_file: &File) -> io::Result<FileIdentity> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "File identity is not supported",

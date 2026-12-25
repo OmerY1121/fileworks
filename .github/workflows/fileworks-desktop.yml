@@ -64,7 +64,7 @@ jobs:
           cache-on-failure: "false"
           save-if: >-
             ${{ github.ref == 'refs/heads/main' ||
-                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.7.1') }}
+                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.8.0') }}
 
       - name: Report validation cache status
         run: echo "Exact cache hit = ${{ steps.validation_cache.outputs.cache-hit }}"
@@ -83,6 +83,17 @@ jobs:
 
       - name: Validate all code and tests
         run: python scripts/check_all.py --ci
+
+      - name: Validate cross-filesystem recovery on Linux
+        if: runner.os == 'Linux'
+        env:
+          FW_TEST_OTHER_VOLUME: /dev/shm
+        run: |
+          cargo test --locked \
+            --test compare_merge_checkpoint_tests \
+            --test compare_merge_execution_tests \
+            --test compare_merge_volume_execution_tests \
+            --test compare_merge_volume_recovery_tests -- --ignored
 
       - name: Build Core release binary
         run: cargo build --locked --release

@@ -199,16 +199,19 @@
                 if (!disposed) syncControls(session.snapshot());
             }
         });
+        browse.classList.add("path-picker");
         const start = button("Start scan", () => {
             if (!root.value.trim()) { scanStatus.textContent = "Enter an absolute directory path."; return; }
             session.scan(root.value);
         });
         const cancel = button("Cancel scan", () => session.cancel());
         const clear = button("Clear scan", () => session.clear());
-        scanActions.append(browse, start, cancel, clear);
+        const source = el("div", "fw-picker-row");
+        source.append(browse, root);
+        scanActions.append(start, cancel, clear);
         const scanStatus = status();
         const scanSummary = el("div");
-        scanner.append(label, root, scanActions, scanStatus, scanSummary,
+        scanner.append(label, source, scanActions, scanStatus, scanSummary,
             el("p", "fw-disk-note", "Read-only snapshot. Folder sizes are logical bytes, not physical space reclaimed. Scans are limited to 100,000 visited entries."));
 
         const explorer = block("Scan contents");

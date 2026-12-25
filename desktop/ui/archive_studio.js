@@ -6,53 +6,54 @@
             id: "create",
             title: "Create Archive",
             description: "Compress files and folders.",
-            symbol: "+"
+            symbol: "archive"
         },
         {
             id: "extract",
             title: "Extract Archive",
             description: "Extract archive contents safely.",
-            symbol: "↓"
+            symbol: "folder"
         },
         {
             id: "inspect",
             title: "Archive Inspector",
             description: "Explore files, sizes and integrity.",
-            symbol: "⌕"
+            symbol: "file"
         },
         {
             id: "xray",
             title: "Archive X-Ray",
             description: "Analyze potential archive risks.",
-            symbol: "!"
+            symbol: "recovery"
         },
         {
             id: "diff",
             title: "Archive Diff",
             description: "Compare archives and file contents.",
-            symbol: "⇄"
+            symbol: "files"
         },
         {
             id: "verified",
             title: "Verified Archive",
             description: "Create and verify SHA-256 manifests.",
-            symbol: "✓"
+            symbol: "hash"
         },
         {
             id: "simulate",
             title: "Extraction Simulator",
             description: "Preview extraction without writing files.",
-            symbol: "◎"
+            symbol: "flow"
         },
         {
             id: "advise",
             title: "Compression Advisor",
             description: "Find suitable compression settings.",
-            symbol: "↘"
+            symbol: "storage"
         }
     ];
 
     const panels = new Map();
+    const basicOperations = new Set(["create", "extract", "inspect"]);
     let mountedController = null;
 
     function element(tag, className, text) {
@@ -97,22 +98,6 @@
 
         const shell = element("section", "fw-archive-studio");
 
-        const header = element("header", "fw-archive-header");
-
-        const heading = element(
-            "h1",
-            "fw-archive-heading",
-            "Archive Studio"
-        );
-
-        const subtitle = element(
-            "p",
-            "fw-archive-muted",
-            "Create, inspect, compare and verify archives."
-        );
-
-        header.append(heading, subtitle);
-
         const navigation = element(
             "nav",
             "fw-archive-navigation"
@@ -127,6 +112,9 @@
             "div",
             "fw-archive-content"
         );
+        const advanced = element("details", "fw-archive-advanced");
+        const advancedControls = element("div", "fw-archive-advanced-actions");
+        advanced.append(element("summary", "", "Advanced tools"), advancedControls);
 
         const footer = element(
             "footer",
@@ -154,6 +142,7 @@
 
         function showHome() {
             active = null;
+            advanced.open = false;
 
             updateNavigation();
 
@@ -162,7 +151,7 @@
                 "fw-archive-grid"
             );
 
-            for (const operation of operations) {
+            for (const operation of operations.filter(item => basicOperations.has(item.id))) {
                 const card = button(
                     "fw-archive-card",
                     "",
@@ -171,11 +160,11 @@
 
                 const symbol = element(
                     "span",
-                    "fw-archive-symbol",
-                    operation.symbol
+                    "fw-archive-symbol"
                 );
 
                 symbol.setAttribute("aria-hidden", "true");
+                symbol.innerHTML = icon(operation.symbol);
 
                 const title = element(
                     "span",
@@ -206,6 +195,7 @@
             }
 
             active = id;
+            if (!basicOperations.has(id)) advanced.open = true;
 
             updateNavigation();
 
@@ -226,12 +216,6 @@
                 showHome
             );
 
-            const description = element(
-                "p",
-                "fw-archive-muted",
-                operation.description
-            );
-
             const body = panelBodies.get(id) || element(
                 "div",
                 "fw-archive-panel-body"
@@ -240,7 +224,6 @@
             panel.append(
                 back,
                 title,
-                description,
                 body
             );
 
@@ -281,11 +264,11 @@
             );
 
             navigationButtons.set(operation.id, node);
-            navigation.append(node);
+            (basicOperations.has(operation.id) ? navigation : advancedControls).append(node);
         }
+        navigation.append(advanced);
 
         shell.append(
-            header,
             navigation,
             content,
             footer

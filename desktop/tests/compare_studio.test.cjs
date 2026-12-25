@@ -20,6 +20,7 @@ class Element {
             if (this.tagName === "SELECT" && this.children.length === 1) this.value = n.value;
         }
     }
+    prepend(node) { this.children.unshift(node); node.parentNode = this; }
     replaceWith(n) {
         const list = this.parentNode.children;
         list[list.indexOf(this)] = n;

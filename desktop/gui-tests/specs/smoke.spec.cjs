@@ -26,12 +26,15 @@ test("opens Archive Studio from application navigation", async ({ page }) => {
     const view = await openArchiveStudio(page);
 
     await expect(
-        view.locator(".fw-archive-heading")
+        page.locator("#page-title")
     ).toHaveText("Archive Studio");
 
     await expect(
         view.locator(".fw-archive-card")
-    ).toHaveCount(8);
+    ).toHaveCount(3);
+    const advanced = view.locator(".fw-archive-advanced");
+    await expect(advanced.locator("button")).toHaveCount(5);
+    await expect(advanced.locator("button:visible")).toHaveCount(0);
 
     await expect(
         page.locator("#explorer-view")
@@ -53,9 +56,16 @@ test("renders all eight archive operation panels", async ({ page }) => {
     ];
 
     for (const title of operations) {
-        await view.locator(".fw-archive-card")
-            .filter({ hasText: title })
-            .click();
+        const basic = view.locator(".fw-archive-card").filter({ hasText: title });
+        if (await basic.count()) {
+            await basic.click();
+        } else {
+            const operation = view.locator(".fw-archive-advanced .fw-archive-nav-button")
+                .filter({ hasText: title });
+            await expect(operation).toBeHidden();
+            await view.locator(".fw-archive-advanced summary").click();
+            await operation.click();
+        }
 
         await expect(
             view.locator(".fw-archive-panel-title")
@@ -75,7 +85,7 @@ test("renders all eight archive operation panels", async ({ page }) => {
 
         await expect(
             view.locator(".fw-archive-card")
-        ).toHaveCount(8);
+        ).toHaveCount(3);
     }
 });
 
@@ -125,5 +135,9 @@ test("supports keyboard navigation between archive panels", async ({ page }) => 
 
     await expect(
         view.locator(".fw-archive-card")
-    ).toHaveCount(8);
+    ).toHaveCount(3);
+    const summary = view.locator(".fw-archive-advanced summary");
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(view.locator(".fw-archive-advanced button:visible")).toHaveCount(5);
 });

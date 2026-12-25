@@ -111,7 +111,7 @@ fn ensure_unchanged(before: &std::fs::Metadata, after: &std::fs::Metadata) -> io
     Ok(())
 }
 
-pub(super) fn open_checked(
+pub(crate) fn open_checked(
     path: &std::path::Path,
 ) -> io::Result<(std::fs::File, std::fs::Metadata)> {
     use std::fs;
@@ -146,7 +146,7 @@ pub(super) fn open_checked(
     Ok((file, opened))
 }
 
-pub(super) fn verify_checked(
+pub(crate) fn verify_checked(
     path: &std::path::Path,
     file: &std::fs::File,
     before: &std::fs::Metadata,
@@ -161,7 +161,7 @@ pub(super) fn verify_checked(
 }
 
 /// Read at most one byte beyond the observed length, even if the file grows.
-pub(super) fn hash_snapshot(
+pub(crate) fn hash_snapshot(
     reader: impl Read,
     expected: u64,
     algorithm: HashAlgorithm,

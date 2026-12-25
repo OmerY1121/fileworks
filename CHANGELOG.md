@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+Development prerelease. FileFlow adds a block-based workflow builder, bounded
+local workflow storage and read-only previews. Core supports one-shot,
+journaled approval for a bounded copy. Desktop file-changing execution remains
+unavailable while native validation is pending.
+
 ## 0.7.1
 
 Development in progress; not approved for release.

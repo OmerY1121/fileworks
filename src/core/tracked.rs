@@ -1,7 +1,7 @@
 use super::journal::{Journal, OperationKind, OperationOutcome};
 use super::moving::{MoveOutcome, MovePlan, execute_move_with_fallback};
 use super::operations::{
-    CopyCancelled, CopyPlan, CopyProgress, CopyResult, execute_copy_with_progress,
+    CopyCancelled, CopyExpectation, CopyPlan, CopyProgress, CopyResult, execute_copy_checked,
 };
 use std::io;
 use std::sync::atomic::AtomicBool;
@@ -49,6 +49,16 @@ pub fn tracked_copy_with_progress(
     cancel: &AtomicBool,
     on_progress: impl FnMut(CopyProgress),
 ) -> io::Result<TrackedOperation<CopyResult>> {
+    tracked_copy_checked(journal, plan, cancel, on_progress, None)
+}
+
+pub(crate) fn tracked_copy_checked(
+    journal: &Journal,
+    plan: &CopyPlan,
+    cancel: &AtomicBool,
+    on_progress: impl FnMut(CopyProgress),
+    expected: Option<&CopyExpectation>,
+) -> io::Result<TrackedOperation<CopyResult>> {
     let id = journal.begin(
         OperationKind::Copy,
         &plan.source,
@@ -56,7 +66,7 @@ pub fn tracked_copy_with_progress(
         plan.bytes,
     )?;
 
-    let result = execute_copy_with_progress(plan, cancel, on_progress);
+    let result = execute_copy_checked(plan, cancel, on_progress, expected);
 
     let result_fingerprint = result.as_ref().ok().and_then(|copy| {
         super::identity::fingerprint_file(&copy.destination)

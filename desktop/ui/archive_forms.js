@@ -250,9 +250,10 @@
         }
     }
 
+    let pathFieldId = 0;
+
     function pathField(label, options = {}) {
-        const wrapper = element("label", "fw-archive-field");
-        const heading = element("span", "fw-archive-label", label);
+        const heading = element("label", "fw-archive-label", label);
 
         const input = element(
             options.multiple ? "textarea" : "input",
@@ -261,12 +262,13 @@
 
         if (!options.multiple) input.type = "text";
 
+        input.id = `archive-path-${++pathFieldId}`;
+        heading.htmlFor = input.id;
         input.placeholder = options.placeholder || "";
 
-        wrapper.append(heading, input);
-
         const row = element("div", "fw-archive-field-group");
-        row.append(wrapper);
+        const controls = element("div", "fw-picker-row fw-archive-path");
+        row.append(heading, controls);
 
         const dialog = globalThis.__TAURI__?.dialog;
 
@@ -295,51 +297,62 @@
             }
         }
 
-        if (options.picker && dialog) {
+        if (options.picker) {
             const pickerError = element(
                 "p", "fw-archive-message"
             );
+            pickerError.setAttribute("role", "status");
+            const pickerControls = [];
+            let selecting = false;
 
-            const controls = element(
-                "div", "fw-archive-actions"
-            );
-
-            function pickerButton(title, choose) {
+            function pickerButton(title, available, choose, apply = applySelection) {
                 const control = button(title, async () => {
-                    control.disabled = true;
+                    if (selecting || !available) return;
+                    const oldValue = input.value;
+                    selecting = true;
+                    pickerControls.forEach(picker => { picker.node.disabled = true; });
                     pickerError.textContent = "";
 
                     try {
-                        applySelection(await choose());
+                        const selection = await choose();
+                        if (input.isConnected && input.value === oldValue) apply(selection);
                     } catch (error) {
                         pickerError.textContent = String(
                             error.message || error
                         );
                     } finally {
-                        control.disabled = false;
+                        selecting = false;
+                        pickerControls.forEach(picker => { picker.node.disabled = !picker.available; });
                     }
                 });
-
+                control.className += " path-picker";
+                control.disabled = !available;
+                if (!available) control.title = "Available in the desktop application.";
+                pickerControls.push({ node: control, available });
                 controls.append(control);
             }
 
-            if (options.picker === "save"
-                && typeof dialog.save === "function") {
-                pickerButton("Browse", () => dialog.save({}));
+            if (options.picker === "save") {
+                pickerButton("Browse", dialog?.save, () => dialog.save({
+                    title: label,
+                    ...(input.value ? { defaultPath: input.value } : {})
+                }));
             }
 
-            if (options.picker === "open"
-                && typeof dialog.open === "function") {
+            if (options.picker === "open") {
                 pickerButton(
                     options.multiple ? "Add files" : "Browse",
+                    dialog?.open,
                     () => dialog.open({
+                        title: label,
                         multiple: !!options.multiple,
                         directory: false
                     })
                 );
 
                 if (options.multiple) {
-                    pickerButton("Add folder", () => dialog.open({
+                    pickerButton("Add folder", dialog?.open, () => dialog.open({
+                        title: label,
                         multiple: false,
                         directory: true
                     }));
@@ -347,56 +360,25 @@
             }
 
 
-            if (options.picker === "destination"
-                && typeof dialog.open === "function") {
-                const control = button(
-                    "Choose parent folder",
-                    async () => {
-                        control.disabled = true;
-                        pickerError.textContent = "";
-
-                        try {
-                            const selected = await dialog.open({
-                                multiple: false,
-                                directory: true
-                            });
-
-                            if (selected === null) return;
-
-                            if (typeof selected !== "string") {
-                                throw new Error(
-                                    "Invalid folder selection."
-                                );
-                            }
-
-                            const separator = selected.includes("\\")
-                                ? "\\"
-                                : "/";
-
-                            input.value = /[\\/]$/.test(selected)
-                                ? selected
-                                : selected + separator;
-
-                            input.focus();
-
-                            pickerError.textContent =
-                                "Enter a new output name after the selected path.";
-                        } catch (error) {
-                            pickerError.textContent = String(
-                                error.message || error
-                            );
-                        } finally {
-                            control.disabled = false;
+            if (options.picker === "destination") {
+                pickerButton("Choose parent folder", dialog?.open,
+                    () => dialog.open({ multiple: false, directory: true, title: label }),
+                    selected => {
+                        if (selected === null) return;
+                        if (typeof selected !== "string" || !selected) {
+                            throw new Error("Invalid folder selection.");
                         }
-                    }
-                );
-
-                controls.append(control);
+                        const separator = /^[A-Za-z]:[\\/]|^\\\\/.test(selected) ? "\\" : "/";
+                        input.value = selected.endsWith(separator) ? selected : selected + separator;
+                        input.focus();
+                        pickerError.textContent = "Enter a new output name after the selected path.";
+                    });
             }
 
-            row.append(controls, pickerError);
+            row.append(pickerError);
         }
 
+        controls.append(input);
         return { row, input };
     }
 

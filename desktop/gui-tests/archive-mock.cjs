@@ -129,9 +129,11 @@ async function requests(page) {
 }
 
 async function openPanel(view, title) {
-    await view.locator(".fw-archive-nav-button")
-        .filter({ hasText: title })
-        .click();
+    const operation = view.locator(".fw-archive-nav-button").filter({ hasText: title });
+    if (!await operation.isVisible()) {
+        await view.locator(".fw-archive-advanced summary").click();
+    }
+    await operation.click();
 
     return view.locator(".fw-archive-panel-body");
 }

@@ -1,0 +1,63 @@
+#fileflow-view {
+    min-width: 0;
+}
+
+.fileflow-panel {
+    min-width: 0;
+    margin: 0 0 16px;
+}
+
+.fileflow-panel legend {
+    padding-inline: 6px;
+    font-weight: 600;
+}
+
+.fileflow-builder {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 16px;
+    margin-block: 16px;
+}
+
+.fileflow-builder section {
+    min-width: 0;
+}
+
+.fileflow-controls,
+.fileflow-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.fileflow-fields label {
+    flex: 1 1 145px;
+    min-width: 0;
+}
+
+.fileflow-fields input {
+    width: 100%;
+}
+
+.fileflow-builder ol {
+    padding-inline-start: 24px;
+}
+
+.fileflow-block {
+    margin-block: 8px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: var(--radius-small);
+    background: var(--surface);
+}
+
+.fileflow-block [draggable="true"] {
+    cursor: grab;
+}
+
+#fileflow-review,
+#fileflow-history {
+    overflow-wrap: anywhere;
+}

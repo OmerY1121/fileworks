@@ -902,7 +902,7 @@ dependencies = [
 
 [[package]]
 name = "fileworks"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "blake3",
  "flate2",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "fileworks-desktop"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "fileworks",
  "serde",

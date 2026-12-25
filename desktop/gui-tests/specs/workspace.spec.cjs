@@ -255,11 +255,30 @@ test("selects a backup path without executing overwrite", async ({ page }) => {
     ).toBeVisible();
 });
 
+test("browses history by exact file or containing folder without running recovery", async ({ page }) => {
+    await setup(page, [source, "D:\\Back", "d:/backup"]);
+    await navigate(page, "history");
+    await picker(page, "history-file").click();
+    await expect(page.locator("#history-search")).toHaveValue(source);
+    await expect(page.locator("#history-list .history-item")).toHaveCount(1);
+    await picker(page, "history-folder").click();
+    await expect(page.locator("#history-status")).toHaveText("0 of 1 records");
+    await picker(page, "history-folder").click();
+    await expect(page.locator("#history-status")).toHaveText("1 of 1 records");
+    await page.locator("#history-search").fill("copy");
+    await expect(page.locator("#history-list .history-item")).toHaveCount(1);
+    const modes = await page.evaluate(() => window.__fwWorkspaceMock.pickers.map(pick => pick.options.directory));
+    expect(modes).toEqual([false, true, true]);
+    expect(await calls(page, "run_history_action")).toHaveLength(0);
+});
+
 test("selects recovery target without bypassing confirmation", async ({ page }) => {
     const target = "D:\\Backup\\retained.txt";
 
     await setup(page, [target]);
-    await navigate(page, "history");
+    await navigate(page, "recovery");
+    await page.getByRole("button", { name: "Browse operations" }).click();
+    await expect(page.locator("#history-view")).toBeVisible();
 
     await page.locator(".history-item").first()
         .getByRole("button").click();
@@ -323,7 +342,7 @@ test("keeps existing navigation and browser preview functional", async ({ page }
 
     await expect(
         page.locator("[data-path-picker]")
-    ).toHaveCount(9);
+    ).toHaveCount(11);
 
     for (const id of [
         "compare",
@@ -344,8 +363,11 @@ test("keeps existing navigation and browser preview functional", async ({ page }
     await expect(
         picker(page, "hash-path")
     ).toBeDisabled();
+    await navigate(page, "history");
+    await expect(picker(page, "history-file")).toBeDisabled();
+    await expect(picker(page, "history-folder")).toBeDisabled();
 
     await expect(
-        page.locator("#hash-path")
+        page.locator("#history-search")
     ).toBeVisible();
 });

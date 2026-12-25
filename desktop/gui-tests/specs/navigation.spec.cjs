@@ -16,17 +16,38 @@ test("all original tools remain in three navigation groups", async ({ page }) =>
         node.querySelectorAll("[data-page]"), button => button.dataset.page
     )))).toEqual([
         ["home", "explorer", "compare", "duplicates", "hash"],
-        ["compare-studio", "archive-studio", "storage-studio"],
+        ["compare-studio", "archive-studio", "storage-studio", "fileflow"],
         ["queue", "history", "recovery", "settings"]
     ]);
     await expect(nav(page, "explorer")).toHaveAttribute("aria-current", "page");
+    expect(await nav(page, "fileflow").locator("svg").innerHTML())
+        .not.toBe(await nav(page, "queue").locator("svg").innerHTML());
+    await expect.poll(() => page.locator(".brand-icon").evaluate(image => image.naturalWidth)).toBe(128);
 });
 
-test("dashboard provides all eleven destinations without placeholders", async ({ page }) => {
+test("buttons show a pressed state and respect reduced motion", async ({ page }) => {
+    const view = await home(page);
+    const card = view.getByRole("button", { name: "Open File Explorer" });
+    await card.hover();
+    await page.mouse.down();
+    await expect(card).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 1)");
+    await page.mouse.up();
+    await expect(page.locator("#explorer-view")).toBeVisible();
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await nav(page, "home").click();
+    await card.hover();
+    await page.mouse.down();
+    await expect(card).toHaveCSS("transform", "none");
+    await page.mouse.up();
+    await expect(page.locator("#explorer-view")).toBeVisible();
+});
+
+test("dashboard provides all twelve destinations without placeholders", async ({ page }) => {
     const view = await home(page);
     await expect(view).toBeVisible();
-    await expect(view.locator(".dashboard-tool")).toHaveCount(11);
-    await expect(view.getByRole("status")).toHaveText("11 tools available");
+    await expect(view.locator(".dashboard-tool")).toHaveCount(12);
+    await expect(view.getByRole("status")).toHaveText("12 tools available");
     await expect(view).not.toContainText("Backend integration pending");
 });
 
@@ -40,7 +61,7 @@ test("dashboard search is case insensitive and clears empty results", async ({ p
     await expect(view.getByRole("status")).toHaveText("No matching tools. Try another search.");
     await view.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(search).toBeFocused();
-    await expect(view.locator(".dashboard-tool:visible")).toHaveCount(11);
+    await expect(view.locator(".dashboard-tool:visible")).toHaveCount(12);
 });
 
 test("dashboard search matches descriptions and Escape resets it", async ({ page }) => {
@@ -51,12 +72,12 @@ test("dashboard search matches descriptions and Escape resets it", async ({ page
     await expect(view.locator(".dashboard-tool:visible")).toHaveCount(1);
     await search.press("Escape");
     await expect(search).toHaveValue("");
-    await expect(view.locator(".dashboard-tool:visible")).toHaveCount(11);
+    await expect(view.locator(".dashboard-tool:visible")).toHaveCount(12);
 });
 
 test("dashboard destinations open the same views as the sidebar", async ({ page }) => {
     const view = await home(page);
-    for (const id of ["explorer", "compare", "duplicates", "hash", "compare-studio", "archive-studio", "storage-studio", "queue", "history", "recovery", "settings"]) {
+    for (const id of ["explorer", "compare", "duplicates", "hash", "compare-studio", "archive-studio", "storage-studio", "fileflow", "queue", "history", "recovery", "settings"]) {
         await view.locator(`[data-dashboard-page="${id}"]`).click();
         await expect(page.locator(`#${id}-view`)).toBeVisible();
         await expect(nav(page, id)).toHaveAttribute("aria-current", "page");

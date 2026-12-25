@@ -3,6 +3,7 @@
 let historyEntries = [];
 let historyLoading = false;
 let recoveryRunning = false;
+let historyPathFilter = null;
 
 const recoveryLabels = {
     inspect: "Inspect operation",
@@ -71,8 +72,30 @@ function selectHistoryEntry(entry) {
     byId("recovery-result").textContent =
         "No action performed.";
 
-    selectPage("recovery");
+    openWorkspacePage("recovery");
     updateRecoveryForm();
+}
+
+function filterHistoryByPath(path, directory) {
+    byId("history-search").value = path;
+    historyPathFilter = { path, directory };
+    renderHistory();
+}
+
+function matchesHistoryPath(entry, filter) {
+    const windows = /^[A-Za-z]:[\\/]|^\\\\/.test(filter.path);
+    const normalize = path => {
+        const normalized = windows ? path.replaceAll("\\", "/").toLowerCase() : path;
+        return normalized.replace(/\/+$/, "") || "/";
+    };
+    const query = normalize(filter.path);
+    const prefix = query === "/" ? "/" : query + "/";
+    return [entry.source, ...(entry.archive_inputs || []), entry.destination, entry.backup]
+        .some(value => {
+            if (!value) return false;
+            const path = normalize(value);
+            return path === query || (filter.directory && path.startsWith(prefix));
+        });
 }
 
 function renderHistory() {
@@ -82,7 +105,9 @@ function renderHistory() {
 
     const query = byId("history-search").value.toLowerCase();
 
-    const entries = historyEntries.filter(entry =>
+    const entries = historyEntries.filter(entry => historyPathFilter
+        ? matchesHistoryPath(entry, historyPathFilter)
+        :
         [
             entry.id,
             entry.kind,
@@ -260,7 +285,15 @@ byId("recovery-confirm").addEventListener(
 
 byId("refresh-history").addEventListener("click", loadHistory);
 
-byId("history-search").addEventListener("input", renderHistory);
+byId("history-search").addEventListener("input", () => {
+    historyPathFilter = null;
+    renderHistory();
+});
+
+byId("browse-recovery-operations").addEventListener("click", () => {
+    openWorkspacePage("history");
+    loadHistory();
+});
 
 byId("navigation").addEventListener("click", () => {
     if (activePage === "history") {

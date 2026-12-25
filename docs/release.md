@@ -1,6 +1,6 @@
 # Development prerelease checklist
 
-FileWorks 0.7.1 is a development candidate. Public beta is blocked until all planned safety features and native runtime validation pass. A successful CI run does not
+FileWorks 0.8.0 is a development candidate. See the [FileFlow prerelease notes](v0.8.0-release-notes.md) for current evidence. Public beta is blocked until all planned safety features and native runtime validation pass. A successful CI run does not
 establish production readiness or replace a real Windows installation test.
 
 ## Before publishing
@@ -29,7 +29,7 @@ establish production readiness or replace a real Windows installation test.
   Storage Studio, Recovery Vault and uninstall using disposable test files.
   Public beta requires this runtime validation; disclose any missing evidence
   and keep the candidate unpublished until it is supplied.
-- Only after reviewing the results, create the matching `v0.7.1` tag and GitHub
+- Only after reviewing the results, create the tag that matches `VERSION` and the GitHub
   prerelease with the verified distribution and checksums. Do not publish from
   a failed, incomplete, mismatched or unvalidated CI run.
 

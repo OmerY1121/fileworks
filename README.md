@@ -5,7 +5,7 @@ under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.7.1
+0.8.0
 
 ## Features
 
@@ -16,6 +16,12 @@ under development for Windows. The core also runs on Linux.
 - Duplicate file detection
 - Redundant logical size reporting
 - Command-line interface
+- FileFlow workflow builder with trigger, condition and action blocks, local templates, JSON interchange and read-only previews
+
+The desktop workspace uses a new folder-and-paper FileWorks mark, shaded tool
+icons, compact file lists and raised controls with a visible pressed state.
+The same mark is used for the Windows application icon. Light, dark and
+system themes remain available, and reduced-motion settings are respected.
 
 FileWorks supports journaled file operations.
 
