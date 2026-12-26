@@ -1,6 +1,6 @@
 use std::{
     fs,
-    io::{self, Read},
+    io::{self, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
 };
 use tauri::Manager;
@@ -42,28 +42,42 @@ fn new_folder(root: &Path, parent: &Path, name: &str) -> io::Result<PathBuf> {
     Ok(path)
 }
 
-fn preview(root: &Path, path: &Path) -> io::Result<Vec<u8>> {
+fn preview(root: &Path, path: &Path, offset: u64) -> io::Result<Vec<u8>> {
     let m = checked(root, path)?;
     let ext = path
         .extension()
         .and_then(|x| x.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    let limit = match ext.as_str() {
-        "jpg" | "jpeg" | "png" | "gif" | "webp" => 8 * 1024 * 1024,
+    let image = match ext.as_str() {
+        "jpg" | "jpeg" | "png" | "gif" | "webp" => true,
         "txt" | "md" | "log" | "csv" | "json" | "xml" | "ini" | "rs" | "js" | "css" | "html"
-        | "toml" | "yaml" | "yml" => 512 * 1024,
+        | "toml" | "yaml" | "yml" => false,
         _ => return Err(io::Error::other("Unsupported preview format")),
     };
-    if !m.is_file() || m.len() > limit {
+    let limit = if image { 8 * 1024 * 1024 } else { 512 * 1024 };
+    if !m.is_file() || offset > m.len() || (image && (offset != 0 || m.len() > limit)) {
         return Err(io::Error::other("Preview size limit exceeded"));
     }
+    let mut file = fs::File::open(path)?;
+    file.seek(SeekFrom::Start(offset))?;
     let mut bytes = Vec::new();
-    fs::File::open(path)?
-        .take(limit + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > limit {
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    if image && bytes.len() as u64 > limit {
         return Err(io::Error::other("Preview size limit exceeded"));
+    }
+    if !image && bytes.len() as u64 > limit {
+        bytes.truncate(limit as usize);
+        // Leave an incomplete UTF-8 codepoint for the next page.
+        let start = bytes.len() - 4;
+        if let Some(i) = (start..bytes.len())
+            .rev()
+            .find(|&i| bytes[i] & 0xc0 != 0x80)
+            && let Err(err) = std::str::from_utf8(&bytes[i..])
+            && err.error_len().is_none()
+        {
+            bytes.truncate(i);
+        }
     }
     Ok(bytes)
 }
@@ -72,13 +86,16 @@ fn preview(root: &Path, path: &Path) -> io::Result<Vec<u8>> {
 pub async fn preview_bytes(
     app: tauri::AppHandle,
     path: String,
+    offset: Option<u64>,
 ) -> Result<tauri::ipc::Response, String> {
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || preview(&root, Path::new(&path)))
-        .await
-        .map_err(|e| e.to_string())?
-        .map(tauri::ipc::Response::new)
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        preview(&root, Path::new(&path), offset.unwrap_or(0))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map(tauri::ipc::Response::new)
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(windows)]
@@ -243,12 +260,24 @@ mod tests {
         fs::create_dir(&root).unwrap();
         let file = p.join("a.txt");
         fs::write(&file, b"text").unwrap();
-        assert_eq!(preview(&root, &file).unwrap(), b"text");
-        fs::write(&file, vec![0; 524289]).unwrap();
-        assert!(preview(&root, &file).is_err());
+        assert_eq!(preview(&root, &file, 0).unwrap(), b"text");
+        let mut data = vec![b'a'; 524287];
+        data.extend_from_slice("ğson".as_bytes());
+        fs::write(&file, &data).unwrap();
+        let first = preview(&root, &file, 0).unwrap();
+        assert_eq!(first.len(), 524287);
+        let next = preview(&root, &file, first.len() as u64).unwrap();
+        assert_eq!(next, "ğson".as_bytes());
+        assert!(preview(&root, &file, u64::MAX).is_err());
+        let image = p.join("large.jpg");
+        fs::File::create(&image)
+            .unwrap()
+            .set_len(9 * 1024 * 1024)
+            .unwrap();
+        assert!(preview(&root, &image, 0).is_err());
         for x in [root.join("secret.txt"), p.join("a.exe")] {
             fs::write(&x, b"hidden").unwrap();
-            assert!(preview(&root, &x).is_err());
+            assert!(preview(&root, &x, 0).is_err());
         }
     }
 }

@@ -2,6 +2,7 @@
 
 // English UI keys only. {} slots are populated after translation.
 globalThis.fileWorksTurkish = Object.freeze({
+    "This image is large. Open it in the default viewer.": "Bu görsel büyük. Varsayılan görüntüleyicide açabilirsiniz.",
     "Finish the current operation first.": "Önce devam eden işlemi bitirin.",
     "New folder": "Yeni klasör",
     "Folder name": "Klasör adı",
@@ -10,7 +11,7 @@ globalThis.fileWorksTurkish = Object.freeze({
     "Create ZIP or 7Z": "ZIP veya 7Z oluştur",
     "Password (optional)": "Parola (isteğe bağlı)",
     "Repeat password": "Parolayı tekrarla",
-    "Up to 4,096 entries and 128 MiB. Existing destinations are never replaced.": "En fazla 4.096 öğe ve 128 MiB. Mevcut hedeflerin üzerine yazılmaz.",
+    "Up to 100,000 entries, 64 GiB per file and 256 GiB total. Existing destinations are never replaced.": "En fazla 100.000 öğe, dosya başına 64 GiB ve toplam 256 GiB. Mevcut hedeflerin üzerine yazılmaz.",
     "Passwords do not match.": "Parolalar eşleşmiyor.",
     "Check the archive extension.": "Arşiv uzantısını kontrol edin.",
     "No reversible operation found.": "Geri alınabilecek bir işlem bulunamadı.",

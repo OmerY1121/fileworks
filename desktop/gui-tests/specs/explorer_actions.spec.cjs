@@ -132,3 +132,28 @@ test("folder merge only queues missing or renamed children",async({page})=>{
     await expect(btn(d,"Add to queue")).toBeDisabled();
     expect(await calls(page,"execute_file_operation")).toHaveLength(0);
 });
+
+test("large text preview reads pages on demand and can go back",async({page})=>{
+    await page.evaluate(()=>{
+        const handlers=window.__fwWorkspaceMock.handlers;
+        const listing=handlers.list_directory;
+        handlers.list_directory=args=>{
+            const result=listing(args);
+            result.entries[0].bytes=524291;
+            return result;
+        };
+        handlers.preview_bytes=({offset})=>offset===0
+            ? new Uint8Array(524288).fill(65).buffer
+            : new TextEncoder().encode("end").buffer;
+    });
+    await page.locator('#primary-panel [data-action="refresh"]').click();
+    await row(page).first().click();
+    await row(page).first().press("Space");
+    const d=dialog(page);
+    await btn(d,"Next page").click();
+    await expect(d.locator("pre")).toHaveText("end");
+    await expect(btn(d,"Next page")).toBeDisabled();
+    await btn(d,"Previous page").click();
+    await expect(btn(d,"Previous page")).toBeDisabled();
+    expect((await calls(page,"preview_bytes")).map(x=>x.offset)).toEqual([0,524288,0]);
+});

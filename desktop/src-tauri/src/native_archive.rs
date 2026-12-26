@@ -8,13 +8,13 @@ use fileworks::core::{
 use sevenz_rust2::{ArchiveEntry, ArchiveReader, ArchiveWriter, Password, encoder_options::*};
 use std::{
     fs,
-    io::{self, Read, Write},
+    io::{self, BufReader, Read, Write},
     path::{Path, PathBuf},
 };
 use tauri::Manager;
 
-const MAX: u64 = 128 * 1024 * 1024;
-const COUNT: usize = 4096;
+const CODEC_MEMORY: u64 = 128 * 1024 * 1024;
+const BUFFER: usize = 256 * 1024;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn space(folder: &Path, bytes: u64) -> io::Result<()> {
     if fs2::available_space(folder)? < bytes.saturating_add(64 * 1024 * 1024) {
@@ -26,11 +26,7 @@ fn space(folder: &Path, bytes: u64) -> io::Result<()> {
     Ok(())
 }
 fn budget() -> ArchiveBudget {
-    ArchiveBudget::new(ArchiveLimits {
-        max_entries: COUNT as u64,
-        max_file_bytes: MAX,
-        max_total_bytes: MAX,
-    })
+    ArchiveBudget::new(ArchiveLimits::default())
 }
 fn ext(p: &Path) -> String {
     p.extension()
@@ -63,6 +59,32 @@ impl Output<'_> {
     }
 }
 
+fn rar_name(name: &[u8], dir: bool) -> io::Result<PathBuf> {
+    let name = std::str::from_utf8(name).map_err(io::Error::other)?;
+    validate_entry_path(&name.replace('\\', "/"), dir)
+}
+
+struct RarFile {
+    file: fs::File,
+    remaining: u64,
+}
+impl Write for RarFile {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if buf.len() as u64 > self.remaining {
+            return Err(io::Error::other("Archive size mismatch"));
+        }
+        let n = self.file.write(buf)?;
+        self.remaining -= n as u64;
+        if self.remaining == 0 {
+            self.file.sync_all()?;
+        }
+        Ok(n)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
 fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
     let mut output = Output {
         folder,
@@ -72,7 +94,7 @@ fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
     match ext(src).as_str() {
         "zip" => {
             let mut zip = zip::ZipArchive::new(file)?;
-            if zip.len() > COUNT {
+            if zip.len() > ArchiveLimits::default().max_entries as usize {
                 return Err("Too many entries".into());
             }
             for i in 0..zip.len() {
@@ -85,8 +107,11 @@ fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
             }
         }
         "7z" => {
-            let mut reader =
-                ArchiveReader::new_with_memory_limit(file, Password::new(password), 131072)?;
+            let mut reader = ArchiveReader::new_with_memory_limit(
+                file,
+                Password::new(password),
+                (CODEC_MEMORY / 1024) as usize,
+            )?;
             reader.for_each_entries(|e, r| {
                 if e.windows_attributes() & 0x400 != 0 {
                     return Err(io::Error::other("Links are unsupported").into());
@@ -96,35 +121,93 @@ fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
             })?;
         }
         "rar" => {
-            let mut bytes = Vec::new();
-            file.take(MAX + 1).read_to_end(&mut bytes)?;
-            if bytes.len() as u64 > MAX {
-                return Err("Archive too large".into());
-            }
+            let limits = ArchiveLimits::default();
             let options = rars::ArchiveReadOptions::with_password(password.as_bytes())
-                .with_max_header_count(COUNT as u64)
-                .with_max_header_bytes(8 * 1024 * 1024)
-                .with_max_reader_workspace_bytes(MAX)
-                .with_max_member_output_bytes(MAX)
-                .with_max_total_output_bytes(MAX);
-            let archive = rars::ArchiveReader::read_owned_with_options(bytes, options)?;
-            for (index, item) in archive.members().enumerate() {
+                .with_max_header_count(limits.max_entries)
+                .with_max_header_bytes(64 * 1024 * 1024)
+                .with_max_reader_workspace_bytes(CODEC_MEMORY)
+                .with_max_member_output_bytes(limits.max_file_bytes)
+                .with_max_total_output_bytes(limits.max_total_bytes);
+            let archive = rars::ArchiveReader::read_reader_with_options(file, options)?;
+            // Approve every member before accepting any data from the decoder.
+            let mut sizes = std::collections::HashMap::new();
+            for item in archive.members() {
                 let m = item.meta;
                 if m.is_redirection || m.is_split_before || m.is_split_after {
                     return Err("Unsupported link or split archive".into());
                 }
-                let name = std::str::from_utf8(&m.name)?;
-                let data = if m.is_directory {
-                    Vec::new()
-                } else {
-                    archive
-                        .read_member_at_with_options(index, options)?
-                        .ok_or("Unreadable entry")?
+                let relative = rar_name(&m.name, m.is_directory)?;
+                output.budget.reserve_entry(m.unpacked_size)?;
+                if sizes
+                    .insert(relative, (m.is_directory, m.unpacked_size))
+                    .is_some()
+                {
+                    return Err("Duplicate file name".into());
+                }
+            }
+            space(folder, output.budget.bytes())?;
+            let mut pending = sizes.clone();
+            archive.extract_to_with_options(options, |entry| {
+                let name = rar_name(&entry.name, entry.is_directory)?;
+                let path = folder.join(&name);
+                let Some((dir, size)) = pending.remove(&name) else {
+                    return Err(io::Error::other("Unexpected RAR member").into());
                 };
-                output.item(name, m.is_directory, m.unpacked_size, &mut data.as_slice())?;
+                if dir != entry.is_directory {
+                    return Err(io::Error::other("RAR type mismatch").into());
+                }
+                if dir {
+                    fs::create_dir_all(&path)?;
+                    return Ok(Box::new(io::sink()));
+                }
+                if let Some(parent) = path.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                Ok(Box::new(RarFile {
+                    file: fs::File::create_new(path)?,
+                    remaining: size,
+                }))
+            })?;
+            for (name, (dir, size)) in sizes {
+                let path = folder.join(name);
+                if dir {
+                    fs::create_dir_all(path)?;
+                } else if fs::metadata(path)?.len() != size {
+                    return Err("Archive size mismatch".into());
+                }
             }
         }
         _ => return Err("Unsupported archive".into()),
+    }
+    Ok(())
+}
+
+// Feed both encoders from a bounded reader. Check the opened file and its
+// directory entry again before allowing the staged archive to be published.
+fn stream_source(
+    root: &Path,
+    path: &Path,
+    size: u64,
+    encode: impl FnOnce(&mut dyn Read) -> Result<()>,
+) -> Result<()> {
+    if !checked(root, path)?.is_file() {
+        return Err("Source changed".into());
+    }
+    let id = fileworks::core::identity::file_identity(path)?;
+    let file = fs::File::open(path)?;
+    let before = file.metadata()?;
+    if before.len() != size {
+        return Err("Source changed".into());
+    }
+    let mut reader = BufReader::with_capacity(BUFFER, &file).take(size + 1);
+    encode(&mut reader)?;
+    let after = file.metadata()?;
+    if reader.limit() != 1
+        || after.len() != size
+        || before.modified()? != after.modified()?
+        || fileworks::core::identity::file_identity(path)? != id
+    {
+        return Err("Source changed".into());
     }
     Ok(())
 }
@@ -154,7 +237,7 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
         budget.reserve_entry(if meta.is_dir() { 0 } else { meta.len() })?;
         if meta.is_dir() {
             for child in fs::read_dir(&path)? {
-                if pending.len() + entries.len() >= COUNT {
+                if pending.len() + entries.len() >= ArchiveLimits::default().max_entries as usize {
                     return Err("Too many entries".into());
                 }
                 pending.push((child?.path(), format!("{name}/")));
@@ -165,21 +248,6 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
     let parent = dest.parent().ok_or("Invalid destination")?;
     space(parent, budget.bytes() + 8 * 1024 * 1024)?;
     let mut out = tempfile::NamedTempFile::new_in(parent)?;
-    let source = |path: &Path, size: u64| -> Result<io::Cursor<Vec<u8>>> {
-        if !checked(root, path)?.is_file() {
-            return Err("Source changed".into());
-        }
-        let original = fileworks::core::identity::file_identity(path)?;
-        let mut bytes = Vec::new();
-        fs::File::open(path)?
-            .take(size + 1)
-            .read_to_end(&mut bytes)?;
-        if bytes.len() as u64 != size || fileworks::core::identity::file_identity(path)? != original
-        {
-            return Err("Source changed".into());
-        }
-        Ok(io::Cursor::new(bytes))
-    };
     match ext(dest).as_str() {
         "7z" => {
             let mut writer = ArchiveWriter::new(out.as_file_mut())?;
@@ -194,10 +262,10 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
                     writer
                         .push_archive_entry::<fs::File>(ArchiveEntry::new_directory(&name), None)?;
                 } else {
-                    writer.push_archive_entry(
-                        ArchiveEntry::new_file(&name),
-                        Some(source(&path, size)?),
-                    )?;
+                    stream_source(root, &path, size, |reader| {
+                        writer.push_archive_entry(ArchiveEntry::new_file(&name), Some(reader))?;
+                        Ok(())
+                    })?;
                 }
             }
             writer.finish()?;
@@ -209,6 +277,8 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
                 if dir {
                     writer.add_directory(name, opts)?;
                 } else {
+                    // Reserve ZIP64 headers early for near-4 GiB incompressible files.
+                    let opts = opts.large_file(size >= 4_000_000_000);
                     writer.start_file(
                         name,
                         if password.is_empty() {
@@ -217,7 +287,10 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
                             opts.with_aes_encryption(zip::AesMode::Aes256, password)
                         },
                     )?;
-                    writer.write_all(source(&path, size)?.get_ref())?;
+                    stream_source(root, &path, size, |reader| {
+                        io::copy(reader, &mut writer)?;
+                        Ok(())
+                    })?;
                 }
             }
             writer.finish()?;
@@ -230,7 +303,10 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
 }
 
 fn run(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, create: bool) -> Result<()> {
-    if paths.is_empty() || paths.len() > COUNT || password.len() > 1024 {
+    if paths.is_empty()
+        || paths.len() > ArchiveLimits::default().max_entries as usize
+        || password.len() > 1024
+    {
         return Err("Invalid selection".into());
     }
     let parent = dest.parent().ok_or("Invalid destination")?;
@@ -248,8 +324,8 @@ fn run(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, create: bool
         return pack(root, paths, dest, password);
     }
     let src = &paths[0];
-    if paths.len() != 1 || !checked(root, src)?.is_file() || fs::metadata(src)?.len() > MAX {
-        return Err("Invalid or oversized archive".into());
+    if paths.len() != 1 || !checked(root, src)?.is_file() {
+        return Err("Invalid archive".into());
     }
     let identity = fileworks::core::identity::file_identity(src)?;
     let tmp = tempfile::tempdir_in(parent)?;
@@ -290,6 +366,82 @@ pub async fn native_archive(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stream_refuses_partial_reads_or_changes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("demo.bin");
+        let root = tmp.path().join("state");
+        fs::write(&file, b"example").unwrap();
+        assert!(stream_source(&root, &file, 7, |_| Ok(())).is_err());
+        assert!(
+            stream_source(&root, &file, 7, |r| {
+                io::copy(r, &mut io::sink())?;
+                fs::write(&file, b"changed-size")?;
+                Ok(())
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn large_stream_roundtrip() {
+        use std::io::{Seek, SeekFrom};
+        let tmp = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().join("private");
+        let p = tmp.path();
+        let size = 129 * 1024 * 1024;
+        let path = p.join("large.bin");
+        let mut f = fs::File::create(&path).unwrap();
+        f.seek(SeekFrom::Start(size - 4)).unwrap();
+        f.write_all(b"test").unwrap();
+        drop(f);
+        let archive = p.join("data.zip");
+        run(&root, std::slice::from_ref(&path), &archive, "", true).unwrap();
+        let dest = p.join("output");
+        run(&root, &[archive], &dest, "", false).unwrap();
+        let copy = dest.join("large.bin");
+        assert_eq!(fs::metadata(&copy).unwrap().len(), size);
+        assert_eq!(
+            fileworks::core::identity::fingerprint_file(path)
+                .unwrap()
+                .hash,
+            fileworks::core::identity::fingerprint_file(copy)
+                .unwrap()
+                .hash
+        );
+    }
+    #[test]
+    fn large_stored_zip_input_is_streamed() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let archive = temp.path().join("large.zip");
+        let size = 129 * 1024 * 1024;
+        let mut writer = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+        writer
+            .start_file(
+                "large.bin",
+                zip::write::SimpleFileOptions::default()
+                    .compression_method(zip::CompressionMethod::Stored),
+            )
+            .unwrap();
+        io::copy(&mut io::repeat(42).take(size), &mut writer).unwrap();
+        drop(writer.finish().unwrap());
+        assert!(archive.metadata().unwrap().len() > size);
+        let dest = temp.path().join("out");
+        run(&state.path().join("private"), &[archive], &dest, "", false).unwrap();
+        let path = dest.join("large.bin");
+        assert_eq!(path.metadata().unwrap().len(), size);
+        let mut f = fs::File::open(path).unwrap();
+        let mut buf = [0u8; 65536];
+        loop {
+            let n = f.read(&mut buf).unwrap();
+            if n == 0 {
+                break;
+            }
+            assert!(buf[..n].iter().all(|&byte| byte == 42));
+        }
+    }
     #[test]
     fn password_roundtrip_and_wrong_password_cleanup() {
         for suffix in ["zip", "7z"] {

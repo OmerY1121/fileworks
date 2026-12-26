@@ -8,6 +8,8 @@ Development. Improve Explorer layout, ZIP shortcuts, Windows context menus, fold
 - Add Explorer tabs, session locations, filtering, sorting, clipboard shortcuts, folder creation, previews, drag between panes, bulk rename, conflict review and undo review.
 - Add an application-only Gingerbread pointer and built-in bounded RAR extraction, ZIP and 7Z creation and extraction with optional passwords.
 
+- Stream large archives in Explorer, support ZIP64 and page through large text previews.
+
 ## 0.10.0
 
 Development. Add offline license verification, activation and plan checks for desktop and CLI.

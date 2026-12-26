@@ -86,23 +86,51 @@ globalThis.fwWorkspace = (() => {
         });
     }
     async function preview(panel) {
-        const {path, name} = panel.selected;
+        const {path, name, bytes: size} = panel.selected;
         const d = dialog(name);
-        const buffer = await explorerInvoke("preview_bytes", {path}).catch(error => {
-            d.close();
-            throw error;
-        });
-        if (!d.open) return;
-        const bytes = new Uint8Array(buffer);
         const type = name.split(".").pop().toLowerCase();
-        if (["jpg","jpeg","png","gif","webp"].includes(type)) {
-            const url = URL.createObjectURL(new Blob([bytes], {type:"image/" + (type === "jpg" ? "jpeg" : type)}));
-            const img = node("img");
-            img.alt = name;
-            img.src = url;
-            d.addEventListener("close", () => URL.revokeObjectURL(url), {once:true});
-            d.append(img);
-        } else d.append(node("pre", new TextDecoder().decode(bytes)));
+        const image = ["jpg","jpeg","png","gif","webp"].includes(type);
+        if (image && size > 8 * 1024 * 1024) {
+            d.append(node("p", fwText("This image is large. Open it in the default viewer.")),
+                button(fwText("Open"), async () => { d.close(); await api("open", path); }));
+            return;
+        }
+        const content = node("pre");
+        const offsets = [0];
+        let end = 0;
+        const back = button(fwText("Previous page"), () => load(offsets.at(-2), -1));
+        const next = button(fwText("Next page"), () => load(end, 1));
+        const controls = node("div");
+        controls.append(back, next);
+        controls.hidden = true;
+        if (!image) d.append(content, controls);
+        async function load(offset, direction) {
+            back.disabled = next.disabled = true;
+            const buffer = await explorerInvoke("preview_bytes", {path, offset}).catch(error => {
+                d.close();
+                throw error;
+            });
+            if (!d.open) return;
+            const bytes = new Uint8Array(buffer);
+            if (image) {
+                const url = URL.createObjectURL(new Blob([bytes], {type:"image/" + (type === "jpg" ? "jpeg" : type)}));
+                const img = node("img");
+                img.alt = name;
+                img.src = url;
+                d.addEventListener("close", () => URL.revokeObjectURL(url), {once:true});
+                d.append(img);
+                return;
+            }
+            if (direction > 0) offsets.push(offset);
+            if (direction < 0) offsets.pop();
+            end = offset + bytes.length;
+            content.textContent = new TextDecoder("utf-8", {ignoreBOM: offset !== 0}).decode(bytes);
+            content.scrollTop = 0;
+            back.disabled = offsets.length === 1;
+            next.disabled = !bytes.length || end >= size || bytes.length < 512 * 1024 - 3;
+            controls.hidden = back.disabled && next.disabled;
+        }
+        await load(0, 0);
     }
     const open = guard((panel, action) => api(action, panel.selected.path));
     function native(panel, create, entries = [...panel.marked]) {
@@ -129,7 +157,7 @@ globalThis.fwWorkspace = (() => {
         const repeat = field(fwText("Repeat password"), "", "password");
         repeat.autocomplete = "new-password";
         if (create) labelInput(d,fwText("Repeat password"),repeat);
-        d.append(node("small", fwText("Up to 4,096 entries and 128 MiB. Existing destinations are never replaced.")));
+        d.append(node("small", fwText("Up to 100,000 entries, 64 GiB per file and 256 GiB total. Existing destinations are never replaced.")));
         d.addEventListener("close", () => {password.value = repeat.value = "";});
         submit(d,create ? fwText("Create Archive") : fwText("Extract"), async () => {
             ensureReady();
