@@ -2,11 +2,20 @@
 
 // English UI keys only. {} slots are populated after translation.
 globalThis.fileWorksTurkish = Object.freeze({
+    "Repair RAR": "RAR arşivini onar",
+    "Requires a recovery record inside the RAR. The original stays unchanged.": "RAR içinde kurtarma kaydı gerekir. Orijinal dosya korunur.",
+    "Repaired and verified: {}": "Onarıldı ve doğrulandı: {}",
+    "No repair needed": "Onarım gerekmiyor",
+    "Invalid RAR selection": "Geçersiz RAR seçimi",
+    "Encrypted or compressed ZIP directory requires the original archiver": "Şifreli veya sıkıştırılmış ZIP dizinini açmak için arşivi oluşturan uygulamayı kullanın.",
+    "Password-protected ZIP files show names. Choose 7Z with a password to hide names.": "Parolalı ZIP arşivlerinde dosya adları görünür. Adları gizlemek için parolalı 7Z seçin.",
+    "Hide file names with 7Z": "7Z ile dosya adlarını gizle",
     "Recover readable ZIP files": "Okunabilen ZIP dosyalarını kurtar",
     "Partial recovery only. Keep the original archive. Encrypted or incomplete files may be skipped.": "Kurtarma kısmi olabilir. Orijinal arşivi saklayın. Şifreli veya eksik dosyalar atlanabilir.",
     "Recovered files: {}": "Kurtarılan dosya sayısı: {}",
     "No readable ZIP files found": "ZIP arşivinde okunabilen dosya bulunamadı",
-    "Preparing replacement. Pause is available until the backup step.": "Yeni dosya hazırlanıyor. Yedekleme başlayana kadar duraklatabilirsiniz.",
+    "Preparing replacement. Pause takes effect at a safe point.": "Yeni dosya hazırlanıyor. İşlem güvenli bir noktada duraklatılacak.",
+    "Replacement completed before pause. The backup was kept.": "İşlem duraklatılmadan önce dosya değiştirildi. Yedek saklandı.",
     "Check archive": "Arşivi denetle",
     "All entries could be read. No errors detected.": "Tüm öğeler okundu. Hata bulunamadı.",
     "Could not verify the archive. Check the password and all parts.": "Arşiv doğrulanamadı. Parolayı ve tüm parçaları kontrol edin.",

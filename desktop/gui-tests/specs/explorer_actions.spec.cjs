@@ -312,3 +312,37 @@ test("damaged ZIP recovery requires approval and lists recovered files",async({p
     expect(tool.action).toBe("salvage");
     expect(tool.destination).toMatch(/broken.zip.recovered$/);
 });
+
+test("RAR repair prompts and sends a separate output path",async({page})=>{
+    await page.evaluate(()=>{
+        window.__fwWorkspaceMock.handlers.list_directory=({path})=>({path,entries:[
+            {name:"example.rar",path:path+"/example.rar",kind:"file",bytes:1234,modified:1}
+        ]});
+        window.__fwWorkspaceMock.handlers.archive_tool=()=>[];
+    });
+    await page.locator('#primary-panel [data-action="refresh"]').click();
+    await row(page).first().click({button:"right"});
+    await btn(page,"Repair RAR").click();
+    await expect(dialog(page)).toContainText("recovery record");
+    expect(await calls(page,"archive_tool")).toHaveLength(0);
+    await btn(dialog(page),"Repair RAR").click();
+    await expect(dialog(page)).toHaveCount(0);
+    const [{tool,path}]=await calls(page,"archive_tool");
+    expect(tool.action).toBe("repairrar");
+    expect(tool.destination).toBe(path.replace(".rar",".repaired.rar"));
+});
+
+test("private names switch ZIP to encrypted 7Z only on request",async({page})=>{
+    await row(page).first().click({button:"right"});
+    await btn(page,"Create ZIP or 7Z").click();
+    const d=dialog(page);
+    const hide=btn(d,"Hide file names with 7Z");
+    await expect(hide).toBeHidden();
+    await d.locator("input[type=password]").first().fill("fixture");
+    await expect(d.locator("select")).toHaveValue("zip");
+    await hide.click();
+    await expect(d.locator("select")).toHaveValue("7z");
+    await expect(d.getByLabel("Destination",{exact:true})).toHaveValue(/[.]7z$/);
+    await expect(hide).toBeHidden();
+    expect(await calls(page,"native_archive")).toHaveLength(0);
+});

@@ -119,13 +119,13 @@ pub fn execute_overwrite(journal: &Journal, plan: &OverwritePlan) -> io::Result<
     execute_prepared(journal, plan, None, || Ok(()))
 }
 
-/// Consume a verified sibling stage. Cancellation is honored only before the backup move.
+/// Consume a verified sibling stage. A pause after backup restores the original without replacing any new destination.
 pub fn publish_overwrite(
     journal: &Journal,
     plan: &OverwritePlan,
     stage: &Path,
     identity: &super::identity::FileIdentity,
-    before_commit: impl FnOnce() -> io::Result<()>,
+    before_commit: impl Fn() -> io::Result<()>,
 ) -> io::Result<OverwriteReport> {
     if stage.parent() != plan.destination().parent()
         || !stage
@@ -142,7 +142,7 @@ fn execute_prepared(
     journal: &Journal,
     plan: &OverwritePlan,
     prepared: Option<(&Path, &super::identity::FileIdentity)>,
-    before_commit: impl FnOnce() -> io::Result<()>,
+    before_commit: impl Fn() -> io::Result<()>,
 ) -> io::Result<OverwriteReport> {
     let id = journal.begin_overwrite(
         plan.source(),
@@ -210,6 +210,19 @@ fn execute_prepared(
             return Err(invalid("Staged file identity changed"));
         }
 
+        // Pause at the last safe boundary. A competing writer always wins:
+        // retain the verified backup if the original name has been reclaimed.
+        if let Err(pause) = before_commit() {
+            let restore = required_move(plan.backup(), plan.destination())?;
+            if restore.identity() != &plan.destination_fingerprint.identity
+                || fingerprint_file(plan.backup())? != plan.destination_fingerprint
+            {
+                return Err(invalid("Backup changed before pause"));
+            }
+            execute_move(&restore)?;
+            backed_up = false;
+            return Err(pause);
+        }
         execute_move(&publish)?;
         published_fingerprint = Some(staged_fingerprint);
 

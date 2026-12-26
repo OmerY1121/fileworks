@@ -178,14 +178,38 @@ fn normalize(f: &mut fs::File, starts: &[u64], parent: &Path) -> Result<()> {
             return Err("Missing ZIP64 volume".into());
         }
         let pos = absolute(starts, u32at(loc, 4), u64at(loc, 8))?;
-        if pos.checked_add(76) != Some(end) {
-            return Err("Unsupported ZIP64 trailer".into());
-        }
         let mut z = [0; 56];
         f.seek(SeekFrom::Start(pos))?;
         f.read_exact(&mut z)?;
-        if &z[..4] != b"PK\x06\x06" || u64at(&z, 4) != 44 || u32at(&z, 16) != u32at(loc, 4) {
+        let length = u64at(&z, 4);
+        if &z[..4] != b"PK\x06\x06"
+            || length < 44
+            || pos.checked_add(length).and_then(|n| n.checked_add(32)) != Some(end)
+            || u32at(&z, 16) != u32at(loc, 4)
+        {
             return Err("Invalid ZIP64 directory".into());
+        }
+        // V1 extensions are tagged with a 16-bit ID and 32-bit size. Walk
+        // without allocating payloads. The rebuilt directory has new offsets.
+        let mut left = length - 44;
+        if left > 0 && u16at(&z, 14) >= 62 {
+            return Err(
+                "Encrypted or compressed ZIP directory requires the original archiver".into(),
+            );
+        }
+        let mut fields = 0;
+        while left > 0 {
+            if left < 6 || fields >= 65536 {
+                return Err("Invalid ZIP64 extension".into());
+            }
+            let mut tag = [0; 6];
+            f.read_exact(&mut tag)?;
+            let bytes = u32at(&tag, 2);
+            left = left
+                .checked_sub(6 + bytes)
+                .ok_or("Invalid ZIP64 extension")?;
+            f.seek(SeekFrom::Current(bytes as i64))?;
+            fields += 1;
         }
         (
             u64at(&z, 32),
@@ -423,7 +447,7 @@ mod tests {
         let mut last = bytes[offset..end].to_vec();
         let size = last.len() as u64;
         last.extend(b"PK\x06\x06");
-        last.extend(44u64.to_le_bytes());
+        last.extend(53u64.to_le_bytes());
         last.extend([45, 0, 45, 0]);
         for v in [1u32, 1] {
             last.extend(v.to_le_bytes());
@@ -431,6 +455,7 @@ mod tests {
         for v in [1, 1, size, 0] {
             last.extend(v.to_le_bytes());
         }
+        last.extend([0xfa, 0xfe, 3, 0, 0, 0, 1, 2, 3]);
         last.extend(b"PK\x06\x07");
         last.extend(1u32.to_le_bytes());
         last.extend(size.to_le_bytes());
@@ -442,6 +467,13 @@ mod tests {
         let out = p.join("out.zip");
         assert!(combine(root, &part, &out, "wrong").is_err());
         assert!(!out.exists());
+        let valid = fs::read(&zip).unwrap();
+        let mut broken = valid.clone();
+        broken[size as usize + 58] = 4;
+        fs::write(&zip, broken).unwrap();
+        assert!(combine(root, &part, &out, "secret").is_err());
+        assert!(!out.exists());
+        fs::write(&zip, valid).unwrap();
         combine(root, &part, &out, "secret").unwrap();
         let dest = p.join("extracted");
         run(root, &[out], &dest, "secret", false).unwrap();

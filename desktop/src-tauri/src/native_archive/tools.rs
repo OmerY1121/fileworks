@@ -304,8 +304,14 @@ fn join(root: &Path, folder: &Path, dest: &Path) -> Result<()> {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase")]
 pub enum Tool {
+    RepairRar {
+        destination: PathBuf,
+        password: String,
+    },
     Salvage {
         destination: PathBuf,
+        #[serde(default)]
+        password: String,
     },
     Verify {
         password: String,
@@ -349,7 +355,14 @@ pub async fn archive_tool(
             .map_err(|_| "Operation engine is busy")?;
         let _lock = crate::process_lock::acquire(&root.join("journal"))?;
         match tool {
-            Tool::Salvage { destination } => salvage(&root, &path, &destination),
+            Tool::RepairRar {
+                destination,
+                password,
+            } => repair_rar(&root, &path, &destination, &password).map(|()| vec![]),
+            Tool::Salvage {
+                destination,
+                password,
+            } => salvage(&root, &path, &destination, &password),
             Tool::Verify { password } => verify_archive(&root, &path, &password).map(|()| vec![]),
             Tool::List { password } => {
                 browse_with_password(&root, &path, None, password.as_deref().unwrap_or(""))
@@ -378,29 +391,61 @@ pub async fn archive_tool(
     .map_err(|e| e.to_string())?
 }
 
+// Restrict the decoder to a fresh directory. Only a fully readable output
+// can be published and the source is never passed as a repair destination.
+fn repair_rar(root: &Path, path: &Path, dest: &Path, password: &str) -> Result<()> {
+    if ext(path) != "rar"
+        || ext(dest) != "rar"
+        || !checked(root, path)?.is_file()
+        || password.len() > 1024
+    {
+        return Err("Invalid RAR selection".into());
+    }
+    let parent = destination(root, dest)?;
+    let before = fingerprint_file(path)?;
+    space(parent, before.bytes)?;
+    let tmp = tempfile::tempdir_in(parent)?;
+    let repaired = tmp.path().join("verified.rar");
+    let opts = rars::ArchiveReadOptions::with_password(password.as_bytes())
+        .with_max_reader_workspace_bytes(CODEC_MEMORY)
+        .with_max_header_count(100_000)
+        .with_max_header_bytes(64 * 1024 * 1024)
+        .with_max_total_output_bytes(ArchiveLimits::default().max_total_bytes);
+    let report = rars::ArchiveReader::repair_path_to_path_with_options(path, &repaired, opts)?;
+    if !report.changed {
+        return Err("No repair needed".into());
+    }
+    verify_archive(root, &repaired, password)?;
+    if before != fingerprint_file(path)? {
+        return Err("Archive changed".into());
+    }
+    destination(root, dest)?;
+    tempfile::TempPath::try_from_path(repaired)?.persist_noclobber(dest)?;
+    Ok(())
+}
+
 // Opt-in local-header fallback for interrupted ZIP writers. Never scan arbitrary
 // payload bytes for magic or infer a missing size. Publish only complete members.
-fn salvage(root: &Path, path: &Path, dest: &Path) -> Result<Vec<Member>> {
+fn salvage(root: &Path, path: &Path, dest: &Path, password: &str) -> Result<Vec<Member>> {
     if ext(path) != "zip" || !checked(root, path)?.is_file() {
         return Err("Invalid ZIP".into());
     }
     let before = fingerprint_file(path)?;
     let tmp = tempfile::tempdir_in(destination(root, dest)?)?;
-    let mut input = BufReader::new(fs::File::open(path)?);
     let mut limits = budget();
     let mut saved = Vec::new();
     let mut names = 0;
-    while let Ok(Some(mut item)) = zip::read::read_zipfile_from_stream(&mut input) {
+    let mut save = |mut item: zip::read::ZipFile<'_, BufReader<fs::File>>| -> Result<()> {
         let n = item.size();
         limits.reserve_entry(n)?;
         if item.is_dir() || item.is_symlink() {
-            continue;
+            return Ok(());
         }
         let Ok(name) = item.name() else {
-            continue;
+            return Ok(());
         };
         let Ok(relative) = validate_entry_path(&name.replace(char::from(92), "/"), false) else {
-            continue;
+            return Ok(());
         };
         let name = name.into_owned();
         names += name.len();
@@ -409,14 +454,14 @@ fn salvage(root: &Path, path: &Path, dest: &Path) -> Result<Vec<Member>> {
         }
         let target = tmp.path().join(relative);
         if target.try_exists()? {
-            continue;
+            return Ok(());
         }
         space(tmp.path(), n)?;
         let mut file = tempfile::NamedTempFile::new_in(tmp.path())?;
         match io::copy(&mut (&mut item).take(n.saturating_add(1)), &mut file) {
             Ok(len) if len == n => {}
             Err(e) if e.kind() == io::ErrorKind::StorageFull => return Err(e.into()),
-            _ => continue,
+            _ => return Ok(()),
         }
         file.as_file().sync_all()?;
         fs::create_dir_all(target.parent().ok_or("Invalid target")?)?;
@@ -427,6 +472,28 @@ fn salvage(root: &Path, path: &Path, dest: &Path) -> Result<Vec<Member>> {
             size: n,
             dir: false,
         });
+        Ok(())
+    };
+    // The index lets us skip a broken local header. If the index itself is
+    // gone, consume only consecutive local records with supported headers.
+    if let Ok(mut archive) = zip::ZipArchive::new(BufReader::new(fs::File::open(path)?)) {
+        if archive.len() > ArchiveLimits::default().max_entries as usize {
+            return Err("Too many entries".into());
+        }
+        for i in 0..archive.len() {
+            if let Ok(item) = archive.by_index_decrypt(i, password.as_bytes()) {
+                save(item)?;
+            }
+        }
+    } else {
+        let mut input = BufReader::new(fs::File::open(path)?);
+        while let Ok(Some(item)) = zip::read::read_zipfile_from_stream_with_options(
+            &mut input,
+            zip::ZipReadOptions::new()
+                .password((!password.is_empty()).then_some(password.as_bytes())),
+        ) {
+            save(item)?;
+        }
     }
     if saved.is_empty() {
         return Err("No readable ZIP files found".into());
@@ -649,12 +716,74 @@ mod tests {
         bytes.truncate(cd);
         bytes[33] ^= 1;
         fs::write(&src, bytes).unwrap();
-        let result = salvage(state.path(), &src, &dest).unwrap();
+        let result = salvage(state.path(), &src, &dest, "").unwrap();
         assert_eq!(result.len(), 1);
         assert_eq!(fs::read(dest.join("docs/good")).unwrap(), b"example");
         assert!(!dest.join("bad").exists());
         assert!(!p.join("escape").exists());
-        assert!(salvage(state.path(), &src, &dest).is_err());
+        assert!(salvage(state.path(), &src, &dest, "").is_err());
+    }
+    #[test]
+    fn salvage_password_and_missing_local_header() {
+        let t = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let src = t.path().join("test.zip");
+        let mut z = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+        for name in ["lost", "saved"] {
+            z.start_file(
+                name,
+                zip::write::SimpleFileOptions::default()
+                    .with_aes_encryption(zip::AesMode::Aes256, "secret"),
+            )
+            .unwrap();
+            z.write_all(b"original").unwrap();
+        }
+        let mut data = z.finish().unwrap().into_inner();
+        data[0] = 0;
+        fs::write(&src, &data).unwrap();
+        let dest = t.path().join("indexed");
+        assert!(salvage(state.path(), &src, &dest, "wrong").is_err());
+        assert!(!dest.exists());
+        assert_eq!(
+            salvage(state.path(), &src, &dest, "secret").unwrap().len(),
+            1
+        );
+        assert_eq!(fs::read(dest.join("saved")).unwrap(), b"original");
+        data[0] = b'P';
+        data.truncate(data.windows(4).position(|w| w == b"PK\x01\x02").unwrap());
+        fs::write(&src, &data).unwrap();
+        let local = t.path().join("local");
+        assert_eq!(
+            salvage(state.path(), &src, &local, "secret").unwrap().len(),
+            2
+        );
+        assert_eq!(fs::read(local.join("lost")).unwrap(), b"original");
+    }
+    #[test]
+    fn rar_embedded_recovery_restores_bytes_and_preserves_input() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let src = temp.path().join("damage.rar");
+        let dest = temp.path().join("repair.rar");
+        let mut builder = rars::Builder::new(rars::ArchiveVersion::Rar50)
+            .store(true)
+            .recovery_percent(Some(10));
+        builder
+            .add_bytes(b"sample".to_vec(), vec![31u8; 65536], None, None)
+            .unwrap();
+        let original = builder.to_bytes().unwrap();
+        let mut damaged = original.clone();
+        damaged[4096] ^= 0xff;
+        fs::write(&src, &damaged).unwrap();
+        assert!(verify_archive(state.path(), &src, "").is_err());
+        repair_rar(state.path(), &src, &dest, "").unwrap();
+        assert_eq!(fs::read(&src).unwrap(), damaged);
+        assert_eq!(fs::read(&dest).unwrap(), original);
+        assert!(repair_rar(state.path(), &src, &dest, "").is_err());
+        let other = temp.path().join("invalid.rar");
+        fs::write(&src, b"unrecoverable").unwrap();
+        assert!(repair_rar(state.path(), &src, &other, "").is_err());
+        assert!(!other.exists());
     }
     #[test]
     fn zip_member_only() {

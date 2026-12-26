@@ -279,7 +279,7 @@ function updateJob(job) {
     }
 
     if (job.cancelRequested) {
-        lines.push(fwText("Cancellation requested"));
+        lines.push(job.resumeButton ? fwText("Pausing…") : fwText("Cancellation requested"));
     }
 
     job.detail.textContent =
@@ -337,7 +337,7 @@ async function executeJob(job) {
 
     job.state = "running";
     job.message = job.policy === "overwrite"
-        ? fwText("Preparing replacement. Pause is available until the backup step.")
+        ? fwText("Preparing replacement. Pause takes effect at a safe point.")
         : fwText("Preparing operation...");
     updateJob(job);
 
@@ -450,6 +450,13 @@ async function runQueue() {
             savePreference("fileworks.queue.active", "yes");
             await executeJob(job);
             last=job;
+            if(job.cancelRequested && job.policy==="overwrite" && job.state==="completed"){
+                queueAfter.value="";
+                job.message=fwText("Replacement completed before pause. The backup was kept.");
+                updateJob(job);
+                showOperationMessage(job.message,true);
+                if(!queuePaused && operationQueue.some(other=>other.state==="queued"))byId("pause-queue").click();
+            }
             if(job.state==="incomplete" && job.resumeButton && /file unavailable|os error (32|33)\b|permission denied|access is denied/i.test(job.message)){
                 const choice=skipLocked?"skip":await lockedChoice(job);
                 if(choice==="retry"){retryTransfer(job);continue;}

@@ -174,3 +174,49 @@ fn refuses_overwrite_without_journal() {
 
     assert!(!fixture.backup.exists());
 }
+
+#[test]
+fn pause_after_backup_restores_original_without_clobbering_competitors() {
+    use fileworks::core::{identity::file_identity, overwrite::publish_overwrite};
+    for competing in [false, true] {
+        let f = Fixture::new();
+        let plan = plan_overwrite(&f.source, &f.destination, &f.backup).unwrap();
+        let stage = f.destination.with_file_name(".fileworks-resume-test");
+        fs::copy(&f.source, &stage).unwrap();
+        let id = file_identity(&stage).unwrap();
+        let result = publish_overwrite(&f.journal, &plan, &stage, &id, || {
+            if !f.backup.exists() {
+                return Ok(());
+            }
+            if competing {
+                fs::write(&f.destination, b"other").unwrap();
+            }
+            Err(std::io::Error::other("Transfer paused"))
+        })
+        .unwrap();
+        assert!(result.recorded());
+        assert_eq!(fs::read(&stage).unwrap(), b"new");
+        if competing {
+            assert!(matches!(
+                result.outcome,
+                OverwriteOutcome::BackupRetained(_)
+            ));
+            assert_eq!(fs::read(&f.destination).unwrap(), b"other");
+            assert_eq!(fs::read(&f.backup).unwrap(), b"old");
+        } else {
+            assert!(matches!(
+                result.outcome,
+                OverwriteOutcome::OriginalNotMoved(_)
+            ));
+            assert_eq!(fs::read(&f.destination).unwrap(), b"old");
+            assert!(!f.backup.exists());
+            assert!(
+                publish_overwrite(&f.journal, &plan, &stage, &id, || Ok(()))
+                    .unwrap()
+                    .succeeded()
+            );
+            assert_eq!(fs::read(&f.destination).unwrap(), b"new");
+            assert_eq!(fs::read(&f.backup).unwrap(), b"old");
+        }
+    }
+}

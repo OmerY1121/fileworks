@@ -20,8 +20,11 @@ tauri-plugin-dialog = "2"
 tempfile = "3"
 fs2 = "=0.4.3"
 sevenz-rust2 = { version = "=0.30.0", default-features = false, features = ["aes256","compress","deflate"] }
-rars = { version = "=0.13.6", default-features = false, features = ["encryption"] }
+rars = { version = "=0.13.6", default-features = false, features = ["encryption","recovery"] }
 zip = { version = "=9.8.2", default-features = false, features = ["aes-crypto","deflate"] }
 
 [target."cfg(windows)".dependencies]
 windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Power", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
+
+[dev-dependencies]
+rars = { version = "=0.13.6", default-features = false, features = ["write"] }

@@ -16,6 +16,9 @@ Development. Improve archive browsing, split transfers and everyday Explorer con
 
 - Resume staged overwrites with a verified backup and reject changes to the original destination. Recover intact local entries from ZIP files with missing directories.
 
+- Handle pause requests during backup verification, restore the original without overwriting another writer and preserve interrupted transfers.
+- Verify single-volume RAR repairs using embedded recovery data, recover password-protected ZIP entries, handle tagged ZIP64 v1 extensions and offer a 7Z shortcut for private file names.
+
 ## 0.10.1
 
 Development. Improve Explorer layout, ZIP shortcuts, Windows context menus, folder selection and archive previews.

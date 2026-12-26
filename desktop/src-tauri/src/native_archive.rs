@@ -308,6 +308,7 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, fast: bool)
                 writer.set_content_methods(vec![Lzma2Options::from_level(1).into()]);
             }
             if !password.is_empty() {
+                writer.set_encrypt_header(true);
                 writer.set_content_methods(vec![
                     AesEncoderOptions::new(Password::new(password)).into(),
                     Lzma2Options::from_level(if fast { 1 } else { 3 }).into(),
@@ -616,6 +617,9 @@ mod tests {
             let archive = p.join(format!("sample.{suffix}"));
             let dest = p.join("unpacked");
             run(&root, &[file], &archive, "secret", true).unwrap();
+            if suffix == "7z" {
+                assert!(tools::browse(&root, &archive, None).is_err());
+            }
             let inputs = [archive];
             assert!(run(&root, &inputs, &dest, "bad", false).is_err());
             assert!(!dest.exists());

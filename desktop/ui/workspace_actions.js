@@ -290,7 +290,23 @@ globalThis.fwWorkspace = (() => {
         labelInput(d,fwText("Password (optional)"),password);
         const repeat = field(fwText("Repeat password"), "", "password");
         repeat.autocomplete = "new-password";
-        if (create) labelInput(d,fwText("Repeat password"),repeat);
+        if (create) {
+            labelInput(d,fwText("Repeat password"),repeat);
+            const privacy=node("small",fwText("Password-protected ZIP files show names. Choose 7Z with a password to hide names."));
+            const hide=button(fwText("Hide file names with 7Z"),()=>{
+                format.value="7z";
+                format.onchange();
+                password.focus();
+            });
+            const update=()=>{
+                privacy.hidden=hide.hidden=!password.value || format.value!=="zip";
+            };
+            const change=format.onchange;
+            format.onchange=()=>{change();update();};
+            password.addEventListener("input",update);
+            d.append(privacy,hide);
+            update();
+        }
         d.append(node("small", fwText("Up to 100,000 entries. Check available disk space. Existing destinations are never replaced.")));
         d.addEventListener("close", () => {password.value = repeat.value = "";});
         submit(d,create ? fwText("Create Archive") : fwText("Extract"), async () => {
@@ -462,9 +478,34 @@ globalThis.fwWorkspace = (() => {
         if (!clipboard) throw Error(fwText("Copy or cut a selection in FileWorks first."));
         transfer(clipboard.items,panel.current,clipboard.action,clipboard);
     }
+    function repairRar(path){
+        const d=dialog(fwText("Repair RAR"));
+        const dest=field(fwText("Destination"),path.replace(/[.]rar$/i,".repaired.rar"));
+        const password=field(fwText("Password (optional)"),"","password");
+        password.autocomplete="off";
+        d.addEventListener("close",()=>{password.value="";});
+        d.append(node("pre",path),node("p",fwText("Requires a recovery record inside the RAR. The original stays unchanged.")));
+        labelInput(d,fwText("Destination"),dest);
+        d.append(button(fwText("Choose folder"),async()=>{
+            const dir=await window.__TAURI__.dialog.open({directory:true});
+            if(dir)dest.value=joinedPath(dir,basename(dest.value));
+        }));
+        labelInput(d,fwText("Password (optional)"),password);
+        submit(d,fwText("Repair RAR"),async()=>{
+            ensureReady();
+            const destination=dest.value;
+            await explorerInvoke("archive_tool",{path,tool:{action:"repairrar",destination,password:password.value}});
+            await refreshExplorerPanels();
+            showOperationMessage(fwText("Repaired and verified: {}",destination),true);
+        });
+    }
     function salvageZip(path){
         const d=dialog(fwText("Recover readable ZIP files"));
         const dest=field(fwText("New output folder"),path+".recovered");
+        const password=field(fwText("Password (optional)"),"","password");
+        password.autocomplete="off";
+        d.addEventListener("close",()=>{password.value="";});
+        labelInput(d,fwText("Password (optional)"),password);
         d.append(node("pre",path),node("p",fwText("Partial recovery only. Keep the original archive. Encrypted or incomplete files may be skipped.")));
         labelInput(d,fwText("New output folder"),dest);
         d.append(button(fwText("Choose folder"),async()=>{
@@ -474,7 +515,7 @@ globalThis.fwWorkspace = (() => {
         submit(d,fwText("Recover readable ZIP files"),async()=>{
             ensureReady();
             const destination=dest.value;
-            const files=await explorerInvoke("archive_tool",{path,tool:{action:"salvage",destination}});
+            const files=await explorerInvoke("archive_tool",{path,tool:{action:"salvage",destination,password:password.value}});
             await refreshExplorerPanels();
             const report=dialog(fwText("Recovered files: {}",files.length));
             report.append(node("pre",destination),node("pre",files.map(file=>file.name).join("\n")));
@@ -775,6 +816,7 @@ globalThis.fwWorkspace = (() => {
             const entry=panel.selected;
             add(fwText("Browse archive"),()=>browseArchive(panel,entry));
             add(fwText("Check archive"),()=>checkArchive(entry.path));
+            if(/[.]rar$/i.test(entry.path) && !/[.]part[0-9]+[.]rar$/i.test(entry.path))add(fwText("Repair RAR"),()=>repairRar(entry.path));
             if(/[.]zip$/i.test(entry.path))add(fwText("Recover readable ZIP files"),()=>salvageZip(entry.path));
         }
         if (panel.selected?.kind==="file") add(fwText("Split into parts"),()=>parts(panel,false));
