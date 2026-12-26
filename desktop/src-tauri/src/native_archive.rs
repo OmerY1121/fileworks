@@ -1,3 +1,4 @@
+pub mod tools;
 // Native, bounded archive reader. Never use archive names as absolute paths.
 use crate::workspace_actions::checked;
 use fileworks::core::{
@@ -86,6 +87,14 @@ impl Write for RarFile {
 }
 
 fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
+    unpack_selected(src, folder, password, None)
+}
+fn unpack_selected(
+    src: &Path,
+    folder: &Path,
+    password: &str,
+    selected: Option<&Path>,
+) -> Result<()> {
     let mut output = Output {
         folder,
         budget: budget(),
@@ -116,7 +125,12 @@ fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
                 if e.windows_attributes() & 0x400 != 0 {
                     return Err(io::Error::other("Links are unsupported").into());
                 }
-                output.item(e.name(), e.is_directory(), e.size(), r)?;
+                let relative = validate_entry_path(&e.name().replace('\\', "/"), e.is_directory())?;
+                if selected.is_none_or(|s| s == relative) {
+                    output.item(e.name(), e.is_directory(), e.size(), r)?;
+                } else {
+                    output.budget.reserve_entry(e.size())?;
+                }
                 Ok(true)
             })?;
         }
@@ -145,7 +159,11 @@ fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
                     return Err("Duplicate file name".into());
                 }
             }
-            space(folder, output.budget.bytes())?;
+            if let Some(name) = selected {
+                space(folder, sizes.get(name).ok_or("Unknown member")?.1)?;
+            } else {
+                space(folder, output.budget.bytes())?;
+            }
             let mut pending = sizes.clone();
             archive.extract_to_with_options(options, |entry| {
                 let name = rar_name(&entry.name, entry.is_directory)?;
@@ -153,6 +171,9 @@ fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
                 let Some((dir, size)) = pending.remove(&name) else {
                     return Err(io::Error::other("Unexpected RAR member").into());
                 };
+                if selected.is_some_and(|s| s != name) {
+                    return Ok(Box::new(io::sink()));
+                }
                 if dir != entry.is_directory {
                     return Err(io::Error::other("RAR type mismatch").into());
                 }
@@ -169,6 +190,9 @@ fn unpack(src: &Path, folder: &Path, password: &str) -> Result<()> {
                 }))
             })?;
             for (name, (dir, size)) in sizes {
+                if selected.is_some_and(|s| s != name) {
+                    continue;
+                }
                 let path = folder.join(name);
                 if dir {
                     fs::create_dir_all(path)?;
@@ -212,7 +236,7 @@ fn stream_source(
     Ok(())
 }
 
-fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<()> {
+fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, fast: bool) -> Result<()> {
     let mut entries = Vec::new();
     let mut budget = budget();
     let mut names = std::collections::HashSet::new();
@@ -251,10 +275,13 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
     match ext(dest).as_str() {
         "7z" => {
             let mut writer = ArchiveWriter::new(out.as_file_mut())?;
+            if fast && password.is_empty() {
+                writer.set_content_methods(vec![Lzma2Options::from_level(1).into()]);
+            }
             if !password.is_empty() {
                 writer.set_content_methods(vec![
                     AesEncoderOptions::new(Password::new(password)).into(),
-                    Lzma2Options::from_level(3).into(),
+                    Lzma2Options::from_level(if fast { 1 } else { 3 }).into(),
                 ]);
             }
             for (name, path, dir, size) in entries {
@@ -272,7 +299,8 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
         }
         "zip" => {
             let mut writer = zip::ZipWriter::new(out.as_file_mut());
-            let opts = zip::write::SimpleFileOptions::default();
+            let opts =
+                zip::write::SimpleFileOptions::default().compression_level(fast.then_some(1));
             for (name, path, dir, size) in entries {
                 if dir {
                     writer.add_directory(name, opts)?;
@@ -302,7 +330,18 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str) -> Result<(
     Ok(())
 }
 
+#[cfg(test)]
 fn run(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, create: bool) -> Result<()> {
+    run_profile(root, paths, dest, password, create, false)
+}
+fn run_profile(
+    root: &Path,
+    paths: &[PathBuf],
+    dest: &Path,
+    password: &str,
+    create: bool,
+    fast: bool,
+) -> Result<()> {
     if paths.is_empty()
         || paths.len() > ArchiveLimits::default().max_entries as usize
         || password.len() > 1024
@@ -321,7 +360,7 @@ fn run(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, create: bool
     )?;
     crate::protected_data::protect(root, dest)?;
     if create {
-        return pack(root, paths, dest, password);
+        return pack(root, paths, dest, password, fast);
     }
     let src = &paths[0];
     if paths.len() != 1 || !checked(root, src)?.is_file() {
@@ -350,6 +389,7 @@ pub async fn native_archive(
     destination: PathBuf,
     password: String,
     create: bool,
+    fast: Option<bool>,
 ) -> std::result::Result<(), String> {
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -357,7 +397,15 @@ pub async fn native_archive(
             .try_lock()
             .map_err(|_| "Operation engine is busy")?;
         let _lock = crate::process_lock::acquire(&root.join("journal"))?;
-        run(&root, &paths, &destination, &password, create).map_err(|e| e.to_string())
+        run_profile(
+            &root,
+            &paths,
+            &destination,
+            &password,
+            create,
+            fast.unwrap_or(false),
+        )
+        .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -494,6 +542,11 @@ mod tests {
         let dest = temp.path().join("output");
         fs::create_dir(&dest).unwrap();
         fs::write(&source, rar).unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().join("private");
+        let out = temp.path().join("chosen");
+        tools::browse(&root, &source, Some((&out, 0, "test.txt", ""))).unwrap();
+        assert_eq!(fs::read(out.join("test.txt")).unwrap(), b"FileWorks");
         unpack(&source, &dest, "").unwrap();
         assert_eq!(fs::read(dest.join("test.txt")).unwrap(), b"FileWorks");
     }

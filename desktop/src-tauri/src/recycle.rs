@@ -15,6 +15,100 @@ mod engine {
         pub message: String,
     }
 
+    use fileworks::core::{directory_move::directory_identity, identity::FileIdentity};
+    use std::collections::BTreeMap;
+    use std::path::PathBuf;
+    type Tree = BTreeMap<PathBuf, (FileIdentity, u64, Option<String>)>;
+
+    fn snapshot(root: &Path, path: &Path) -> io::Result<Tree> {
+        if path.file_name().is_none() || !crate::workspace_actions::checked(root, path)?.is_dir() {
+            return Err(io::Error::other("Select a regular folder"));
+        }
+        let mut tree = Tree::new();
+        let mut todo = vec![path.to_owned()];
+        while let Some(current) = todo.pop() {
+            let relative = current
+                .strip_prefix(path)
+                .map_err(io::Error::other)?
+                .to_owned();
+            let meta = crate::workspace_actions::checked(root, &current)?;
+            let value = if meta.is_dir() {
+                for item in fs::read_dir(&current)? {
+                    if tree.len() + todo.len() >= 100_000 {
+                        return Err(io::Error::other("Too many entries"));
+                    }
+                    todo.push(item?.path());
+                }
+                (directory_identity(&current)?, 0, None)
+            } else if meta.is_file() {
+                let file = fingerprint_file(&current)?;
+                (file.identity, file.bytes, Some(file.hash))
+            } else {
+                return Err(io::Error::other("Unsupported file type"));
+            };
+            tree.insert(relative, value);
+        }
+        Ok(tree)
+    }
+
+    pub fn folder(
+        root: &Path,
+        source: &Path,
+        copy: Option<&Path>,
+        approve: impl FnOnce(usize, u64) -> bool,
+        recycle: impl FnOnce(&Path) -> Result<(), String>,
+    ) -> io::Result<()> {
+        let before = snapshot(root, source)?;
+        let verify = || -> io::Result<()> {
+            if let Some(path) = copy {
+                let other = snapshot(root, path)?;
+                if other.len() != before.len()
+                    || before.iter().any(|(name, (id, size, hash))| {
+                        other
+                            .get(name)
+                            .is_none_or(|(other_id, n, h)| other_id == id || size != n || hash != h)
+                    })
+                {
+                    return Err(io::Error::other("Destination does not match the source"));
+                }
+            }
+            Ok(())
+        };
+        verify()?;
+        let bytes = before
+            .values()
+            .try_fold(0u64, |n, v| n.checked_add(v.1))
+            .ok_or_else(|| io::Error::other("Size overflow"))?;
+        if !approve(before.len() - 1, bytes) {
+            return Err(io::Error::other("Windows operation cancelled"));
+        }
+        verify()?;
+        let journal = Journal::open(root.join("journal"))?;
+        if snapshot(root, source)? != before {
+            return Err(io::Error::other("Source changed before recycling"));
+        }
+        let id = journal.begin(OperationKind::Trash, source, None, bytes)?;
+        let result = recycle(source).map_err(io::Error::other).and_then(|()| {
+            if fs::symlink_metadata(source).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
+                Ok(())
+            } else {
+                Err(io::Error::other("Source removal could not be confirmed"))
+            }
+        });
+        let outcome = if result.is_ok() {
+            OperationOutcome::Completed
+        } else {
+            OperationOutcome::Partial
+        };
+        journal.finish(
+            &id,
+            outcome,
+            None,
+            result.as_ref().err().map(ToString::to_string),
+        )?;
+        result
+    }
+
     fn validate(root: &Path, source: &Path) -> Result<(), String> {
         if !source.is_absolute() || source.file_name().is_none() {
             return Err("Invalid source path".into());
@@ -294,6 +388,84 @@ pub async fn recycle_file(app: tauri::AppHandle, source: String) -> Result<Strin
         let _ = (app, source);
         Err("Recycle Bin integration requires Windows".into())
     }
+}
+
+#[tauri::command]
+pub async fn recycle_folder(
+    app: tauri::AppHandle,
+    source: std::path::PathBuf,
+    copy: Option<std::path::PathBuf>,
+) -> Result<(), String> {
+    #[cfg(not(windows))]
+    {
+        let _ = (app, source, copy);
+        Err("Recycle Bin integration requires Windows".into())
+    }
+    #[cfg(windows)]
+    {
+        use tauri::Manager;
+        use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+        let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+        tauri::async_runtime::spawn_blocking(move||{
+            let _guard=crate::file_ops::OPERATION_LOCK.try_lock().map_err(|_|"Operation engine is busy".to_owned())?;
+            let _lock=crate::process_lock::acquire(&root.join("journal"))?;
+            check_volume(&source)?;
+            let path=std::fs::canonicalize(&source).map_err(|e|e.to_string())?;
+            for var in ["SystemRoot","ProgramFiles","ProgramFiles(x86)","ProgramData","USERPROFILE"]{
+                if let Some(base)=std::env::var_os(var){
+                    let base=std::fs::canonicalize(base).map_err(|e|e.to_string())?;
+                    if base.starts_with(&path) || (var!="USERPROFILE" && path.starts_with(&base)){
+                        return Err("Protected system folder".to_owned())
+                    }
+                }
+            }
+            engine::folder(&root,&source,copy.as_deref(),|count,bytes|{
+                let prompt=crate::localize("Recycle this folder and its contents? Cancel any permanent deletion prompt.","Klasör ve içeriği Geri Dönüşüm Kutusu’na taşınsın mı? Kalıcı silme sorulursa iptal edin.");
+                let target=copy.as_deref().map(|p|format!("\n→ {}",p.display())).unwrap_or_default();
+                app.dialog().message(format!("{prompt}\n{}{target}\n{count} / {bytes} B",source.display())).buttons(MessageDialogButtons::OkCancel).blocking_show()
+            },recycle_native).map_err(|e|e.to_string())
+        }).await.map_err(|e|e.to_string())?
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn folder_rechecks_content_and_destination() {
+    let t = tempfile::tempdir().unwrap();
+    let p = t.path();
+    let root = p.join("state");
+    let a = p.join("source");
+    let b = p.join("copy");
+    for dir in [&a, &b] {
+        std::fs::create_dir(dir).unwrap();
+        std::fs::write(dir.join("a"), b"a").unwrap();
+    }
+    let never = |_: &std::path::Path| -> Result<(), String> { panic!("unexpected recycle") };
+    assert!(engine::folder(&root, &a, None, |_, _| false, never).is_err());
+    assert!(
+        engine::folder(
+            &root,
+            &a,
+            Some(&b),
+            |_, _| {
+                std::fs::write(a.join("a"), b"b").unwrap();
+                true
+            },
+            never
+        )
+        .is_err()
+    );
+    assert!(engine::folder(&root, &a, Some(&b), |_, _| panic!(), never).is_err());
+    assert!(
+        engine::folder(
+            &root,
+            &a,
+            None,
+            |n, size| n == 1 && size == 1,
+            |path| std::fs::rename(path, p.join("bin")).map_err(|e| e.to_string())
+        )
+        .is_ok()
+    );
 }
 
 #[cfg(test)]

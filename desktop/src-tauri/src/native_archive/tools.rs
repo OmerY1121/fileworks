@@ -1,0 +1,442 @@
+use super::*;
+use fileworks::core::identity::{file_identity, fingerprint_file};
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize)]
+pub struct Member {
+    index: usize,
+    name: String,
+    size: u64,
+    dir: bool,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Parts {
+    bytes: u64,
+    chunk: u64,
+    hash: String,
+}
+
+fn destination<'a>(root: &Path, dest: &'a Path) -> Result<&'a Path> {
+    let parent = dest.parent().ok_or("Invalid destination")?;
+    if !checked(root, parent)?.is_dir() || dest.try_exists()? {
+        return Err("Choose a new destination".into());
+    }
+    validate_entry_path(
+        dest.file_name()
+            .and_then(|s| s.to_str())
+            .ok_or("Invalid name")?,
+        false,
+    )?;
+    crate::protected_data::protect(root, dest)?;
+    Ok(parent)
+}
+
+fn publish(root: &Path, tmp: &Path, dest: &Path) -> Result<()> {
+    destination(root, dest)?;
+    let plan = directory_move::plan_directory_move(tmp, dest)?;
+    let journal = Journal::open(root.join("journal"))?;
+    let tracked = directory_move::execute_directory_move(&journal, &plan)?;
+    tracked.result?;
+    if let Some(e) = tracked.journal_error {
+        return Err(e.into());
+    }
+    Ok(())
+}
+
+pub(super) fn browse(
+    root: &Path,
+    path: &Path,
+    selection: Option<(&Path, usize, &str, &str)>,
+) -> Result<Vec<Member>> {
+    if !checked(root, path)?.is_file() {
+        return Err("Invalid archive".into());
+    }
+    if matches!(ext(path).as_str(), "rar" | "7z") {
+        let id = file_identity(path)?;
+        let mut members = Vec::new();
+        let mut budget = budget();
+        let password = selection.map_or("", |s| s.3);
+        let mut names = 0usize;
+        let mut add = |name: String, dir: bool, size: u64| -> Result<()> {
+            budget.reserve_entry(size)?;
+            names += name.len();
+            if names > 16 * 1024 * 1024 {
+                return Err("Archive directory too large".into());
+            }
+            members.push(Member {
+                index: members.len(),
+                name,
+                size,
+                dir,
+            });
+            Ok(())
+        };
+        let file = fs::File::open(path)?;
+        if ext(path) == "7z" {
+            let reader = ArchiveReader::new_with_memory_limit(
+                file,
+                Password::new(password),
+                (CODEC_MEMORY / 1024) as usize,
+            )?;
+            for e in &reader.archive().files {
+                if e.windows_attributes() & 0x400 != 0 {
+                    return Err("Links are unsupported".into());
+                }
+                add(e.name().to_owned(), e.is_directory(), e.size())?;
+            }
+        } else {
+            let options = rars::ArchiveReadOptions::with_password(password.as_bytes())
+                .with_max_header_count(100_000)
+                .with_max_header_bytes(64 * 1024 * 1024)
+                .with_max_reader_workspace_bytes(CODEC_MEMORY);
+            let archive = rars::ArchiveReader::read_reader_with_options(file, options)?;
+            for item in archive.members() {
+                let m = item.meta;
+                if m.is_redirection || m.is_split_before || m.is_split_after {
+                    return Err("Unsupported link or split archive".into());
+                }
+                add(
+                    std::str::from_utf8(&m.name)?.to_owned(),
+                    m.is_directory,
+                    m.unpacked_size,
+                )?;
+            }
+        }
+        if let Some((dest, index, expected, _)) = selection {
+            let member = members.get(index).ok_or("Unknown member")?;
+            if member.dir || member.name != expected {
+                return Err("Invalid selection".into());
+            }
+            let relative = validate_entry_path(&expected.replace(char::from(92), "/"), false)?;
+            let tmp = tempfile::tempdir_in(destination(root, dest)?)?;
+            unpack_selected(path, tmp.path(), password, Some(&relative))?;
+            let output = tmp.path().join(relative);
+            if file_identity(path)? != id
+                || !output.is_file()
+                || output.metadata()?.len() != member.size
+            {
+                return Err("Archive changed".into());
+            }
+            publish(root, tmp.path(), dest)?;
+            return Ok(vec![]);
+        }
+        return Ok(members);
+    }
+    if ext(path) != "zip" {
+        return Err("Invalid ZIP".into());
+    }
+    let id = file_identity(path)?;
+    let mut zip = zip::ZipArchive::new(fs::File::open(path)?)?;
+    if zip.len() > 100_000 {
+        return Err("Too many entries".into());
+    }
+    if let Some((dest, index, expected, password)) = selection {
+        let parent = destination(root, dest)?;
+        let mut entry = zip.by_index_decrypt(index, password.as_bytes())?;
+        if entry.is_symlink() || entry.is_dir() || entry.name()? != expected {
+            return Err("Invalid selection".into());
+        }
+        let tmp = tempfile::tempdir_in(parent)?;
+        let mut output = Output {
+            folder: tmp.path(),
+            budget: budget(),
+        };
+        output.item(expected, false, entry.size(), &mut entry)?;
+        if file_identity(path)? != id {
+            return Err("Source changed".into());
+        }
+        publish(root, tmp.path(), dest)?;
+        return Ok(vec![]);
+    }
+    let mut names = 0usize;
+    let mut members = Vec::new();
+    for index in 0..zip.len() {
+        // A damaged local header must not hide independent healthy members.
+        let Ok(entry) = zip.by_index_raw(index) else {
+            continue;
+        };
+        if entry.is_symlink() {
+            continue;
+        }
+        let Ok(name) = entry.name() else { continue };
+        let dir = entry.is_dir();
+        if validate_entry_path(&name.replace('\\', "/"), dir).is_err() {
+            continue;
+        }
+        names += name.len();
+        if names > 16 * 1024 * 1024 {
+            return Err("ZIP directory too large".into());
+        }
+        members.push(Member {
+            index,
+            name: name.into_owned(),
+            size: entry.size(),
+            dir,
+        });
+    }
+    Ok(members)
+}
+
+fn split(root: &Path, source: &Path, dest: &Path, chunk: u64) -> Result<()> {
+    use fileworks::core::hashing::{HashAlgorithm, hash_reader};
+    let parent = destination(root, dest)?;
+    let size = checked(root, source)?;
+    if !size.is_file() || chunk == 0 || size.len().div_ceil(chunk) > 100_000 {
+        return Err("Invalid part size".into());
+    }
+    let before = fingerprint_file(source)?;
+    let manifest = serde_json::to_vec(&Parts {
+        bytes: before.bytes,
+        chunk,
+        hash: before.hash.clone(),
+    })?;
+    let mut name = dest
+        .file_name()
+        .ok_or("Invalid destination")?
+        .to_os_string();
+    name.push(".fwpartial");
+    let stage = parent.join(name);
+    let marker = stage.join("parts.json");
+    if !stage.try_exists()? {
+        destination(root, &stage)?;
+        let tmp = tempfile::tempdir_in(parent)?;
+        let mut f = fs::File::create_new(tmp.path().join("parts.json"))?;
+        f.write_all(&manifest)?;
+        f.sync_all()?;
+        drop(f);
+        publish(root, tmp.path(), &stage)?;
+    }
+    let meta = checked(root, &marker)?;
+    let mut previous = Vec::new();
+    if !meta.is_file() || meta.len() > 4096 {
+        return Err("Invalid parts".into());
+    }
+    fs::File::open(&marker)?
+        .take(4097)
+        .read_to_end(&mut previous)?;
+    if previous != manifest {
+        return Err("Previous transfer does not match this file or part size".into());
+    }
+    let id = directory_move::directory_identity(&stage)?;
+    let count = before.bytes.div_ceil(chunk);
+    let mut input = BufReader::new(fs::File::open(source)?);
+    for i in 0..count {
+        let n = chunk.min(before.bytes - i * chunk);
+        let path = stage.join(format!("part.{i:06}"));
+        if path.try_exists()? {
+            let m = checked(root, &path)?;
+            if !m.is_file()
+                || m.len() != n
+                || fingerprint_file(&path)?.hash
+                    != hash_reader((&mut input).take(n), HashAlgorithm::Blake3)?
+            {
+                return Err("Parts checksum mismatch".into());
+            }
+        } else {
+            space(parent, n)?;
+            if directory_move::directory_identity(&stage)? != id {
+                return Err("Destination changed".into());
+            }
+            let mut part = tempfile::NamedTempFile::new_in(parent)?;
+            if io::copy(&mut (&mut input).take(n), &mut part)? != n {
+                return Err("Source changed".into());
+            }
+            part.as_file().sync_all()?;
+            part.persist_noclobber(&path)?;
+        }
+    }
+    if fingerprint_file(source)? != before
+        || directory_move::directory_identity(&stage)? != id
+        || fs::read_dir(&stage)?
+            .take(count as usize + 2)
+            .collect::<io::Result<Vec<_>>>()?
+            .len() as u64
+            != count + 1
+    {
+        return Err("Source or destination changed".into());
+    }
+    publish(root, &stage, dest)
+}
+
+fn join(root: &Path, folder: &Path, dest: &Path) -> Result<()> {
+    let parent = destination(root, dest)?;
+    let path = folder.join("parts.json");
+    let meta = checked(root, &path)?;
+    if !meta.is_file() || meta.len() > 4096 {
+        return Err("Invalid parts".into());
+    }
+    let m: Parts = serde_json::from_reader(fs::File::open(path)?.take(4097))?;
+    if m.chunk == 0 || m.bytes.div_ceil(m.chunk) > 100_000 || m.hash.len() != 64 {
+        return Err("Invalid parts".into());
+    }
+    space(parent, m.bytes)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
+    for i in 0..m.bytes.div_ceil(m.chunk) {
+        let path = folder.join(format!("part.{i:06}"));
+        let meta = checked(root, &path)?;
+        let n = m.chunk.min(m.bytes - i * m.chunk);
+        if !meta.is_file()
+            || meta.len() != n
+            || io::copy(&mut fs::File::open(path)?.take(n), &mut tmp)? != n
+        {
+            return Err("Invalid parts".into());
+        }
+    }
+    tmp.as_file().sync_all()?;
+    if fingerprint_file(tmp.path())?.hash != m.hash {
+        return Err("Parts checksum mismatch".into());
+    }
+    destination(root, dest)?;
+    tmp.persist_noclobber(dest)?;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "lowercase")]
+pub enum Tool {
+    List,
+    Extract {
+        destination: PathBuf,
+        index: usize,
+        name: String,
+        password: String,
+    },
+    Split {
+        destination: PathBuf,
+        mib: u32,
+    },
+    Join {
+        destination: PathBuf,
+    },
+}
+#[tauri::command]
+pub async fn archive_tool(
+    app: tauri::AppHandle,
+    path: PathBuf,
+    tool: Tool,
+) -> std::result::Result<Vec<Member>, String> {
+    let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = crate::file_ops::OPERATION_LOCK
+            .try_lock()
+            .map_err(|_| "Operation engine is busy")?;
+        let _lock = crate::process_lock::acquire(&root.join("journal"))?;
+        match tool {
+            Tool::List => browse(&root, &path, None),
+            Tool::Extract {
+                destination,
+                index,
+                name,
+                password,
+            } => browse(&root, &path, Some((&destination, index, &name, &password))),
+            Tool::Split { destination, mib } => {
+                split(&root, &path, &destination, u64::from(mib) << 20).map(|()| vec![])
+            }
+            Tool::Join { destination } => join(&root, &path, &destination).map(|()| vec![]),
+        }
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn split_join_checks_hash_and_no_clobber() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().join("private");
+        let src = p.join("a.zip");
+        let parts = p.join("parts");
+        let dest = p.join("copy.zip");
+        fs::write(&src, b"1234567").unwrap();
+        split(&root, &src, &parts, 3).unwrap();
+        let stage = p.join("parts.fwpartial");
+        let first = file_identity(parts.join("part.000000")).unwrap();
+        fs::rename(&parts, &stage).unwrap();
+        fs::remove_file(stage.join("part.000002")).unwrap();
+        assert!(split(&root, &src, &parts, 2).is_err());
+        split(&root, &src, &parts, 3).unwrap();
+        assert_eq!(file_identity(parts.join("part.000000")).unwrap(), first);
+        join(&root, &parts, &dest).unwrap();
+        assert_eq!(fs::read(&dest).unwrap(), b"1234567");
+        assert!(join(&root, &parts, &dest).is_err());
+        fs::write(parts.join("part.000001"), b"abc").unwrap();
+        assert!(join(&root, &parts, &p.join("bad")).is_err());
+        assert!(!p.join("bad").exists());
+    }
+    #[test]
+    fn fast_seven_zip_selection() {
+        let t = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().join("private");
+        let p = t.path();
+        let archive = p.join("data.7z");
+        let dest = p.join("out");
+        fs::write(p.join("a"), b"a").unwrap();
+        fs::write(p.join("b"), b"second").unwrap();
+        run_profile(&root, &[p.join("a"), p.join("b")], &archive, "", true, true).unwrap();
+        let entries = browse(&root, &archive, None).unwrap();
+        let i = entries.iter().position(|m| m.name == "b").unwrap();
+        browse(&root, &archive, Some((&dest, i, "b", ""))).unwrap();
+        assert_eq!(fs::read(dest.join("b")).unwrap(), b"second");
+        assert!(!dest.join("a").exists());
+    }
+    #[test]
+    fn damaged_member_does_not_publish_or_block_healthy_member() {
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().join("private");
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path();
+        let path = p.join("broken.zip");
+        let mut z = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        for name in ["bad", "good"] {
+            z.start_file(
+                name,
+                zip::write::SimpleFileOptions::default()
+                    .compression_method(zip::CompressionMethod::Stored),
+            )
+            .unwrap();
+            z.write_all(b"fixture-bytes").unwrap();
+        }
+        z.finish().unwrap();
+        let mut data = fs::read(&path).unwrap();
+        let first = data
+            .windows(13)
+            .position(|v| v == b"fixture-bytes")
+            .unwrap();
+        data[first] ^= 1;
+        fs::write(&path, data).unwrap();
+        let dest = p.join("recovered");
+        assert!(browse(&root, &path, Some((&dest, 0, "bad", ""))).is_err());
+        assert!(!dest.exists());
+        browse(&root, &path, Some((&dest, 1, "good", ""))).unwrap();
+        assert_eq!(fs::read(dest.join("good")).unwrap(), b"fixture-bytes");
+    }
+    #[test]
+    fn zip_member_only() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().join("private");
+        let path = p.join("a.zip");
+        let dest = p.join("out");
+        let mut z = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        for name in ["a", "b/c", "../evil"] {
+            z.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(b"abc").unwrap();
+        }
+        z.finish().unwrap();
+        assert_eq!(browse(&root, &path, None).unwrap().len(), 2);
+        assert!(browse(&root, &path, Some((&dest, 1, "wrong", ""))).is_err());
+        browse(&root, &path, Some((&dest, 1, "b/c", ""))).unwrap();
+        assert!(!dest.join("a").exists());
+        assert_eq!(fs::read(dest.join("b/c")).unwrap(), b"abc");
+    }
+}

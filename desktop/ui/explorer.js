@@ -205,8 +205,8 @@ class ExplorerPanel {
     }
 
     openSelected() {
-        if (this.selected?.kind === "file" && /\.(rar|7z)$/i.test(this.selected.path)) {
-            globalThis.fwWorkspace.native(this, false);
+        if (this.selected?.kind==="file" && /[.](zip|7z|rar)$/i.test(this.selected.path)) {
+            globalThis.fwWorkspace.browseArchive(this);
             return;
         }
         if (globalThis.FileWorksArchiveExplorer?.external(this.selected)) {
@@ -303,6 +303,7 @@ class ExplorerPanel {
                 formatFileDate(entry.modified);
 
             row.append(name, size, modified);
+            globalThis.fwWorkspace?.decorate(row,entry);
 
             row.addEventListener("click", event => {
                 this.select(entry, row, event);
@@ -437,7 +438,9 @@ async function initializeExplorer() {
                 if (index >= 0 && row) {
                     primary.select(primary.entries[index], row);
                     row.scrollIntoView({ block: "nearest" });
-                    if (startup.archive_action) {
+                    if (startup.archive_action==="browse") {
+                        if (/[.](zip|7z|rar)$/i.test(primary.selected?.name)) primary.openSelected();
+                    } else if (startup.archive_action) {
                         const launch = () => globalThis.FileWorksArchiveExplorer.quick(
                             primary, startup.archive_action
                         );

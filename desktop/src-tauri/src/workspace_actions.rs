@@ -32,6 +32,30 @@ pub(super) fn checked(root: &Path, path: &Path) -> io::Result<fs::Metadata> {
     path.symlink_metadata()
 }
 
+pub(super) fn folder_size(root: &Path, source: &Path) -> io::Result<u64> {
+    if !checked(root, source)?.is_dir() {
+        return Err(io::Error::other("Invalid folder"));
+    }
+    let mut pending = vec![source.to_owned()];
+    let mut size = 0u64;
+    while let Some(dir) = pending.pop() {
+        for entry in fs::read_dir(dir)? {
+            let path = entry?.path();
+            let m = checked(root, &path)?;
+            if m.is_dir() {
+                pending.push(path);
+            } else if m.is_file() {
+                size = size
+                    .checked_add(m.len())
+                    .ok_or_else(|| io::Error::other("Size overflow"))?;
+            } else {
+                return Err(io::Error::other("Unsupported file type"));
+            }
+        }
+    }
+    Ok(size)
+}
+
 fn new_folder(root: &Path, parent: &Path, name: &str) -> io::Result<PathBuf> {
     if !checked(root, parent)?.is_dir() || name.contains(['/', '\\']) || name.trim() != name {
         return Err(io::Error::other("Invalid folder name"));
@@ -167,6 +191,45 @@ fn launch(_: &Path, _: bool) -> Result<(), String> {
     Err("Windows only".into())
 }
 
+#[cfg(windows)]
+fn drag_out(path: &Path) -> Result<String, String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::{
+        Win32::{
+            System::{
+                Com::IDataObject,
+                Ole::{DROPEFFECT_COPY, OleInitialize, OleUninitialize},
+            },
+            UI::Shell::{BHID_DataObject, IShellItem, SHCreateItemFromParsingName, SHDoDragDrop},
+        },
+        core::PCWSTR,
+    };
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    // A dedicated STA owns the shell objects and the drag loop. Never offer move or deletion.
+    std::thread::Builder::new()
+        .name("fileworks-drag".into())
+        .spawn(move || {
+            struct Apartment;
+            impl Drop for Apartment {
+                fn drop(&mut self) {
+                    unsafe { OleUninitialize() }
+                }
+            }
+            unsafe {
+                OleInitialize(None)?;
+                let _apartment = Apartment;
+                let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None)?;
+                let data: IDataObject = item.BindToHandler(None, &BHID_DataObject)?;
+                SHDoDragDrop(None, &data, None, DROPEFFECT_COPY)?;
+                windows::core::Result::Ok(String::new())
+            }
+        })
+        .map_err(|e| e.to_string())?
+        .join()
+        .map_err(|_| "Drag interrupted".to_owned())?
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn workspace_action(
     app: tauri::AppHandle,
@@ -179,6 +242,30 @@ pub async fn workspace_action(
     tauri::async_runtime::spawn_blocking(move || {
         let msg = |e: io::Error| e.to_string();
         match action.as_str() {
+            "kind" | "drag" => {
+                let m = checked(&root, &path).map_err(msg)?;
+                let kind = if m.is_dir() {
+                    "directory"
+                } else if m.is_file() {
+                    "file"
+                } else {
+                    return Err("Unsupported file type".into());
+                };
+                if action == "kind" {
+                    return Ok(kind.into());
+                }
+                #[cfg(windows)]
+                {
+                    drag_out(&path)
+                }
+                #[cfg(not(windows))]
+                {
+                    Err("Windows only".into())
+                }
+            }
+            "size" => folder_size(&root, &path)
+                .map(|n| n.to_string())
+                .map_err(msg),
             "known" => Ok(known(&name)?.to_string_lossy().into_owned()),
             "mkdir" => {
                 let _guard = crate::file_ops::OPERATION_LOCK
@@ -239,6 +326,18 @@ pub async fn workspace_action(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn folder_size_counts_nested_files_and_rejects_private_data() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path();
+        let root = p.join("state");
+        let dir = p.join("folder");
+        fs::create_dir_all(dir.join("child")).unwrap();
+        fs::write(dir.join("child/a"), b"0123").unwrap();
+        fs::write(dir.join("b"), b"456").unwrap();
+        assert_eq!(folder_size(&root, &dir).unwrap(), 7);
+        assert!(folder_size(&root, p).is_err());
+    }
     #[test]
     fn creates_only_new_child_folders() {
         let t = tempfile::tempdir().unwrap();

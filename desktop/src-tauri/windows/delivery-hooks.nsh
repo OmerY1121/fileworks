@@ -8,6 +8,11 @@ LangString FileWorksReview ${LANG_ENGLISH} "Review delivery in FileWorks"
 LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
 
 !macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKCU "Software\Classes\FileWorks.Archive" "" "FileWorks Archive"
+  WriteRegStr HKCU "Software\Classes\FileWorks.Archive\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --browse "%1"'
+  WriteRegStr HKCU "Software\Classes\.zip\OpenWithProgids" "FileWorks.Archive" ""
+  WriteRegStr HKCU "Software\Classes\.7z\OpenWithProgids" "FileWorks.Archive" ""
+  WriteRegStr HKCU "Software\Classes\.rar\OpenWithProgids" "FileWorks.Archive" ""
   WriteRegStr HKCU "Software\Classes\*\shell\FileWorkszip" "" "$(FWzip)"
   WriteRegStr HKCU "Software\Classes\*\shell\FileWorkszip" "MultiSelectModel" "Single"
   WriteRegStr HKCU "Software\Classes\*\shell\FileWorkszip\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --zip "%1"'
@@ -53,6 +58,13 @@ LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ReadRegStr $0 HKCU "Software\Classes\FileWorks.Archive\shell\open\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --browse "%1"' 0 fw_keep_associations
+  DeleteRegValue HKCU "Software\Classes\.zip\OpenWithProgids" "FileWorks.Archive"
+  DeleteRegValue HKCU "Software\Classes\.7z\OpenWithProgids" "FileWorks.Archive"
+  DeleteRegValue HKCU "Software\Classes\.rar\OpenWithProgids" "FileWorks.Archive"
+  DeleteRegKey HKCU "Software\Classes\FileWorks.Archive"
+  fw_keep_associations:
   ReadRegStr $0 HKCU "Software\Classes\*\shell\FileWorkszip\command" ""
   StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --zip "%1"' 0 +2
   DeleteRegKey HKCU "Software\Classes\*\shell\FileWorkszip"

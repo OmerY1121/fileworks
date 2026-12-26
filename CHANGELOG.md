@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.2
+
+Development. Improve archive browsing, split transfers and everyday Explorer controls.
+
+- Browse ZIP, 7Z and RAR folders, select individual entries, recover readable ZIP members and save a compression profile.
+- Split files into resumable FileWorks parts and verify the joined output.
+- Add a separate folder recycle action and a two-stage cross-drive folder move on Windows.
+- Add clickable paths, conflict details, properties, session tags, optional thumbnails, shortcuts, notifications and tab reopening.
+- Add Windows archive associations, external drag support and a standalone CI artifact.
+
 ## 0.10.1
 
 Development. Improve Explorer layout, ZIP shortcuts, Windows context menus, folder selection and archive previews.

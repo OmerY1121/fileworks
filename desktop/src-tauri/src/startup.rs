@@ -20,6 +20,7 @@ fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
     };
 
     let archive_action = match flag.to_str() {
+        Some("--browse") => Some("browse"),
         Some("--open") => None,
         Some("--zip") => Some("create"),
         Some("--extract") => Some("extract"),
@@ -35,6 +36,18 @@ fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
 
     let path = std::path::absolute(path).map_err(|error| error.to_string())?;
 
+    if archive_action == Some("browse")
+        && !path
+            .extension()
+            .and_then(|v| v.to_str())
+            .is_some_and(|ext| {
+                ["zip", "7z", "rar"]
+                    .iter()
+                    .any(|k| ext.eq_ignore_ascii_case(k))
+            })
+    {
+        return Err("Unsupported archive".into());
+    }
     let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
 
     if super::explorer::is_link(&metadata) {

@@ -87,6 +87,7 @@ function beginFileOperation(action) {
     operationRequest = {
         action,
         source: selected.path,
+        kind: selected.kind,
         allowPolicy: action === "copy" && selected.kind === "file"
     };
 
@@ -398,6 +399,8 @@ async function runQueue() {
             // Never persist paths or replay a potentially completed operation on restart.
             savePreference("fileworks.queue.active", "yes");
             await executeJob(job);
+            globalThis.fwWorkspace.completion(job.state==="completed");
+
             if (job.state === "incomplete") {
                 byId("review-interruption").hidden = false;
             } else if (byId("review-interruption").hidden) {
@@ -407,6 +410,11 @@ async function runQueue() {
             globalThis.FileWorksArchiveQueue.pruneFinished(
                 operationQueue
             );
+            if(job.finishFolder && job.state==="completed"){
+                if(!queuePaused && operationQueue.some(other=>other.state==="queued"))byId("pause-queue").click();
+                globalThis.fwWorkspace.finishMove(job.source,job.destination);
+                break;
+            }
         }
     } finally {
         queueRunning = false;
@@ -470,8 +478,11 @@ async function submitFileOperation(event) {
         window.fileworksTrashRunning ||
         window.fileworksRecoveryRunning) return;
 
+    const finishFolder=globalThis.fwWorkspace.crossVolume(request.action,{kind:request.kind,path:request.source},destination);
     const job = {
         ...request,
+        finishFolder,
+        action:finishFolder?"copy":request.action,
         expectedIdentity,
         destination,
         policy,

@@ -64,7 +64,7 @@ jobs:
           cache-on-failure: "false"
           save-if: >-
             ${{ github.ref == 'refs/heads/main' ||
-                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.10.1') }}
+                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.10.2') }}
 
       - name: Report validation cache status
         run: echo "Exact cache hit = ${{ steps.validation_cache.outputs.cache-hit }}"
@@ -324,4 +324,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+          overwrite: true
+
+      - name: Prepare standalone executable from verified distribution
+        run: |
+          mkdir portable
+          cp dist/fileworks-desktop.exe portable/
+          cd portable
+          sha256sum fileworks-desktop.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FileWorks-Portable-Windows-x64
+          path: portable/
+          if-no-files-found: error
+          retention-days: 30
           overwrite: true

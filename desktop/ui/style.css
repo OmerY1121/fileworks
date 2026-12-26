@@ -1227,3 +1227,16 @@ p {
 .workspace-dialog img { max-width:100%; max-height:60vh; object-fit:contain; }
 .workspace-dialog p:empty { display:none; }
 .workspace-dialog::backdrop { background: #0008; }
+
+.fw-crumbs {display:flex; min-width:0; overflow-x:auto; gap:2px;}
+.fw-crumbs[hidden] {display:none}
+.fw-crumbs button {padding:2px 6px; white-space:nowrap; font-size:0.9em;}
+.fw-crumbs button::after {content:" ›"; color:#9cbd30;}
+.fw-members {display:grid; gap:2px; max-height:42vh; overflow:auto;}
+.fw-members button {text-align:left; overflow-wrap:anywhere;}
+.file-name img {object-fit:contain; flex:none;}
+@media (prefers-reduced-motion:no-preference) {
+    .navigation-buttons button svg, .file-row .file-name svg {transition:transform 120ms ease-out;}
+    .navigation-buttons button:enabled:hover svg,.file-row:hover .file-name svg {transform:translateY(-1px) scale(1.08);}
+}
+.workspace-dialog input[type="checkbox"] {width:auto; justify-self:start;}

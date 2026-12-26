@@ -157,3 +157,54 @@ test("large text preview reads pages on demand and can go back",async({page})=>{
     await expect(btn(d,"Previous page")).toBeDisabled();
     expect((await calls(page,"preview_bytes")).map(x=>x.offset)).toEqual([0,524288,0]);
 });
+
+test("ZIP navigation only extracts the chosen member after confirmation",async({page})=>{
+    await page.evaluate(()=>{
+        window.__fwWorkspaceMock.handlers.list_directory=({path})=>({path,parent:null,skipped:0,
+            entries:[{name:"demo.zip",path:path+"\\demo.zip",kind:"file",bytes:99,modified:10}]});
+        window.__fwWorkspaceMock.handlers.archive_tool=({tool})=>tool.action==="list"?
+            [{index:4,name:"docs/readme.txt",size:4,dir:false}]:[];
+    });
+    await page.locator('#primary-panel [data-action="refresh"]').click();
+    await row(page).first().dblclick();
+    await btn(dialog(page),"docs/").click();
+    await dialog(page).getByText(/readme.txt/).click();
+    expect(await calls(page,"archive_tool")).toHaveLength(1);
+    await btn(dialog(page).last(),"Extract").click();
+    await expect.poll(async()=> (await calls(page,"archive_tool")).length).toBe(2);
+    expect((await calls(page,"archive_tool"))[1].tool).toMatchObject({action:"extract",index:4,name:"docs/readme.txt"});
+});
+
+test("folder properties only calculate size when requested",async({page})=>{
+    await row(page).last().click({button:"right"});
+    await btn(page,"Properties").click();
+    expect((await calls(page,"workspace_action")).filter(c=>c.action==="size")).toHaveLength(0);
+    await btn(dialog(page),"Calculate folder size").click();
+    await expect.poll(async()=> (await calls(page,"workspace_action")).at(-1)?.action).toBe("size");
+});
+test("compression profile remembers settings but never the password",async({page})=>{
+    await row(page).first().click({button:"right"});
+    await btn(page,"Create ZIP or 7Z").click();
+    const d=dialog(page);
+    await d.locator("select").selectOption("7z");
+    await d.getByRole("checkbox").check();
+    await d.locator("input[type=password]").first().fill("fixture-only");
+    await btn(d,"Save compression profile").click();
+    await btn(d,"Cancel").click();
+    await row(page).first().click({button:"right"});
+    await btn(page,"Create ZIP or 7Z").click();
+    await expect(d.locator("select")).toHaveValue("7z");
+    await expect(d.getByRole("checkbox")).toBeChecked();
+    await expect(d.locator("input[type=password]").first()).toHaveValue("");
+});
+test("split workflow only sends a request after explicit review",async({page})=>{
+    await page.evaluate(()=>{window.__fwWorkspaceMock.handlers.archive_tool=()=>[];});
+    await row(page).first().click({button:"right"});
+    await btn(page,"Split into parts").click();
+    const d=dialog(page);
+    await d.getByRole("spinbutton").fill("5");
+    expect(await calls(page,"archive_tool")).toHaveLength(0);
+    await btn(d,"Split into parts").click();
+    await expect(d).toHaveCount(0);
+    expect((await calls(page,"archive_tool"))[0].tool).toMatchObject({action:"split",mib:5});
+});

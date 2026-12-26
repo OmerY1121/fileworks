@@ -81,3 +81,7 @@ Select files or folders, then use File actions → Create ZIP or 7Z. The optiona
 Explorer uses the standard archive limits above (100,000 entries and disk-space checks). ZIP and 7Z creation streams file contents and reserves ZIP64 headers for large files. RAR input uses a seekable file and streams decoded members to disk. The 128 MiB codec workspace budget for RAR and 7Z decoding can reject unusually large dictionaries. Compressed input size alone no longer triggers the previous 128 MiB rejection. Files are staged beside the destination. Existing targets are rejected. Links, split RAR sets, unsupported compression methods and non-UTF-8 RAR names may require an external tool. FileWorks does not create RAR files.
 
 Windows can optionally open an existing 7-Zip installation for split volumes and compatibility. A separate dialog requests approval. FileWorks cannot verify, journal or undo operations performed in that application.
+
+## Explorer 0.10.2
+
+Double-click a ZIP, 7Z or RAR to browse. Single-file extraction preserves the internal relative path in a new directory. Solid archives can require decoding other members. Password-protected headers may require whole-archive extraction instead. For a damaged ZIP with a readable directory, choose individual healthy files. Failed extraction never publishes the staged output. FileWorks .parts folders support split and join with BLAKE3 verification. They are separate from third-party multipart formats.

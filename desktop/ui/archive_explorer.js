@@ -400,7 +400,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
                     globalThis.fwWorkspace.native(activeExplorerPanel,false,[{path:paths[0]}]);
                     return;
                 }
-                prepare(paths, paths.length === 1 && archivePattern.test(paths[0]) ? "extract" : "create");
+                if(paths.length===1 && archivePattern.test(paths[0]))prepare(paths,"extract");
+                else globalThis.fwWorkspace.drop(paths,activeExplorerPanel);
             } catch (error) {
                 activeExplorerPanel.status.textContent = String(error.message || error);
             }
