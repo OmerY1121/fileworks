@@ -14,6 +14,7 @@ FileWorks - Local file management and automation
 USAGE:
     fileworks --help
     fileworks --version
+    fileworks license <status|device|install>  (install reads a signed response from stdin)
     fileworks scan <PATH> [OPTIONS]
     fileworks hash <FILE> [--algorithm blake3|sha256]
     fileworks compare <FILE1> <FILE2>
@@ -317,6 +318,31 @@ fn run() -> Result<ExitCode, String> {
         }
         Some("--version") | Some("-V") => {
             println!("FileWorks {VERSION}");
+            Ok(ExitCode::SUCCESS)
+        }
+        Some("license") => {
+            use fileworks::license;
+            use std::io::Read;
+            let action = args.next();
+            if args.next().is_some() {
+                return Err("Unexpected license argument".into());
+            }
+            match action.as_deref().and_then(|s| s.to_str()) {
+                Some("status") => println!("{}", license::status()),
+                Some("device") => println!("{}", license::device()?),
+                Some("install") => {
+                    let mut input = String::new();
+                    std::io::stdin()
+                        .take(515)
+                        .read_to_string(&mut input)
+                        .map_err(|_| "Invalid license input")?;
+                    if input.len() > 514 {
+                        return Err("Oversized license input".into());
+                    }
+                    println!("{:?}", license::install(input.trim())?);
+                }
+                _ => return Err("Expected license status, device or install".into()),
+            }
             Ok(ExitCode::SUCCESS)
         }
         Some("scan") => run_scan(args),

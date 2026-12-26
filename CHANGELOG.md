@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+Development. Add offline license verification, activation and plan checks for desktop and CLI.
+
 ## 0.9.0
 
 Development candidate. Public beta approval and release validation are pending.

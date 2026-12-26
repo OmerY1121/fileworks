@@ -197,6 +197,7 @@ for (const operation of ["copy", "move"]) {
                 window.__fwWorkspaceMock.calls.filter(call =>
                     ![
                         "app_version",
+                        "license_status",
                         "home_directory",
                         "startup_location",
                         "delivery_startup",

@@ -8,6 +8,7 @@ async function open(page, options={}) {
         window.__TAURI__={dialog:{open:async()=>"/picked",save:async()=>"/new.txt"},core:{async invoke(command,args={}){
             mock.calls.push({command,args});if(args.jobId&&command!=="compare_studio_cancel")mock.last=args.jobId;
             switch(command){
+            case "license_status":return "Beta";
             case "app_version":return "0.8.0";
             case "home_directory":return "/data";
             case "list_directory":return {path:args.path,parent:null,entries:[],skipped:0};

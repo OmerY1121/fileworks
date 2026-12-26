@@ -376,6 +376,7 @@ pub async fn compare_studio_capture_baseline(
     left: PathBuf,
     right: PathBuf,
 ) -> Result<usize, String> {
+    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
@@ -397,6 +398,7 @@ pub async fn compare_studio_merge_preview(
     job_id: u64,
     request_json: String,
 ) -> Result<String, String> {
+    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let request: Request = parse(&request_json)?;
     let root = root(&app)?;
@@ -447,6 +449,7 @@ pub async fn compare_studio_merge_prepare(
     session_id: u64,
     resolutions_json: String,
 ) -> Result<String, String> {
+    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let resolutions: Vec<MergeResolution> = parse(&resolutions_json)?;
     let root = root(&app)?;
@@ -495,6 +498,7 @@ pub async fn compare_studio_merge_execute(
     confirmed: bool,
     retain_originals: Option<bool>,
 ) -> Result<String, String> {
+    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     run_reviewed_merge(
         app,
@@ -517,6 +521,7 @@ pub async fn compare_studio_merge_execute_volumes(
     confirmed: bool,
     retain_originals: Option<bool>,
 ) -> Result<String, String> {
+    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     run_reviewed_merge(
         app,
@@ -1005,6 +1010,7 @@ pub async fn compare_studio_save_baseline(
     job_id: u64,
     baseline_id: String,
 ) -> Result<(), String> {
+    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
@@ -1025,6 +1031,7 @@ pub async fn compare_studio_load_baseline(
     job_id: u64,
     baseline_id: String,
 ) -> Result<usize, String> {
+    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let root = root(&app)?;
     let job = Job::begin(job_id)?;

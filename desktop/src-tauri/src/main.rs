@@ -5,10 +5,16 @@ fn app_version() -> &'static str {
     fileworks::CORE_VERSION
 }
 
+#[tauri::command]
+fn license_status() -> &'static str {
+    fileworks::license::status()
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            license_status,
             delivery_guard::delivery_prepare,
             delivery_guard::delivery_publish,
             delivery_guard::delivery_cancel,

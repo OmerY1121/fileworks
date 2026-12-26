@@ -255,6 +255,33 @@ function applyDualPane(enabled) {
     byId("settings-dual-pane").checked = enabled;
 }
 
+async function showLicense() {
+    let plan;
+    try {
+        plan = await window.__TAURI__.core.invoke("license_status");
+    } catch {
+        plan = "Free";
+    }
+    const pro = plan === "Pro" || plan === "Beta";
+    const personal = pro || plan === "Personal";
+    byId("license-plan").textContent = "FileWorks " + (personal ? plan : "Free");
+    byId("fileflow-license").hidden = pro;
+    byId("delivery-guard-license").hidden = pro;
+    for (const id of ["fileflow-editor", "fileflow-library", "delivery-full", "delivery-delta", "delivery-apply"]) {
+        byId(id).disabled = !pro;
+    }
+    // Studio creates its selector dynamically.
+    const mode = document.querySelector("#compare-studio-view #fw-cs-mode");
+    if (!personal && mode) {
+        for (const option of mode.options) {
+            if (!["file", "recovery"].includes(option.value)) {
+                option.disabled = true;
+                option.textContent += " (Personal)";
+            }
+        }
+    }
+}
+
 async function connectBackend() {
     if (!window.__TAURI__?.core?.invoke) {
         byId("connection").textContent = "Browser preview";
@@ -296,6 +323,9 @@ document.querySelectorAll("[data-theme-choice]")
     });
 
 connectBackend();
+document.addEventListener("DOMContentLoaded", () => {
+    if (window.__TAURI__?.core?.invoke) showLicense();
+});
 
 byId("settings-dual-pane").addEventListener("change", event => {
     if (event.target.checked !== dualPane) {
