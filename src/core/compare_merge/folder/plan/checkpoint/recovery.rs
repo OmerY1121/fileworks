@@ -92,7 +92,7 @@ pub(super) fn inspect_journal(
                 | "created"
                 | "publish_intent"
                 | "recovery_retain_output_intent"
-            | "recovery_retain_replacement_intent"
+                | "recovery_retain_replacement_intent"
                 | "incomplete"
                 | "undo_intent"
                 | "undone"

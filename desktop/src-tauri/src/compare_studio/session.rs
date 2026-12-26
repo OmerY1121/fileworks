@@ -496,7 +496,16 @@ pub async fn compare_studio_merge_execute(
     retain_originals: Option<bool>,
 ) -> Result<String, String> {
     primary(&window)?;
-    run_reviewed_merge(app,job_id,session_id,plan_id,confirmed,retain_originals.unwrap_or(false),false).await
+    run_reviewed_merge(
+        app,
+        job_id,
+        session_id,
+        plan_id,
+        confirmed,
+        retain_originals.unwrap_or(false),
+        false,
+    )
+    .await
 }
 #[tauri::command]
 pub async fn compare_studio_merge_execute_volumes(
@@ -509,20 +518,32 @@ pub async fn compare_studio_merge_execute_volumes(
     retain_originals: Option<bool>,
 ) -> Result<String, String> {
     primary(&window)?;
-    run_reviewed_merge(app,job_id,session_id,plan_id,confirmed,retain_originals.unwrap_or(false),true).await
+    run_reviewed_merge(
+        app,
+        job_id,
+        session_id,
+        plan_id,
+        confirmed,
+        retain_originals.unwrap_or(false),
+        true,
+    )
+    .await
 }
 
-async fn run_reviewed_merge(app:tauri::AppHandle, job_id:u64, session_id:u64, plan_id:u64, confirmed:bool, retain_originals:bool, multi_volume:bool)->Result<String,String>{
+async fn run_reviewed_merge(
+    app: tauri::AppHandle,
+    job_id: u64,
+    session_id: u64,
+    plan_id: u64,
+    confirmed: bool,
+    retain_originals: bool,
+    multi_volume: bool,
+) -> Result<String, String> {
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
     tauri::async_runtime::spawn_blocking(move || {
         with_session(session_id, |session| {
-            check_draft(
-                &session.phase,
-                plan_id,
-                confirmed,
-                retain_originals,
-            )?;
+            check_draft(&session.phase, plan_id, confirmed, retain_originals)?;
             protect(&root, &session.paths)?;
             // Checkpoints are owned by the app, never a caller-selected path.
             // Reject linked/reparse-point ancestors before creating checkpoint storage.

@@ -4,8 +4,8 @@ pub mod engine;
 pub mod inputs;
 pub mod preview;
 pub mod records;
-pub mod safety;
 pub mod reviewed_action;
+pub mod safety;
 
 use crate::core::{
     archive::validate_entry_path,
