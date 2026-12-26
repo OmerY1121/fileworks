@@ -88,6 +88,19 @@ def display(label, report):
     print('Observed elapsed (first job start to installer end):', seconds(observed))
 
 
+def compare(baseline, current):
+    if not baseline[2] or current[2] is None:
+        return "Comparison unavailable: incomplete or failed workflow"
+    before, after = baseline[0], current[0]
+    lines = [f"Observed elapsed change: {(current[2] / baseline[2] - 1) * 100:+.1f}%"]
+    for name in sorted(before.keys() & after.keys()):
+        lines.append(f"{name}: {after[name][1] - before[name][1]:+.0f}s")
+    if before.keys() == after.keys():
+        delta = sum(after[name][1] - before[name][1] for name in before)
+        lines.append(f"Total job time change (parallel jobs included): {delta:+.0f}s")
+    return "\n".join(lines)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('run', type=int, nargs='?')
@@ -105,9 +118,6 @@ if __name__ == '__main__':
         if args.baseline is not None:
             baseline = summarize(fetch(args.repo, args.baseline, args.baseline_attempt))
             display('Baseline', baseline)
-            if baseline[2] and current[2] is not None:
-                print(f'Observed elapsed change: {(current[2] / baseline[2] - 1) * 100:+.1f}%')
-            else:
-                print('Comparison unavailable: incomplete or failed workflow')
+            print(compare(baseline, current))
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         parser.exit(1, f'Unable to read workflow timings: {error}\n')

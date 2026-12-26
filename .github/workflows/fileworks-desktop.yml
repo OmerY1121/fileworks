@@ -58,13 +58,13 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           # The desktop dependency graph includes Core; prune the shared target once.
-          key: desktop-validation-shared-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'scripts/rust-version.txt') }}
+          key: desktop-validation-shared-v1-${{ hashFiles('Cargo.lock', 'desktop/src-tauri/Cargo.lock', 'scripts/rust-version.txt') }}
           workspaces: |
             desktop/src-tauri -> ../../target
           cache-on-failure: "false"
           save-if: >-
             ${{ github.ref == 'refs/heads/main' ||
-                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.8.0') }}
+                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.10.0') }}
 
       - name: Report validation cache status
         run: echo "Exact cache hit = ${{ steps.validation_cache.outputs.cache-hit }}"
@@ -95,27 +95,14 @@ jobs:
             --test compare_merge_volume_execution_tests \
             --test compare_merge_volume_recovery_tests -- --ignored
 
+      # Non-PR Windows builds share release dependencies with the installer job.
       - name: Build Core release binary
+        if: runner.os != 'Windows' || github.event_name == 'pull_request'
         run: cargo build --locked --release
 
-      - name: Verify CLI version
-        shell: pwsh
-        run: |
-          $binary = if ($IsWindows) { "target/release/fileworks.exe" } else { "target/release/fileworks" }
-          $actual = & "./$binary" --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $expected = "FileWorks " + (Get-Content VERSION -Raw).Trim()
-          if (($actual -join "`n") -cne $expected) {
-            throw "CLI version mismatch: expected $expected, got $actual"
-          }
-          Write-Output $actual
-
-      - name: Verify CLI scanner
-        shell: pwsh
-        run: |
-          $binary = if ($IsWindows) { "target/release/fileworks.exe" } else { "target/release/fileworks" }
-          & "./$binary" scan src --ext rs --list
-          exit $LASTEXITCODE
+      - name: Verify CLI version and scanner
+        if: runner.os != 'Windows' || github.event_name == 'pull_request'
+        run: python scripts/verify_release_cli.py target/release/fileworks${{ runner.os == 'Windows' && '.exe' || '' }}
 
       - name: Validate Explorer PowerShell syntax
         if: runner.os == 'Windows'
@@ -241,6 +228,12 @@ jobs:
           --target x86_64-pc-windows-msvc
           --bundles nsis
           -- --locked
+
+      - name: Build Windows CLI with shared release dependencies
+        run: cargo build --locked --release --target x86_64-pc-windows-msvc --target-dir desktop/src-tauri/target
+
+      - name: Verify Windows CLI version and scanner
+        run: python scripts/verify_release_cli.py desktop/src-tauri/target/x86_64-pc-windows-msvc/release/fileworks.exe
 
       - name: Collect distribution files
         shell: pwsh

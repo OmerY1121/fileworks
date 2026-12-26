@@ -10,6 +10,8 @@ from check_release_version import ROOT, verify as verify_version
 from ci_timings import REQUIRED, INSTALLER, BUILD, PROMOTION, summarize, fetch
 from verify_windows_artifacts import APP, EXPLORER, MANIFEST, verify
 from test_reporting import emit_unittest
+import verify_release_cli
+import ci_timings
 import clippy_checks
 import quick_check
 import rust_guard
@@ -65,6 +67,25 @@ class RustGuardTests(unittest.TestCase):
             self.assertEqual(text.count("python scripts/rust_guard.py --install-ci"), count)
             self.assertNotIn("rustup update stable", text)
             self.assertNotIn("rustup default stable", text)
+
+
+class ReleaseCliTests(unittest.TestCase):
+    def test_cli_smoke_checks_exact_binary(self):
+        version = (ROOT / "VERSION").read_text().strip()
+        with patch("subprocess.check_output", return_value=f"FileWorks {version}\n"), patch("subprocess.run") as run:
+            verify_release_cli.verify(Path(__file__))
+            run.assert_called_once_with([str(Path(__file__).resolve()),"scan","src","--ext","rs","--list"],
+                                        cwd=ROOT, check=True)
+        with patch("subprocess.check_output", return_value="FileWorks wrong"):
+            with self.assertRaises(ValueError):
+                verify_release_cli.verify(Path(__file__))
+
+    def test_cli_smoke_checks_all_events(self):
+        workflow = (ROOT / ".github/workflows/fileworks-desktop.yml").read_text()
+        self.assertIn("refs/heads/dev/fileworks-" + (ROOT / "VERSION").read_text().strip(), workflow)
+        self.assertEqual(workflow.count("if: runner.os != 'Windows' || github.event_name == 'pull_request'"), 2)
+        self.assertIn("needs: [validate, gui-tests, build-windows]", workflow)
+        self.assertLess(workflow.index("Verify Windows CLI"), workflow.index("Stage unvalidated distribution"))
 
 
 class ClippyTests(unittest.TestCase):
@@ -215,6 +236,15 @@ def jobs():
 
 
 class TimingTests(unittest.TestCase):
+    def test_change_respects_parallelism_and_incomplete_runs(self):
+        baseline = summarize({"jobs":jobs()})
+        faster = summarize({"jobs":jobs()[:-1] + [job(INSTALLER,10,19)]})
+        report = ci_timings.compare(baseline, faster)
+        self.assertIn("elapsed change: -5.0%", report)
+        self.assertIn("parallel jobs included): -60s", report)
+        self.assertIn("unavailable", ci_timings.compare(baseline, summarize({"jobs":[]})))
+
+
     def test_parallel_jobs_not_summed(self):
         rows, critical, observed = summarize({'jobs': jobs()})
         self.assertEqual(len(rows), 5)
