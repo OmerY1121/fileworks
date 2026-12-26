@@ -31,15 +31,27 @@ mod engine {
         crate::protected_data::protect_reserved(root, &source).map_err(|error| error.to_string())
     }
 
+    #[cfg(test)]
     pub fn perform(
         root: &Path,
         source: &Path,
+        recycle: impl FnOnce(&Path) -> Result<(), String>,
+    ) -> Result<RecycleResult, String> {
+        perform_approved(root, source, || Ok(()), recycle)
+    }
+
+    pub fn perform_approved(
+        root: &Path,
+        source: &Path,
+        approve: impl FnOnce() -> Result<(), String>,
         recycle: impl FnOnce(&Path) -> Result<(), String>,
     ) -> Result<RecycleResult, String> {
         validate(root, source)?;
 
         let fingerprint = fingerprint_file(source).map_err(|error| error.to_string())?;
 
+        approve()?;
+        validate(root, source)?;
         let journal = Journal::open(root).map_err(|error| error.to_string())?;
 
         let id = journal
@@ -95,6 +107,57 @@ mod engine {
 }
 
 #[cfg(windows)]
+fn check_volume(path: &std::path::Path) -> Result<(), String> {
+    use std::path::{Component, Prefix};
+    use windows::Win32::{
+        Storage::FileSystem::GetDriveTypeW,
+        System::WindowsProgramming::DRIVE_FIXED,
+        UI::Shell::{SHQUERYRBINFO, SHQueryRecycleBinW},
+    };
+    use windows::core::PCWSTR;
+    let blocked = crate::localize(
+        "Select a file on a local fixed drive.",
+        "Yerel sabit diskte bir dosya seçin.",
+    );
+    let mut parts = path.components();
+    let Some(Component::Prefix(prefix)) = parts.next() else {
+        return Err(blocked.into());
+    };
+    let Prefix::Disk(letter) = prefix.kind() else {
+        return Err(blocked.into());
+    };
+    if parts.next() != Some(Component::RootDir)
+        || path
+            .to_string_lossy()
+            .chars()
+            .skip(2)
+            .any(|c| c == ':' || c.is_control())
+    {
+        return Err(blocked.into());
+    }
+    let root = [letter as u16, b':' as u16, b'\\' as u16, 0];
+    let mut info = SHQUERYRBINFO {
+        cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+        ..Default::default()
+    };
+    // Both shell calls borrow the same NUL-terminated drive root for this call only.
+    unsafe {
+        if GetDriveTypeW(PCWSTR(root.as_ptr())) != DRIVE_FIXED
+            || SHQueryRecycleBinW(PCWSTR(root.as_ptr()), &mut info).is_err()
+        {
+            return Err(blocked.into());
+        }
+    }
+    for ancestor in path.ancestors() {
+        let metadata = ancestor.symlink_metadata().map_err(|e| e.to_string())?;
+        if crate::explorer::is_link(&metadata) {
+            return Err(blocked.into());
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
 fn recycle_native(path: &std::path::Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::System::Com::{
@@ -107,6 +170,7 @@ fn recycle_native(path: &std::path::Path) -> Result<(), String> {
     };
     use windows::core::PCWSTR;
 
+    check_volume(path)?;
     let path = path.to_path_buf();
 
     std::thread::Builder::new()
@@ -174,14 +238,13 @@ fn recycle_native(path: &std::path::Path) -> Result<(), String> {
 
 #[tauri::command]
 pub fn recycle_supported() -> bool {
-    const RECYCLE_VALIDATED: bool = false;
-    cfg!(windows) && RECYCLE_VALIDATED
+    cfg!(windows)
 }
 
 #[tauri::command]
 pub async fn recycle_file(app: tauri::AppHandle, source: String) -> Result<String, String> {
     if !recycle_supported() {
-        return Err("Recycle Bin integration is disabled pending Windows safety validation".into());
+        return Err("Recycle Bin integration requires Windows".into());
     }
 
     #[cfg(windows)]
@@ -203,7 +266,18 @@ pub async fn recycle_file(app: tauri::AppHandle, source: String) -> Result<Strin
                 .map_err(|error| error.to_string())?;
             let _process_guard = crate::process_lock::acquire(&root)?;
 
-            let result = engine::perform(&root, std::path::Path::new(&source), recycle_native)?;
+            use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+            let path = std::path::Path::new(&source);
+            check_volume(path)?;
+            let result = engine::perform_approved(&root, path, || {
+                let question = crate::localize("Move this file to the Recycle Bin? Cancel any permanent deletion prompt.", "Dosya Geri Dönüşüm Kutusu’na taşınsın mı? Kalıcı silme sorulursa iptal edin.");
+                if app.dialog().message(format!("{question}\n\n{source}"))
+                    .buttons(MessageDialogButtons::OkCancel).blocking_show() {
+                    Ok(())
+                } else {
+                    Err("Windows operation cancelled".into())
+                }
+            }, recycle_native)?;
 
             if result.completed {
                 Ok(result.message)
@@ -272,6 +346,41 @@ mod tests {
 
         assert!(!result.completed);
         assert_eq!(fs::read(source).unwrap(), b"abc");
+    }
+
+    #[test]
+    fn rejects_file_changed_during_approval() {
+        let fixture = tempfile::tempdir().unwrap();
+        let source = fixture.path().join("sample.txt");
+        fs::write(&source, b"first").unwrap();
+        let result = super::engine::perform_approved(
+            &fixture.path().join("history"),
+            &source,
+            || fs::write(&source, b"replacement").map_err(|e| e.to_string()),
+            |_| panic!("must not recycle a replacement"),
+        )
+        .unwrap();
+        assert!(!result.completed);
+        assert_eq!(fs::read(source).unwrap(), b"replacement");
+    }
+
+    #[test]
+    fn cancellation_precedes_mutation_and_journaling() {
+        let fixture = tempfile::tempdir().unwrap();
+        let source = fixture.path().join("sample.txt");
+        let root = fixture.path().join("history");
+        fs::write(&source, b"keep").unwrap();
+        assert!(
+            super::engine::perform_approved(
+                &root,
+                &source,
+                || Err("cancelled".into()),
+                |_| panic!("cancelled")
+            )
+            .is_err()
+        );
+        assert!(!root.exists());
+        assert_eq!(fs::read(source).unwrap(), b"keep");
     }
 
     #[test]

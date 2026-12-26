@@ -22,6 +22,19 @@ function updateTrashButton() {
     );
 }
 
+byId("explorer-view").addEventListener("keydown", event => {
+    if (event.key !== "Delete" || event.repeat || event.shiftKey ||
+        event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented ||
+        !event.target.closest(".file-row.selected") || trashDialog.open) return;
+    updateTrashButton();
+    if (!trashButton.disabled) {
+        event.preventDefault();
+        trashButton.click();
+    }
+});
+
+trashDialog.addEventListener("cancel", () => { trashSource = null; });
+
 trashButton.addEventListener("click", () => {
     updateTrashButton();
 
@@ -31,6 +44,7 @@ trashButton.addEventListener("click", () => {
 
     byId("trash-source").textContent = trashSource;
     trashDialog.showModal();
+    byId("trash-cancel").focus();
 });
 
 byId("trash-cancel").addEventListener("click", () => {
@@ -42,7 +56,8 @@ byId("trash-form").addEventListener("submit", async event => {
     event.preventDefault();
 
     if (
-        !trashSource ||
+        !trashSource || !trashDialog.open || activeExplorerPanel?.busy ||
+        activeExplorerPanel?.selected?.path !== trashSource ||
         !recycleSupported ||
         queueRunning ||
         recoveryRunning ||
@@ -72,7 +87,7 @@ byId("trash-form").addEventListener("submit", async event => {
 
         showOperationMessage(fwText.status(message), true);
     } catch (error) {
-        showOperationMessage(fwText(String(error)), false);
+        showOperationMessage(fwText.status(String(error)), false);
     } finally {
         await refreshExplorerPanels();
 

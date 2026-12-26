@@ -42,7 +42,7 @@ async function installWorkspaceMock(page, selections = [], deliveryOptions = {})
                     if (mock.handlers?.[command]) return mock.handlers[command](args);
                     switch (command) {
                         case "recycle_supported":
-                            return false;
+                            return deliveryOptions.recycle === true;
 
                         case "license_status": return deliveryOptions.plan ?? "Beta";
                         case "app_version":

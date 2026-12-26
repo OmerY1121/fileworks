@@ -531,3 +531,55 @@ test("dropping a ZIP prepares extraction without writing", async ({page}) => {
         call => call.command.includes("archive_studio_run")
     ))).toEqual([]);
 });
+
+test("Delete requires a selected file and confirmation, never Shift+Delete", async ({page}) => {
+    await installWorkspaceMock(page, [], {recycle:true});
+    await page.goto("/");
+    const row = page.locator("#primary-panel .file-row").first();
+    const dialog = page.locator("#trash-dialog");
+    const calls = () => page.evaluate(() => window.__fwWorkspaceMock.calls
+        .filter(call => call.command === "recycle_file").map(call => call.args.source));
+    await expect(page.locator("#trash-button")).toBeDisabled();
+    await row.click();
+    await row.press("Shift+Delete");
+    await expect(dialog).toBeHidden();
+    await row.press("Delete");
+    await expect(page.locator("#trash-source")).toHaveText(source);
+    await expect(page.locator("#trash-cancel")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(await calls()).toEqual([]);
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers = {recycle_file: () => "Recycled"};
+    });
+    await row.press("Delete");
+    await dialog.locator('[type="submit"]').click();
+    await expect(page.locator("#operation-message")).toHaveText("Recycled");
+    expect(await calls()).toEqual([source]);
+});
+
+test("trash stays unavailable for folders, links and groups", async ({page}) => {
+    await installWorkspaceMock(page, [], {recycle:true});
+    await page.goto("/");
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers = {list_directory: ({path}) => ({
+            path, parent:null, skipped:0,
+            entries:["directory","link","file","file"].map((kind,index) => ({
+                name:"sample"+index, path:path+"\\sample"+index, kind, bytes:10, modified:null
+            }))
+        })};
+    });
+    const panel = page.locator("#primary-panel");
+    await panel.locator('[data-action="refresh"]').click();
+    const rows = panel.locator(".file-row");
+    await expect(rows).toHaveCount(4);
+    const trash = page.locator("#trash-button");
+    for (const index of [0,1]) {
+        await rows.nth(index).click();
+        await expect(trash).toBeDisabled();
+    }
+    await rows.nth(2).click();
+    await expect(trash).toBeEnabled();
+    await rows.nth(3).click({modifiers:["Control"]});
+    await expect(trash).toBeDisabled();
+});

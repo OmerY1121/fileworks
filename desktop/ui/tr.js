@@ -36,6 +36,8 @@ globalThis.fileWorksTurkish = Object.freeze({
     "Move": "Taşı",
     "Rename": "Yeniden adlandır",
     "Analyze current directory": "Geçerli dizini analiz et",
+    "Source removal could not be confirmed": "Dosyanın taşındığı doğrulanamadı. Yeniden denemeden önce konumunu kontrol edin.",
+    "Recycle Bin integration requires Windows": "Geri Dönüşüm Kutusu için Windows gerekir.",
     "Trash": "Çöpe taşı",
     "Dual pane": "Çift panel",
     "Primary workspace": "Birincil çalışma alanı",

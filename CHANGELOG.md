@@ -4,6 +4,8 @@
 
 Development. Improve Explorer layout, ZIP shortcuts, Windows context menus, folder selection and archive previews.
 
+- Enable single-file Windows Recycle Bin testing with a native confirmation, fixed-drive checks and Delete shortcut.
+
 ## 0.10.0
 
 Development. Add offline license verification, activation and plan checks for desktop and CLI.

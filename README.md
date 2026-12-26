@@ -133,7 +133,7 @@ Run `fileworks ops --help` for available commands.
 
 ## Current limitations
 
-- Windows Recycle Bin integration is not implemented.
+- Windows Recycle Bin is available for one regular file on a local fixed drive.
 - Cross-volume directory moves are not supported.
 - Cross-volume file moves require separate finalization.
 - Recovery backups are not automatically removed.
@@ -169,7 +169,7 @@ Run `python3 scripts/check_all.py --ci --gui` for full validation, including the
 
 ### Desktop limitations
 
-- Recycle Bin integration is disabled pending Windows validation.
+- Recycle Bin is pending native Windows validation. Test only with disposable files. Select a file and press Delete, review its path and confirm in the native dialog. Never approve permanent deletion. Restore from the Windows Recycle Bin and verify the original contents.
 - Explorer context menu integration requires manual registration.
 - Windows GUI runtime validation remains pending.
 - Desktop operations sharing the same journal are protected by a process lock. External applications and CLI operations are not covered.
