@@ -199,6 +199,8 @@ for (const operation of ["copy", "move"]) {
                         "app_version",
                         "home_directory",
                         "startup_location",
+                        "delivery_startup",
+                        "signed_update_available",
                         "list_directory",
                         "list_operation_history",
                         "recycle_supported"

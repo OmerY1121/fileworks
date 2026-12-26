@@ -1005,15 +1005,21 @@ fn process_exit_after_publish_can_be_reconciled_after_restart() {
     let fixture = Fixture::new();
     fixture.write("one.txt", b"one");
     let root = fixture.source.parent().unwrap();
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
             "modules::delivery_guard::tests::crash_recovery_subprocess_fixture",
         ])
         .env("FILEWORKS_DELIVERY_CRASH_FIXTURE", root)
-        .status()
+        .output()
         .unwrap();
-    assert_eq!(status.code(), Some(71));
+    assert_eq!(
+        child.status.code(),
+        Some(71),
+        "stdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&child.stdout),
+        String::from_utf8_lossy(&child.stderr)
+    );
     let journal = crate::core::journal::Journal::open(root.join("journal")).unwrap();
     let pending = journal.entries().unwrap();
     assert_eq!(pending.len(), 1);

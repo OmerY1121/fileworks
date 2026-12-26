@@ -364,24 +364,6 @@ pub fn delivery_startup(
     crate::startup::delivery_startup()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn source_mappings_preserve_unicode_and_relative_structure() {
-        let root = tempfile::tempdir().unwrap();
-        let files = [
-            root.path().join("first/Rapor.txt"),
-            root.path().join("second/Özet.txt"),
-        ];
-        let (base, entries) = source_mappings(&files).unwrap();
-        assert_eq!(base, root.path());
-        assert_eq!(entries[1].source, "second/Özet.txt");
-        assert_eq!(entries[0].output, "first/Rapor.txt");
-    }
-}
-
 #[tauri::command]
 pub async fn delivery_recover(
     window: tauri::WebviewWindow,
@@ -429,4 +411,22 @@ pub async fn delivery_pending_recovery(
     })
     .await
     .map_err(message)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn source_mappings_preserve_unicode_and_relative_structure() {
+        let root = tempfile::tempdir().unwrap();
+        let files = [
+            root.path().join("first/Rapor.txt"),
+            root.path().join("second/Özet.txt"),
+        ];
+        let (base, entries) = source_mappings(&files).unwrap();
+        assert_eq!(base, root.path());
+        assert_eq!(entries[1].source, "second/Özet.txt");
+        assert_eq!(entries[0].output, "first/Rapor.txt");
+    }
 }

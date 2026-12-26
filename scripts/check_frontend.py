@@ -12,6 +12,7 @@ UI = ROOT / "desktop/ui"
 SCRIPT_ORDER = [
     "icons.js",
     "fileflow.js",
+    "delivery_guard.js",
     "compare_studio.js",
     "archive_studio.js",
     "archive_progress.js",
@@ -141,7 +142,7 @@ def validate(html, scripts):
 
         expected = {
             "hash", "compare", "compare-studio", "duplicates", "archive-studio",
-            "storage-studio", "fileflow",
+            "storage-studio", "fileflow", "delivery-guard",
             "queue", "history", "recovery"
         }
 
