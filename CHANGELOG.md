@@ -4,6 +4,9 @@
 
 Development. Add offline license verification, activation and plan checks for desktop and CLI.
 
+- Add Paddle Sandbox checkout, signed billing notifications, encrypted mail retries and upgrade/refund handling.
+- Add opt-in signed GitHub updates, channel selection, release notes, progress and retry.
+
 ## 0.9.0
 
 Development candidate. Public beta approval and release validation are pending.

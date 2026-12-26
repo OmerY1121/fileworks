@@ -15,17 +15,48 @@ pub async fn signed_update_review(
     if !signed_update_available(window) {
         return Err("Signed updates are unavailable in this build".into());
     }
-    #[cfg(all(windows, target_arch = "x86_64"))]
-    {
-        tauri::async_runtime::spawn_blocking(move || windows::review(&app))
-            .await
-            .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || updater::review(&app))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn signed_update_check(
+    window: tauri::WebviewWindow,
+    channel: String,
+) -> Result<Value, String> {
+    if !signed_update_available(window) {
+        return Err("Signed updates are unavailable in this build".into());
     }
-    #[cfg(not(all(windows, target_arch = "x86_64")))]
-    {
-        let _ = app;
-        Err("Windows x64 required".into())
+    tauri::async_runtime::spawn_blocking(move || {
+        let found = fileworks::core::update::github::check(&channel).map_err(|e| e.to_string())?;
+        Ok(found.map_or(Value::Null, |candidate| {
+            serde_json::json!({
+                "manifest":candidate.verified.manifest(), "notes":candidate.notes
+            })
+        }))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn signed_update_download(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    channel: String,
+    version: String,
+    sha256: String,
+    progress: tauri::ipc::Channel<u64>,
+) -> Result<Value, String> {
+    if !signed_update_available(window) {
+        return Err("Signed updates are unavailable in this build".into());
     }
+    tauri::async_runtime::spawn_blocking(move || {
+        updater::download(&app, &channel, &version, &sha256, progress)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -37,25 +68,17 @@ pub async fn signed_update_install(
     if !signed_update_available(window) {
         return Err("Signed updates are unavailable in this build".into());
     }
-    #[cfg(all(windows, target_arch = "x86_64"))]
-    {
-        tauri::async_runtime::spawn_blocking(move || windows::install(&app, id))
-            .await
-            .map_err(|error| error.to_string())?
-    }
-    #[cfg(not(all(windows, target_arch = "x86_64")))]
-    {
-        let _ = (app, id);
-        Err("Windows x64 required".into())
-    }
+    tauri::async_runtime::spawn_blocking(move || updater::install(&app, id))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
-#[cfg(all(windows, target_arch = "x86_64"))]
-mod windows {
+mod updater {
     use super::Value;
     use fileworks::core::update::VerifiedUpdate;
     use serde_json::json;
     use std::fs::{self, OpenOptions};
+    #[cfg(windows)]
     use std::os::windows::fs::OpenOptionsExt;
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
@@ -109,6 +132,50 @@ mod windows {
         let file = verified
             .stage(&source, &staging.path().join("FileWorks-update.exe"))
             .map_err(message)?;
+        remember(verified, file, staging)
+    }
+
+    pub(super) fn download(
+        app: &tauri::AppHandle,
+        channel: &str,
+        version: &str,
+        sha256: &str,
+        progress: tauri::ipc::Channel<u64>,
+    ) -> Result<Value, String> {
+        let _busy = WORK
+            .try_lock()
+            .map_err(|_| "An update request is already active")?;
+        PENDING.lock().map_err(message)?.1 = None;
+        let candidate = fileworks::core::update::github::check(channel)
+            .map_err(message)?
+            .ok_or("Release is no longer available")?;
+        let manifest = candidate.verified.manifest();
+        if manifest.version != version || manifest.sha256 != sha256 {
+            return Err("Release changed. Check again.".into());
+        }
+        let cache = app
+            .path()
+            .app_local_data_dir()
+            .map_err(message)?
+            .join("signed-update");
+        fs::create_dir_all(&cache).map_err(message)?;
+        let staging = tempfile::Builder::new()
+            .prefix("installer-")
+            .tempdir_in(&cache)
+            .map_err(message)?;
+        let file = candidate
+            .download(staging.path(), |bytes| {
+                let _ = progress.send(bytes);
+            })
+            .map_err(message)?;
+        remember(candidate.verified, file, staging)
+    }
+
+    fn remember(
+        verified: VerifiedUpdate,
+        file: PathBuf,
+        staging: tempfile::TempDir,
+    ) -> Result<Value, String> {
         let data = serde_json::to_value(verified.manifest()).map_err(message)?;
         let mut pending = PENDING.lock().map_err(message)?;
         let id = pending
@@ -136,12 +203,11 @@ mod windows {
         }
         let update = pending.1.take().ok_or("No verified update is pending")?;
         // Keep a read handle denying writers and deletion through process creation.
-        let check = OpenOptions::new()
-            .read(true)
-            .share_mode(1)
-            .custom_flags(0x0020_0000)
-            .open(&update.file)
-            .map_err(message)?;
+        let mut options = OpenOptions::new();
+        options.read(true);
+        #[cfg(windows)]
+        options.share_mode(1).custom_flags(0x0020_0000);
+        let check = options.open(&update.file).map_err(message)?;
         if crate::explorer::is_link(&check.metadata().map_err(message)?) {
             return Err("The staged installer has changed".into());
         }

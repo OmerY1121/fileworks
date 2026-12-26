@@ -1,4 +1,5 @@
 //! Signed offline updates for the Windows current-user installer.
+pub mod github;
 use super::archive::write_new_file_checked;
 use super::hashing::{HashAlgorithm, hash_snapshot, open_checked, verify_checked};
 use super::operations::validate_parent;

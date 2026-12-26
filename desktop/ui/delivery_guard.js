@@ -165,35 +165,123 @@ document.addEventListener("DOMContentLoaded", () => {
     const updateStatus = get("signed-update-status");
     const updateReview = get("signed-update-review");
     const updateInstall = get("signed-update-install");
-    let update;
-    invoke("signed_update_available").then(available => {
+    const channel = get("update-channel");
+    const auto = get("update-auto");
+    const check = get("update-check");
+    const download = get("update-download");
+    const later = get("update-later");
+    const notes = get("update-notes");
+    const notice = get("update-notice");
+    const progress = get("update-progress");
+    const prefix = "fileworks.update.";
+    let candidate, update, working = false;
+    channel.value = readPreference(prefix + "channel", "stable") === "beta" ? "beta" : "stable";
+    auto.checked = readPreference(prefix + "auto", "false") === "true";
+
+    function resetUpdate() {
+        candidate = update = undefined;
+        updateInstall.disabled = true;
+        notice.hidden = download.hidden = later.hidden = true;
+        notes.textContent = updateStatus.textContent = "";
+    }
+
+    async function runUpdate(action) {
+        if (working) return;
+        working = true;
+        for (const control of [check, channel, download, later, updateReview, updateInstall]) {
+            control.disabled = true;
+        }
+        try {
+            await action();
+        } catch (error) {
+            updateStatus.textContent = String(error);
+        } finally {
+            progress.hidden = true;
+            working = false;
+            for (const control of [check, channel, download, later, updateReview]) control.disabled = false;
+            updateInstall.disabled = !update;
+        }
+    }
+
+    function checkNow() {
+        return runUpdate(async () => {
+            resetUpdate();
+            updateStatus.textContent = "Checking GitHub Releases…";
+            candidate = await invoke("signed_update_check", { channel: channel.value });
+            if (!candidate) {
+                updateStatus.textContent = "No newer signed release found.";
+                return;
+            }
+            const { version, bytes } = candidate.manifest;
+            updateStatus.textContent = "FileWorks " + version + " available (" + Math.ceil(bytes / 1024) + " KiB).";
+            notes.textContent = candidate.notes;
+            notice.textContent = "Update to " + version;
+            download.hidden = later.hidden = notice.hidden = false;
+        });
+    }
+
+    function reviewed(result) {
+        resetUpdate();
+        update = result;
+        updateStatus.textContent = "Verified FileWorks " + result.manifest.version + " (" + result.manifest.channel + ").";
+        later.hidden = false;
+    }
+
+    invoke("signed_update_available").then(async available => {
         get("signed-update-panel").hidden = !available;
+        if (!available) return;
+        const attempt = readPreference(prefix + "attempt", "");
+        if (attempt) {
+            const version = await invoke("app_version");
+            savePreference(prefix + "attempt", "");
+            if (version === attempt) {
+                updateStatus.textContent = "The last installation did not change this version. Retry or choose signed files.";
+                notice.textContent = "Review last update";
+                notice.hidden = false;
+                return;
+            }
+        }
+        if (auto.checked && Date.now() >= Number(readPreference(prefix + "later", "0"))) await checkNow();
     }).catch(() => {});
-    updateReview.addEventListener("click", async () => {
-        update = undefined;
-        updateInstall.disabled = true;
-        updateReview.disabled = true;
-        try {
-            update = await invoke("signed_update_review");
-            updateStatus.textContent = `Verified FileWorks ${update.manifest.version} (${update.manifest.channel}).`;
-            updateInstall.disabled = false;
-        } catch (error) {
-            updateStatus.textContent = String(error);
-        } finally {
-            updateReview.disabled = false;
-        }
+    notice.addEventListener("click", () => openWorkspacePage("settings"));
+    auto.addEventListener("change", () => savePreference(prefix + "auto", String(auto.checked)));
+    channel.addEventListener("change", () => {
+        savePreference(prefix + "channel", channel.value);
+        resetUpdate();
     });
-    updateInstall.addEventListener("click", async () => {
+    check.addEventListener("click", checkNow);
+    later.addEventListener("click", () => {
+        savePreference(prefix + "later", String(Date.now() + 86400000));
+        resetUpdate();
+        updateStatus.textContent = "Startup checks paused for 24 hours.";
+    });
+    download.addEventListener("click", () => runUpdate(async () => {
+        if (!candidate) return;
+        const { version, sha256, bytes } = candidate.manifest;
+        progress.value = 0;
+        progress.max = bytes;
+        progress.hidden = false;
+        updateStatus.textContent = "Downloading and verifying…";
+        const reporter = new globalThis.__TAURI__.core.Channel();
+        reporter.onmessage = count => { progress.value = count; };
+        reviewed(await invoke("signed_update_download", {
+            version, sha256, channel: channel.value, progress: reporter
+        }));
+    }));
+    updateReview.addEventListener("click", () => runUpdate(async () => {
+        resetUpdate();
+        reviewed(await invoke("signed_update_review"));
+    }));
+    updateInstall.addEventListener("click", () => runUpdate(async () => {
         if (!update) return;
-        updateReview.disabled = true;
-        updateInstall.disabled = true;
+        const id = update.id;
+        resetUpdate();
+        savePreference(prefix + "attempt", await invoke("app_version"));
         try {
-            await invoke("signed_update_install", { id: update.id });
+            await invoke("signed_update_install", { id });
         } catch (error) {
-            updateStatus.textContent = String(error);
-        } finally {
-            update = undefined;
-            updateReview.disabled = false;
+            savePreference(prefix + "attempt", "");
+            throw error;
         }
-    });
+    }));
 });

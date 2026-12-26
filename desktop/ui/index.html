@@ -66,6 +66,7 @@
 
             <div class="sidebar-footer">
                 <span id="version">v0.10.0</span>
+                <button id="update-notice" type="button" hidden>Update available</button>
                 <small id="connection">Connecting...</small>
             </div>
         </aside>
@@ -589,7 +590,19 @@
     </div>
 
     <div class="settings-card" id="signed-update-panel" hidden>
-        <h2>Signed update</h2>
+        <h2>Signed updates</h2>
+        <label>Channel
+            <select id="update-channel">
+                <option value="stable">Stable</option>
+                <option value="beta">Pre-release</option>
+            </select>
+        </label>
+        <label><input type="checkbox" id="update-auto"> Check GitHub at startup</label>
+        <button type="button" id="update-check">Check for updates</button>
+        <p id="update-notes"></p>
+        <button type="button" id="update-download" hidden>Download and verify</button>
+        <button type="button" id="update-later" hidden>Remind me tomorrow</button>
+        <progress id="update-progress" aria-label="Download progress" hidden></progress>
         <button type="button" id="signed-update-review">Choose update files</button>
         <button type="button" id="signed-update-install" disabled>Close FileWorks and install</button>
         <p id="signed-update-status" role="status"></p>

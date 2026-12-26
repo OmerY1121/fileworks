@@ -23,6 +23,8 @@ fn main() {
             delivery_guard::delivery_recover,
             delivery_guard::delivery_pending_recovery,
             signed_update::signed_update_available,
+            signed_update::signed_update_check,
+            signed_update::signed_update_download,
             signed_update::signed_update_review,
             signed_update::signed_update_install,
             fileflow::fileflow_save_definition,
