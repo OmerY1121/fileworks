@@ -2,31 +2,42 @@
 const {test,expect} = require("../fixtures.cjs");
 const {installWorkspaceMock} = require("../workspace-mock.cjs");
 
-async function open(page, plan="Free", first=false) {
+async function open(page, plan="Free", first=false, campaign=false) {
     await installWorkspaceMock(page);
-    await page.addInitScript(({plan,first}) => {
+    await page.addInitScript(({plan,first,campaign}) => {
         window.__TAURI_INTERNALS__ = {};
         const core = window.__TAURI__.core;
         const invoke = core.invoke;
+        const betaEnd = campaign ? Math.floor(Date.now()/1000)+3600 : null;
         window.actions = [];
         core.invoke = async (name,args) => {
             if (name === "license_status") return plan;
             if (name !== "license_portal") return invoke(name,args);
             window.actions.push(args.action);
-            const receipt = {version:"0.10.0-draft.1",time:1000,locale:"en"};
+            const receipt = {version:"0.10.2-draft.2",time:1000,locale:"en"};
             switch (args.action) {
-                case "info": return {plan,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
-                case "sync": return {plan};
+                case "info": return {plan,betaEnd,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
+                case "sync":
+                    if (campaign && Date.now() >= betaEnd*1000) {
+                        plan = "Free";
+                        throw new Error("offline");
+                    }
+                    return {plan};
                 case "accept": return receipt;
                 case "activate": plan = "Pro"; return {plan};
-                case "refresh": plan = "Free"; return {plan};
+                case "refresh":
+                    if (campaign && Date.now() < betaEnd*1000) {
+                        plan = "Beta";
+                        return {plan,betaUntil:betaEnd};
+                    }
+                    plan = "Free"; return {plan};
                 case "request": return {};
                 case "devices": return {devices:["1234567890abcdef"]};
                 case "recover": return {code:"private-code"};
                 default: throw new Error(args.action);
             }
         };
-    },{plan,first});
+    },{plan,first,campaign});
     await page.goto("/");
 }
 test("first use separates notice and agreement, supports Turkish and prevents dismissal",async ({page})=>{
@@ -83,4 +94,20 @@ test("beta has no commercial prompts",async ({page})=>{
     await expect(page.locator("#membership")).toContainText("Bildirimler herkese açık");
     await expect(page.locator("#plan-link")).toBeHidden();
     await expect(page.locator("#membership input")).toHaveCount(0);
+});
+test("same install can renew beta, expire offline and accept a paid code",async ({page})=>{
+    await page.clock.install();
+    await open(page,"Free",false,true);
+    await page.getByRole("button",{name:"Settings",exact:true}).click();
+    await expect(page.locator("#membership")).toContainText("Connect to activate");
+    await page.getByText("Check beta",{exact:true}).click();
+    await expect(page.locator("#license-plan")).toHaveText("FileWorks Beta");
+    await expect(page.locator("#membership")).toContainText("Offline access until");
+    await page.clock.fastForward(3602000);
+    await expect(page.locator("#license-plan")).toHaveText("FileWorks Free");
+    await expect(page.locator("#delivery-full")).toBeDisabled();
+    await expect(page.locator("#membership")).not.toContainText("/sandbox");
+    await page.getByLabel("Activation code").fill("sample");
+    await page.getByRole("button",{name:"Activate",exact:true}).click();
+    await expect(page.locator("#license-plan")).toHaveText("FileWorks Pro");
 });

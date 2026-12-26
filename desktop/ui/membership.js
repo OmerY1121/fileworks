@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.0-draft.1", plan: "Free" }, timer;
+    let info = { version: "0.10.2-draft.2", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -99,12 +99,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     dialog.oncancel = event => { if (native && !info.record) event.preventDefault(); };
 
+    let deadline;
+    function schedule() {
+        clearTimeout(deadline);
+        const remaining = (info.betaUntil || info.betaEnd) * 1000 - Date.now();
+        if (remaining > 0 && remaining < 2e9)
+            deadline = setTimeout(() => sync(false).catch(() => {}), remaining + 100);
+    }
     async function sync(force) {
-        const response = await call(force ? "refresh" : "sync");
-        if (response.plan !== info.plan) {
-            info.plan = response.plan;
-            await showLicense();
-            render();
+        let response, failure;
+        try { response = await call(force ? "refresh" : "sync"); }
+        catch (error) { failure = error; response = await call("info"); }
+        const changed = response.plan !== info.plan;
+        const renewed = response.betaUntil !== info.betaUntil;
+        info.plan = response.plan;
+        info.betaUntil = response.betaUntil;
+        schedule();
+        if (changed) await showLicense();
+        if (changed || renewed || (info.betaEnd && !root.querySelector("#plan-options") && Date.now() >= info.betaEnd * 1000)) render();
+        if (failure) throw failure;
+        if (changed) {
             result.textContent = t("Lisans güncellendi. Dosyalarınız korunuyor.", "Licence changed. Your files are preserved.");
         } else if (force) result.textContent = t("Kontrol tamamlandı.", "Check complete.");
     }
@@ -157,6 +171,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (info.record) add(root,"p",t("Kabul kaydı · ","Accepted · ") + info.version + " · " +
             new Date(info.record.time*1000).toLocaleDateString(lang) + " · " + info.record.locale);
         link.textContent = t("Paketleri karşılaştır","Compare plans");
+        if (info.betaEnd) {
+            const date = seconds => new Date(seconds * 1000).toLocaleString(lang);
+            const remaining = info.betaEnd * 1000 - Date.now();
+            if (remaining > 0) {
+                add(root,"p",t("Ortak beta bitişi · ","Beta ends · ") + date(info.betaEnd));
+                if (remaining <= 7 * 86400000) add(root,"p",t("Son hafta. Beta bitince Free veya lisanslı paketiniz devam eder.","Final week. FileWorks will switch to Free or your licensed plan."));
+                if (info.betaUntil) add(root,"p",t("Çevrimdışı erişim sonu · ","Offline access until · ") + date(info.betaUntil));
+                else add(root,"p",t("Beta için internet bağlantısı gerekiyor. Free çevrimdışı çalışır.","Connect to activate or renew the beta. Free works offline."));
+                button(root,t("Betayı kontrol et","Check beta"),() => sync(true));
+                if (info.plan !== "Beta") return;
+            } else add(root,"p",t("Beta sona erdi. Yeniden kurulum gerekmez.","Beta ended. No reinstall required."));
+        }
         if (info.plan === "Beta") {
             add(root,"p",t("Ücretsiz beta · Tüm paket özellikleri açık. Ödeme gerekmez.","Free beta · All plan features are available without payment."));
             add(root,"p",t("Geri bildirim için bu adresi tarayıcıda açın. Bildirimler herkese açık. Dosya yollarını ve kişisel bilgileri silin.",
@@ -180,7 +206,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         add(plans,"p",t("Önerilen tek seferlik USD fiyatları. Satış kapalı. Satışın ilk 30 günü Early Supporter · Personal $19.99 / Pro $39.99.",
             "Proposed one-time USD prices. Sales closed. Early Supporter for the first 30 days of sales · Personal $19.99 / Pro $39.99."));
-        if (info.server) {
+        if (info.server && !info.betaEnd) {
             add(plans,"p",t("Yalnızca test ödemesi için tarayıcıda açın.","Open in a browser for sandbox payments only."));
             add(plans,"output",info.server + "/sandbox");
         }

@@ -5,7 +5,7 @@ use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
-const TERMS: &str = "0.10.0-draft.1";
+const TERMS: &str = "0.10.2-draft.2";
 
 #[tauri::command]
 pub async fn license_portal(
@@ -27,7 +27,6 @@ pub async fn license_portal(
         .ok()
         .and_then(|s| serde_json::from_slice::<Value>(&s).ok())
         .filter(|obj| obj["version"] == TERMS && obj["accepted"] == true && obj["time"].is_u64());
-    let beta = license::status() == "Beta";
     if action == "notices" {
         return Ok(json!(include_str!("../../ui/dependencies.txt")));
     }
@@ -35,7 +34,7 @@ pub async fn license_portal(
         return Ok(
             json!({"version":TERMS,"record":saved,"plan":license::status(),
             "device":license::device().ok().map(|id|id[..16].to_owned()),
-            "server":online::server().filter(|_|!beta),"integrity":option_env!("FILEWORKS_INTEGRITY_PUBLIC_KEY").is_some()}),
+            "server":online::server(),"betaEnd":license::beta::end(),"betaUntil":license::beta::until(),"integrity":option_env!("FILEWORKS_INTEGRITY_PUBLIC_KEY").is_some()}),
         );
     }
     if action == "decline" {
@@ -56,14 +55,16 @@ pub async fn license_portal(
         file.persist(&record).map_err(|_| "storage")?;
         return Ok(receipt);
     }
-    if saved.is_none() || beta {
+    if saved.is_none()
+        || (license::status() == "Beta" && !matches!(action.as_str(), "sync" | "refresh"))
+    {
         return Err("denied".into());
     }
     tauri::async_runtime::spawn_blocking(move || -> Result<Value, String> {
         match action.as_str() {
             "sync" | "refresh" => {
                 online::refresh(action == "refresh")?;
-                Ok(json!({"plan":license::status()}))
+                Ok(json!({"plan":license::status(),"betaUntil":license::beta::until()}))
             }
             "install" => {
                 license::install(input.trim())?;

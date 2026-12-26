@@ -5,6 +5,7 @@
 ## Türkçe
 
 FileWorks dosyaları yerel olarak düzenler, klasörleri karşılaştırır ve teslim paketleri hazırlar. Beta ücretsizdir. Hesap veya kart gerekmez. Tüm paketler denemeye açıktır. Beta erişimi kalıcı ücretli lisans sağlamaz.
+İlk beta doğrulaması internet ister. Ortak 60 günlük süre kurulumla sıfırlanmaz. Çevrimdışı erişim son kontrolden sonra en fazla 14 gün sürer ve beta bitişini aşmaz. Sonrasında aynı kurulum Free veya geçerli lisansınızla çalışır.
 
 1. Windows 10/11 x64 ve WebView2 gerekir. WebView2 eksikse kurulum internet isteyebilir. Önce koşulları okuyun ve yedek alın. İlk denemeleri örnek dosyalarda yapın.
 2. En yeni beta sürümünden FileWorks-setup.exe ve SHA256SUMS.txt dosyalarını indirin. İndirilenler klasöründe PowerShell ile aşağıdaki komutu çalıştırın. Özeti aynı sürümün EXE satırıyla karşılaştırın.
@@ -21,6 +22,7 @@ Get-FileHash .\FileWorks-setup.exe -Algorithm SHA256
 ## English
 
 FileWorks organizes files locally, compares folders and prepares delivery packages. The beta unlocks all plans for evaluation without an account or payment. It grants no permanent paid licence.
+Initial beta verification requires internet. Reinstalling never resets the shared 60-day window. Offline access lasts up to 14 days after verification and ends with the beta at the latest. The same installation continues on Free or your licensed plan.
 
 1. Use Windows 10/11 x64 with WebView2. Setup may need internet access to install WebView2. Read the terms, back up your data and start with sample copies.
 2. Download FileWorks-setup.exe and SHA256SUMS.txt from the same beta release. Run the PowerShell command above in Downloads. Compare the hash with the installer line.

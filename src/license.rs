@@ -1,4 +1,5 @@
 //! Paid decisions live in native code. The renderer supplies neither plan nor device.
+pub mod beta;
 pub mod integrity;
 pub mod online;
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -173,7 +174,7 @@ fn read_token() -> Result<String, &'static str> {
 const KEY: Option<&str> = option_env!("FILEWORKS_LICENSE_PUBLIC_KEY");
 
 pub fn current() -> Plan {
-    if cfg!(feature = "free-beta") {
+    if beta::until().is_some() {
         return Plan::Pro;
     }
     let Some(key) = KEY else { return Plan::Free };
@@ -191,7 +192,7 @@ pub fn current() -> Plan {
 }
 
 pub fn status() -> &'static str {
-    if cfg!(feature = "free-beta") {
+    if beta::until().is_some() {
         return "Beta";
     }
     match current() {
@@ -350,10 +351,12 @@ mod tests {
 
 #[cfg(all(test, feature = "free-beta"))]
 #[test]
-fn beta_grants_full_access() {
-    assert_eq!(status(), "Beta");
-    assert!(Feature::FileFlow.require().is_ok());
-    assert!(Feature::DeliveryExport.require().is_ok());
-    assert!(Feature::Studio.require().is_ok());
-    assert!(Feature::Batch.require().is_ok());
+fn beta_build_alone_cannot_grant_access() {
+    if KEY.is_none() && beta::end().is_none() {
+        assert_eq!(status(), "Free");
+        assert!(Feature::FileFlow.require().is_err());
+        assert!(Feature::DeliveryExport.require().is_err());
+        assert!(Feature::Studio.require().is_err());
+        assert!(Feature::Batch.require().is_err());
+    }
 }

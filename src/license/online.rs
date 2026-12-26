@@ -14,7 +14,7 @@ pub fn server() -> Option<&'static str> {
     .then_some(origin)
 }
 
-fn post(route: &str, body: Value) -> Result<String, &'static str> {
+pub(super) fn post(route: &str, body: Value) -> Result<String, &'static str> {
     integrity::check()?;
     let url = format!("{}/v1/{route}", server().ok_or("setup")?);
     let mut cmd = Command::new(crate::core::update::github::curl().map_err(|_| "network")?);
@@ -66,11 +66,15 @@ fn post(route: &str, body: Value) -> Result<String, &'static str> {
 }
 
 pub fn refresh(force: bool) -> Result<(), &'static str> {
-    if cfg!(feature = "free-beta") || server().is_none() {
+    if server().is_none() {
         return Ok(());
     }
+    let beta_result = beta::refresh(force);
+    if beta::until().is_some() {
+        return beta_result;
+    }
     let Ok(receipt) = read_token() else {
-        return Ok(());
+        return beta_result;
     };
     let key = KEY.ok_or("setup")?;
     let device = device()?;

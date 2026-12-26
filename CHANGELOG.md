@@ -4,6 +4,7 @@
 
 Development. Improve archive browsing, split transfers and everyday Explorer controls.
 
+- Replace perpetual beta access with signed device grants for one shared 60-day campaign. Keep Free and licensed plans available in the same installation.
 - Browse ZIP, 7Z and RAR folders, select individual entries, recover readable ZIP members and save a compression profile.
 - Split files into resumable FileWorks parts and verify the joined output.
 - Add a separate folder recycle action and a two-stage cross-drive folder move on Windows.
