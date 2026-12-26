@@ -86,6 +86,7 @@ fn main() {
             recycle::recycle_supported,
             recycle::recycle_file,
             startup::startup_location,
+            archive_helper::archive_helper,
             tools::calculate_file_hash,
             tools::compare_file_contents,
             tools::scan_duplicates,
@@ -159,6 +160,7 @@ mod history;
 
 mod recycle;
 
+mod archive_helper;
 mod signed_update;
 mod startup;
 

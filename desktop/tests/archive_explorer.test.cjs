@@ -336,3 +336,10 @@ test("exposes all required archive handoff fields", () => {
         );
     }
 });
+
+test("suggests sibling outputs without overwriting existing files", () => {
+    assert.equal(api.propose(["C:\\A.jpg"], "create", ["C:\\a.zip"]), "C:\\A (2).zip");
+    assert.equal(api.propose(["/x/a.tar.gz"], "extract"), "/x/a");
+    assert.equal(api.propose(["/x/a.txt.gz"], "extract", ["/x/a.txt"]), "/x/a (2).txt");
+    assert.equal(api.propose(["/x/a", "/x/b"], "create"), "/x/Archive.zip");
+});

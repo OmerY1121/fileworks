@@ -4,6 +4,47 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
     const ui = globalThis.FileWorksArchiveForms;
 
+    function openFolder(result, destination, isDirectory) {
+        if (!destination || typeof explorerPanels === "undefined") return;
+        result.append(ui.button(fwText("Open folder"), async () => {
+            const folder = isDirectory ? destination : destination.replace(/[^/\\]+$/, "");
+            selectPage("explorer");
+            await explorerPanels.primary.navigate(folder);
+            explorerPanels.primary.activate();
+        }));
+    }
+
+    function browseFolders(root, entries) {
+        if (!entries.some(item => item.name.includes("/"))) return;
+        const browser = ui.element("div", "fw-folders");
+        const list = ui.element("div", "fw-folder-entries");
+        const toggle = ui.button(fwText("Browse folders"), () => {
+            list.hidden = !list.hidden;
+            if (!list.hidden) show("");
+        });
+        function show(prefix, start = 0) {
+            const children = new Set();
+            for (const entry of entries) {
+                if (!entry.name.startsWith(prefix)) continue;
+                const part = entry.name.slice(prefix.length);
+                if (part) children.add(part.includes("/") ? part.split("/")[0] + "/" : part);
+            }
+            const names = [...children];
+            list.replaceChildren(ui.element("strong", "", "/" + prefix));
+            if (prefix) list.append(ui.button(fwText("Parent directory"), () =>
+                show(prefix.slice(0, prefix.slice(0,-1).lastIndexOf("/") + 1))));
+            for (const name of names.slice(start, start + 100)) {
+                list.append(name.endsWith("/") ? ui.button(name, () => show(prefix + name))
+                    : ui.element("span", "", name));
+            }
+            if (start) list.append(ui.button(fwText("Previous"), () => show(prefix, start - 100)));
+            if (start + 100 < names.length) list.append(ui.button(fwText("Next"), () => show(prefix, start + 100)));
+        }
+        list.hidden = true;
+        browser.append(toggle, list);
+        root.append(browser);
+    }
+
     function renderArchive(root, archive) {
         ui.summary(root, [
             [fwText("Format"), archive.format],
@@ -14,6 +55,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             [fwText("Integrity"), archive.integrity]
         ]);
 
+        browseFolders(root, archive.entries || []);
         ui.table(
             root,
             [fwText("Path"), fwText("Type"), fwText("Original size"), fwText("Compressed size"), "CRC32"],
@@ -97,6 +139,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
                     [fwText("Original size"), ui.bytes(data.original_bytes)],
                     [fwText("Archive size"), ui.bytes(data.archive_bytes)]
                 ]);
+                openFolder(result, data.destination, false);
             }
         });
     });
@@ -136,6 +179,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
                     [fwText("Format"), data.format],
                     [fwText("Result"), fwText("Extraction completed")]
                 ]);
+                openFolder(result, data.destination, String(data.format).toLowerCase() !== "gzip");
             }
         });
     });

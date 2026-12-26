@@ -105,8 +105,13 @@ function beginFileOperation(action) {
 
     const destination = byId("operation-destination");
 
-    destination.value = action === "rename"
-        ? selected.path
+    const rename = action === "rename";
+    operationDialog.classList.toggle("renaming", rename);
+    byId("destination-label").textContent = rename ? fwText("New name") : fwText("Destination");
+    destination.setCustomValidity("");
+    destination.placeholder = rename ? "" : fwText("Choose a folder or enter a full path");
+    destination.value = rename
+        ? selected.name
         : !other.element.hidden && other.current
             ? joinedPath(other.current, selected.name)
             : "";
@@ -122,6 +127,10 @@ function beginFileOperation(action) {
     updateCopyPolicy();
     operationDialog.showModal();
     destination.focus();
+    if (rename) {
+        const dot = selected.name.lastIndexOf(".");
+        destination.setSelectionRange(0, selected.kind === "file" && dot > 0 ? dot : selected.name.length);
+    }
 }
 
 function showOperationMessage(message, completed) {
@@ -410,10 +419,19 @@ async function submitFileOperation(event) {
         window.fileworksTrashRunning ||
         window.fileworksRecoveryRunning) return;
 
-    const destination =
-        byId("operation-destination").value;
-
+    const field = byId("operation-destination");
+    let destination = field.value;
     if (!destination.trim()) return;
+    if (operationRequest.action === "rename") {
+        if (/[\\/:]/.test(destination) || ["..", "."].includes(destination.trim())) {
+            field.setCustomValidity(fwText("Enter a name without a folder path."));
+            field.reportValidity();
+            return;
+        }
+        const source = operationRequest.source;
+        const separator = Math.max(source.lastIndexOf("/"), source.lastIndexOf("\\"));
+        destination = source.slice(0, separator + 1) + destination;
+    }
 
     const policy = operationRequest.allowPolicy
         ? policySelect.value : "reject";
@@ -483,6 +501,8 @@ operationButtons.forEach(button => {
         beginFileOperation(button.dataset.fileOperation);
     });
 });
+
+byId("operation-destination").addEventListener("input", event => event.target.setCustomValidity(""));
 
 byId("operation-form").addEventListener(
     "submit", submitFileOperation

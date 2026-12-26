@@ -723,3 +723,20 @@ test("renders untrusted archive entry names as inert text", async ({ page }) => 
         () => window.__fwSecurityProbe
     )).toBe(false);
 });
+
+test("archive folder browsing stays within the inspected listing", async ({page}) => {
+    const {panel} = await setup(page, "Archive Inspector", {
+        responses: {inspect:{data:{operation:"inspect",archive:archiveReport([
+            entry("Docs/notes.txt"), entry("Images/photo.jpg")
+        ])}}}
+    });
+    await panel.getByLabel("Source archive").fill(archive);
+    await submit(panel, "Run Inspection");
+    await submit(panel, "Browse folders");
+    const browser = panel.locator(".fw-folder-entries");
+    await submit(browser, "Docs/");
+    await expect(browser).toContainText("notes.txt");
+    await expect(browser).not.toContainText("photo.jpg");
+    await submit(browser, "Parent directory");
+    await expect(browser).toContainText("Images/");
+});

@@ -15,8 +15,8 @@ test("all original tools remain in three navigation groups", async ({ page }) =>
     expect(await groups.evaluateAll(nodes => nodes.map(node => Array.from(
         node.querySelectorAll("[data-page]"), button => button.dataset.page
     )))).toEqual([
-        ["home", "explorer", "compare", "duplicates", "hash"],
-        ["compare-studio", "archive-studio", "storage-studio", "fileflow", "delivery-guard"],
+        ["home", "explorer", "archive-studio", "storage-studio", "compare", "duplicates", "hash"],
+        ["compare-studio", "fileflow", "delivery-guard"],
         ["queue", "history", "recovery", "settings"]
     ]);
     await expect(nav(page, "explorer")).toHaveAttribute("aria-current", "page");

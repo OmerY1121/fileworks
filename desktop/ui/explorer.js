@@ -38,6 +38,8 @@ class ExplorerPanel {
         this.parent = null;
         this.entries = [];
         this.selected = null;
+        this.marked = new Set();
+        this.anchor = null;
         this.history = [];
         this.busy = false;
 
@@ -134,7 +136,7 @@ class ExplorerPanel {
 
         this.button("open").disabled =
             unavailable ||
-            this.selected?.kind !== "directory" ||
+            (this.selected?.kind !== "directory" && !globalThis.FileWorksArchiveExplorer?.isArchive(this.selected) && !globalThis.FileWorksArchiveExplorer?.external(this.selected)) ||
             !this.selected?.path;
     }
 
@@ -162,6 +164,8 @@ class ExplorerPanel {
             this.current = listing.path;
             this.parent = listing.parent;
             this.entries = listing.entries;
+            this.marked.clear();
+            this.anchor = null;
             this.selected = null;
 
             this.input.value = this.current;
@@ -198,6 +202,14 @@ class ExplorerPanel {
     }
 
     openSelected() {
+        if (globalThis.FileWorksArchiveExplorer?.external(this.selected)) {
+            globalThis.FileWorksArchiveExplorer.helper(this, false);
+            return;
+        }
+        if (globalThis.FileWorksArchiveExplorer?.isArchive(this.selected)) {
+            globalThis.FileWorksArchiveExplorer.quick(this, "inspect");
+            return;
+        }
         if (
             this.selected?.kind === "directory" &&
             this.selected.path
@@ -206,20 +218,35 @@ class ExplorerPanel {
         }
     }
 
-    select(entry, row) {
-        this.selected = entry;
-
-        this.list.querySelectorAll(".file-row")
-            .forEach(item => {
-                item.classList.toggle(
-                    "selected",
-                    item === row
-                );
-                item.setAttribute(
-                    "aria-pressed",
-                    String(item === row)
-                );
-            });
+    select(entry, row, event = {}) {
+        const additive = event.ctrlKey || event.metaKey;
+        if (!additive) this.marked.clear();
+        if (event.shiftKey && this.anchor) {
+            const a = this.entries.indexOf(this.anchor);
+            const b = this.entries.indexOf(entry);
+            for (const item of this.entries.slice(Math.min(a,b), Math.max(a,b)+1)) {
+                if (item.path && ["file", "directory"].includes(item.kind)) this.marked.add(item);
+            }
+        } else {
+            this.anchor = entry;
+            if (this.marked.has(entry)) this.marked.delete(entry);
+            else this.marked.add(entry);
+        }
+        // Single-file commands must never act on a subset of a group.
+        this.selected = this.marked.size === 1 ? [...this.marked][0] : null;
+        this.status.querySelector(".selection-count")?.remove();
+        if (this.marked.size) {
+            const count = document.createElement("span");
+            count.className = "selection-count";
+            count.textContent = this.marked.size === 1 ? fwText(" · 1 selected")
+                : fwText(" · {} selected", this.marked.size);
+            this.status.append(count);
+        }
+        this.list.querySelectorAll(".file-row").forEach((item, index) => {
+            const pressed = this.marked.has(this.entries[index]);
+            item.classList.toggle("selected", pressed);
+            item.setAttribute("aria-pressed", String(pressed));
+        });
 
         this.activate();
         this.updateControls();
@@ -268,8 +295,8 @@ class ExplorerPanel {
 
             row.append(name, size, modified);
 
-            row.addEventListener("click", () => {
-                this.select(entry, row);
+            row.addEventListener("click", event => {
+                this.select(entry, row, event);
             });
 
             row.addEventListener("dblclick", () => {
@@ -386,7 +413,7 @@ async function initializeExplorer() {
 
             if (opened && startup.selected_name !== null) {
                 const index = primary.entries.findIndex(
-                    entry => entry.kind === "file" &&
+                    entry => (entry.kind === "file" || startup.archive_action === "create") &&
                         entry.name === startup.selected_name
                 );
 
@@ -397,6 +424,13 @@ async function initializeExplorer() {
                 if (index >= 0 && row) {
                     primary.select(primary.entries[index], row);
                     row.scrollIntoView({ block: "nearest" });
+                    if (startup.archive_action) {
+                        const launch = () => globalThis.FileWorksArchiveExplorer.quick(
+                            primary, startup.archive_action
+                        );
+                        if (document.readyState === "complete") launch();
+                        else window.addEventListener("load", launch, { once: true });
+                    }
                 }
             }
 

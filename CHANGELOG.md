@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1
+
+Development. Improve Explorer layout, ZIP shortcuts, Windows context menus, folder selection and archive previews.
+
 ## 0.10.0
 
 Development. Add offline license verification, activation and plan checks for desktop and CLI.

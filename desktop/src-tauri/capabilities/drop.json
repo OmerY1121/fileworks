@@ -1,0 +1,6 @@
+{
+  "identifier": "local-drop",
+  "description": "Receive native file drops in the local workspace",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

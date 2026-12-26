@@ -35,17 +35,18 @@ bindTool("hash-form", "hash-result", async result => {
     lastCalculatedHash = "";
     byId("copy-hash").disabled = true;
 
+    const algorithm = byId("hash-algorithm").value;
     const response = await explorerInvoke(
         "calculate_file_hash",
         {
             path: byId("hash-path").value,
-            algorithm: byId("hash-algorithm").value,
+            algorithm,
             expected: byId("expected-hash").value
         }
     );
 
     lastCalculatedHash = response.hash;
-    result.textContent = response.hash;
+    result.textContent = (algorithm === "sha256" ? "SHA-256" : "BLAKE3") + "\n" + response.hash;
 
     if (response.matches_expected !== null) {
         result.textContent += response.matches_expected

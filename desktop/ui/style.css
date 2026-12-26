@@ -151,7 +151,7 @@ svg {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
     height: 100vh;
-    min-height: 550px;
+    grid-template-rows: minmax(0, 1fr);
 }
 
 .sidebar {
@@ -306,7 +306,57 @@ p {
     display: flex;
     flex: 1;
     flex-direction: column;
-    min-height: 380px;
+    min-height: 0;
+    padding-bottom: 8px;
+}
+
+/* Each file panel owns its count and scrolling, including on scaled displays. */
+#explorer-view:not([hidden]) ~ .statusbar,
+.panels:not(.dual) .panel-header {
+    display: none;
+}
+
+.workspace:has(#explorer-view:not([hidden])) .topbar,
+.file-panel > :not(.file-list) {
+    flex: none;
+}
+
+#explorer-view .operation-message {
+    max-height: 15vh;
+    overflow: auto;
+}
+
+.navigation-buttons {
+    flex-wrap: wrap;
+}
+
+#explorer-view .panel-navigation {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+}
+
+.file-panel .panel-status {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 14px;
+    background: var(--surface);
+    max-height: 12vh;
+    overflow: auto;
+}
+
+.tool-card details summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.tool-card details[open] summary {
+    margin-bottom: 8px;
+}
+
+.tool-card details select {
+    margin: 6px 0;
 }
 
 .toolbar {
@@ -345,6 +395,8 @@ p {
 
 .panels {
     display: grid;
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     flex: 1;
     gap: 12px;
@@ -358,7 +410,7 @@ p {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    min-height: 300px;
+    min-height: 0;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius-large);
@@ -492,6 +544,7 @@ p {
     }
 
     .panels.dual {
+        min-height: 680px;
         grid-template-columns: minmax(0, 1fr);
     }
 }
@@ -529,8 +582,8 @@ p {
 
 .file-list {
     flex: 1;
-    min-height: 220px;
-    max-height: 60vh;
+    min-height: 0;
+    overscroll-behavior: contain;
     overflow: auto;
     padding: 4px;
 }
@@ -622,6 +675,14 @@ p {
 #operation-form {
     display: grid;
     gap: 12px;
+}
+
+#operation-dialog.renaming [data-path-picker="operation-destination"] {
+    display: none;
+}
+
+#operation-form:has(#operation-destination:focus) #destination-label {
+    color: var(--accent);
 }
 
 #operation-form h2 {
@@ -1062,3 +1123,64 @@ p {
 #terms .documents { max-height: 48vh; overflow: auto; padding-right: .75rem; margin: .75rem 0; user-select: text; }
 #terms pre { white-space: pre-wrap; font-size: .8rem; }
 #terms label { display: block; margin: .6rem 0; }
+
+/* Gingerbread hardware-style highlights over the existing icon set. */
+:root {
+    --sidebar: #303332;
+    --sidebar-end: #151716;
+    --sidebar-hover: #424641;
+    --sidebar-border: #535851;
+    --sidebar-muted: #d2d6ca;
+    --brass: #abd23c;
+}
+.nav-button.active,
+.nav-button.active:hover:not(:disabled) {
+    color: #152006;
+    background: linear-gradient(#c8e96e, #a4cb38 48%, #93b82c 52%, #acd342);
+    text-shadow: 0 1px #e1f5ad;
+    border-color: #172100;
+    box-shadow: inset 0 1px #eef7bd, 0 1px #575c50;
+}
+.nav-button.active::before { background: #f6ffd8; }
+.nav-group button.nav-group-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #d8e4b7;
+    background: linear-gradient(#373c35, #20241f);
+    border: 1px solid #101210;
+    box-shadow: inset 0 1px #53594f;
+}
+.nav-group-heading[aria-expanded]::after { content: "▾"; }
+.nav-group-heading[aria-expanded="false"]::after { content: "▸"; }
+.nav-group.folded .nav-button { display: none; }
+.navigation-buttons { gap: 4px; }
+.navigation-buttons button { padding: 5px 8px; }
+.navigation-buttons select { max-width: 120px; min-width: 0; }
+.file-row.selected, .file-row.selected:hover {
+    color: #201603;
+    background: linear-gradient(#ffcd6e, #f8a323);
+    border-color: #ac6305;
+}
+.file-row.selected :is(.file-modified, .file-size) { color: inherit; }
+.file-panel.active-panel .panel-status { box-shadow: inset 0 -2px #97b92c; }
+@media (max-width: 900px) {
+    .nav-group button.nav-group-heading { font-size: 0; justify-content: center; }
+    .nav-group-heading[aria-expanded]::after { font-size: 15px; }
+}
+.fw-folder-entries:not([hidden]) {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0;
+    overflow-wrap: anywhere;
+}
+.fw-folder-entries button { text-align: left; }
+@media (max-height: 760px) {
+    .sidebar { padding-block: 8px; }
+    .brand { padding-block: 2px 6px; }
+    .sidebar-footer { padding-block: 5px; }
+    #navigation { gap: 4px; }
+    .nav-group { gap: 1px; }
+    .nav-button { min-height: 28px; padding-block: 3px; }
+}
+.fw-explorer-archive-menu { max-height: calc(100vh - 12px); overflow-y: auto; }

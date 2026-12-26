@@ -60,6 +60,7 @@ test("hashes a file selected through Browse", async ({ page }) => {
     await setup(page, [source]);
     await navigate(page, "hash");
 
+    await expect(page.locator("#hash-algorithm")).toBeHidden();
     await picker(page, "hash-path").click();
 
     await expect(
@@ -79,6 +80,7 @@ test("hashes a file selected through Browse", async ({ page }) => {
 
     expect(requests).toHaveLength(1);
     expect(requests[0].args.path).toBe(source);
+    expect(requests[0].args.algorithm).toBe("sha256");
 });
 
 test("compares two independently selected files", async ({ page }) => {
@@ -136,6 +138,8 @@ test("selects a directory for duplicate scanning", async ({ page }) => {
     const requests = await calls(page, "scan_duplicates");
 
     expect(requests[0].args.root).toBe(folder);
+    expect(requests[0].args.algorithm).toBe("blake3");
+    await expect(page.locator("#duplicates-algorithm")).toBeHidden();
 
     const selected = await page.evaluate(
         () => window.__fwWorkspaceMock.pickers[0]
@@ -214,18 +218,26 @@ for (const operation of ["copy", "move"]) {
     );
 }
 
-test("keeps rename restricted to manual new path entry", async ({ page }) => {
+test("rename accepts a name only and preserves the parent directory", async ({page}) => {
     await setup(page, []);
-
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers = {
+            capture_source_identity: () => "fixture",
+            execute_file_operation: () => ({completed: true, message:"Operation completed"})
+        };
+    });
     await chooseFileOperation(page, "rename");
-
-    await expect(
-        picker(page, "operation-destination")
-    ).toBeDisabled();
-
-    await expect(
-        page.locator("#operation-destination")
-    ).toHaveValue(source);
+    await expect(picker(page, "operation-destination")).toBeHidden();
+    const field = page.locator("#operation-destination");
+    await expect(field).toHaveValue("data.txt");
+    expect(await field.evaluate(input => input.value.slice(input.selectionStart, input.selectionEnd))).toBe("data");
+    await field.fill("..\\bad.txt");
+    await page.locator("#operation-confirm").click();
+    expect(await calls(page, "capture_source_identity")).toHaveLength(0);
+    await field.fill("yeni.txt");
+    await page.locator("#operation-confirm").click();
+    await expect.poll(async () => (await calls(page, "execute_file_operation")).length).toBe(1);
+    expect((await calls(page, "execute_file_operation"))[0].args.request.destination).toBe("C:\\Documents\\yeni.txt");
 });
 
 test("selects a backup path without executing overwrite", async ({ page }) => {
@@ -429,4 +441,93 @@ test("queue pauses before execution, redacts diagnostics and resumes once", asyn
     await expect(page.locator("#history-view")).toBeVisible();
     expect(await calls(page,"execute_file_operation")).toHaveLength(0);
     expect(await calls(page,"run_history_action")).toHaveLength(0);
+});
+
+test("Turkish explorer keeps the last row and item count inside the window", async ({page}) => {
+    await installWorkspaceMock(page);
+    await page.addInitScript(() => localStorage.setItem("fileworks.legal.locale", "tr"));
+    await page.goto("/");
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers = {list_directory: ({path}) => ({
+            path, parent:null, skipped:0,
+            entries:Array.from({length:28}, (_,i) => ({
+                name:"Rapor "+i+".txt", path:path+"\\Rapor "+i+".txt", kind:"file", bytes:12, modified:null
+            }))
+        })};
+    });
+    await page.locator('#primary-panel [data-action="refresh"]').click();
+    await expect(page.locator("#primary-panel .panel-status")).toHaveText("28 öğe");
+    for (const dual of [false,true]) {
+        if (dual) await page.locator("#dual-toggle").click();
+        for (const [width,height] of [[1280,650],[1024,600],[800,550]]) {
+            await page.setViewportSize({width,height});
+            for (const panel of await page.locator(".file-panel:visible").all()) {
+                await expect(panel.locator(".file-row")).toHaveCount(28);
+                const metrics = await panel.evaluate(node => {
+                    const list=node.querySelector(".file-list");
+                    list.scrollTop=list.scrollHeight;
+                    const last=list.lastElementChild.getBoundingClientRect();
+                    const status=node.querySelector(".panel-status").getBoundingClientRect();
+                    const workspace=node.closest(".workspace");
+                    return {visible:last.top>=list.getBoundingClientRect().top && last.bottom<=status.top+1,
+                        inside:status.bottom<=innerHeight, extra:workspace.scrollHeight-workspace.clientHeight,
+                        width:workspace.scrollWidth-workspace.clientWidth};
+                });
+                expect(metrics, width+"px dual="+dual).toEqual({visible:true,inside:true,extra:0,width:0});
+            }
+        }
+    }
+    await page.locator("#primary-panel .file-row").last().click();
+    await expect(page.locator("#primary-panel .panel-status")).toContainText("28 öğe · 1 seçili");
+});
+
+test("ZIP shortcut prepares multiple sources, preserves both and disables single actions", async ({page}) => {
+    await setup(page);
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers = {list_directory: ({path}) => ({
+            path, parent:null, skipped:0,
+            entries:["a.jpg","b.mp4","Archive.zip"].map(name => ({
+                name, path:path+"\\"+name, kind:"file", bytes:12, modified:null
+            }))
+        })};
+    });
+    const panel = page.locator("#primary-panel");
+    await panel.locator('[data-action="refresh"]').click();
+    await panel.locator(".file-row").first().click();
+    await panel.locator(".file-row").nth(1).click({modifiers:["Control"]});
+    await expect(panel.locator(".file-row.selected")).toHaveCount(2);
+    await expect(page.locator('[data-file-operation="rename"]')).toBeDisabled();
+    await panel.getByRole("button", {name:"ZIP",exact:true}).click();
+    await expect(page.locator('[data-archive-handoff="sources"]')).toHaveValue(/a.jpg\n.*b.mp4/);
+    await expect(page.locator('[data-archive-handoff="destination"]')).toHaveValue(/Archive \(2\).zip$/);
+    await expect(page.locator(".fw-archive-form select").last()).toHaveValue("store");
+});
+
+test("folder star persists and the advanced group can be folded", async ({page}) => {
+    await setup(page);
+    const star = page.locator("#primary-panel").getByRole("button",{name:"Favorite folder"});
+    await star.click();
+    await page.locator("button.nav-group-heading").click();
+    await page.reload();
+    await expect(star).toHaveText("★");
+    await expect(page.locator('.nav-button[data-page="fileflow"]')).toBeHidden();
+    await page.locator("button.nav-group-heading").click();
+    await expect(page.locator('.nav-button[data-page="fileflow"]')).toBeVisible();
+});
+
+test("dropping a ZIP prepares extraction without writing", async ({page}) => {
+    await installWorkspaceMock(page);
+    await page.addInitScript(() => {
+        window.__TAURI__.webview = { getCurrentWebview: () => ({
+            async onDragDropEvent(listener) { window.simulateDrop = listener; }
+        }) };
+    });
+    await page.goto("/");
+    await page.evaluate(() => window.simulateDrop({payload:{
+        type:"drop", paths:["C:\\Photos\\Holiday.zip"]
+    }}));
+    await expect(page.locator('[data-archive-handoff="destination"]')).toHaveValue("C:\\Photos\\Holiday");
+    expect(await page.evaluate(() => window.__fwWorkspaceMock.calls.filter(
+        call => call.command.includes("archive_studio_run")
+    ))).toEqual([]);
 });

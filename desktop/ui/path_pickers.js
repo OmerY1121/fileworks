@@ -156,7 +156,7 @@
         ["hash-path", "file", fwText("Browse"), fwText("Choose file to hash")],
         ["compare-first", "file", fwText("Browse"), fwText("Choose first file")],
         ["compare-second", "file", fwText("Browse"), fwText("Choose second file")],
-        ["duplicates-root", "directory", fwText("Browse"), fwText("Choose scan directory")],
+        ["duplicates-root", "directory", fwText("Choose folder"), fwText("Choose scan directory")],
         ["copy-backup-path", "save", fwText("Browse"), fwText("Choose new backup path")],
         ["recovery-target", "save", fwText("Browse"), fwText("Choose new recovery path")]
     ];
@@ -218,7 +218,7 @@
         attach(panel.input, {
             id: `explorer-${name}`,
             mode: "directory",
-            label: fwText("Browse"),
+            label: fwText("Choose folder"),
             accessibleLabel: fwText("Choose {} directory", fwText(name)),
 
             allowed: () => !panel.busy && !panel.element.hidden,

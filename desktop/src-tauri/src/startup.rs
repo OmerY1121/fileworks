@@ -5,6 +5,7 @@ use std::path::Path;
 
 #[derive(Debug, Serialize)]
 pub struct StartupLocation {
+    archive_action: Option<&'static str>,
     pub(super) directory: String,
     pub(super) selected_name: Option<String>,
 }
@@ -18,9 +19,13 @@ fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
         return Err("Expected --open followed by one path".into());
     };
 
-    if flag != "--open" {
-        return Err("Unknown startup argument".into());
-    }
+    let archive_action = match flag.to_str() {
+        Some("--open") => None,
+        Some("--zip") => Some("create"),
+        Some("--extract") => Some("extract"),
+        Some("--inspect") => Some("inspect"),
+        _ => return Err("Unknown startup argument".into()),
+    };
 
     let path = Path::new(value);
 
@@ -36,9 +41,9 @@ fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
         return Err("Symbolic links are unsupported".into());
     }
 
-    let (directory, selected_name) = if metadata.is_dir() {
+    let (directory, selected_name) = if metadata.is_dir() && archive_action.is_none() {
         (path.as_path(), None)
-    } else if metadata.is_file() {
+    } else if metadata.is_file() || (metadata.is_dir() && archive_action == Some("create")) {
         let parent = path
             .parent()
             .ok_or_else(|| "Missing parent directory".to_owned())?;
@@ -59,6 +64,7 @@ fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
         .to_owned();
 
     Ok(Some(StartupLocation {
+        archive_action,
         directory,
         selected_name,
     }))
@@ -142,6 +148,21 @@ mod tests {
         assert_eq!(Path::new(&result.directory), fixture.path());
 
         assert_eq!(result.selected_name.as_deref(), Some("Ölçüm raporu.txt"));
+    }
+
+    #[test]
+    fn archive_verbs_select_without_writing() {
+        let fixture = tempfile::tempdir().unwrap();
+        let folder = fixture.path().join("İş dosyaları");
+        fs::create_dir(&folder).unwrap();
+        let mut args = open_args(&folder);
+        args[0] = "--zip".into();
+        let startup = parse_startup(&args).unwrap().unwrap();
+        assert_eq!(startup.selected_name.as_deref(), Some("İş dosyaları"));
+        assert_eq!(startup.archive_action, Some("create"));
+        args[0] = "--extract".into();
+        assert!(parse_startup(&args).is_err());
+        assert_eq!(fs::read_dir(fixture.path()).unwrap().count(), 1);
     }
 
     #[test]

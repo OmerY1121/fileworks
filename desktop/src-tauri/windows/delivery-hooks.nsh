@@ -1,7 +1,49 @@
+LangString FWzip ${LANG_ENGLISH} "Create ZIP with FileWorks"
+LangString FWzip ${LANG_TURKISH} "FileWorks ile ZIP oluştur"
+LangString FWextract ${LANG_ENGLISH} "Extract with FileWorks"
+LangString FWextract ${LANG_TURKISH} "FileWorks ile çıkart"
+LangString FWinspect ${LANG_ENGLISH} "View in FileWorks"
+LangString FWinspect ${LANG_TURKISH} "FileWorks ile görüntüle"
 LangString FileWorksReview ${LANG_ENGLISH} "Review delivery in FileWorks"
 LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
 
 !macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKCU "Software\Classes\*\shell\FileWorkszip" "" "$(FWzip)"
+  WriteRegStr HKCU "Software\Classes\*\shell\FileWorkszip" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\*\shell\FileWorkszip\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --zip "%1"'
+  WriteRegStr HKCU "Software\Classes\Directory\shell\FileWorkszip" "" "$(FWzip)"
+  WriteRegStr HKCU "Software\Classes\Directory\shell\FileWorkszip" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\Directory\shell\FileWorkszip\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --zip "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksextract" "" "$(FWextract)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksextract" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksextract\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksextract" "" "$(FWextract)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksextract" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksextract\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksextract" "" "$(FWextract)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksextract" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksextract\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksextract" "" "$(FWextract)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksextract" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksextract\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksextract" "" "$(FWextract)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksextract" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksextract\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksinspect" "" "$(FWinspect)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksinspect" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksinspect\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksinspect" "" "$(FWinspect)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksinspect" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksinspect\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksinspect" "" "$(FWinspect)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksinspect" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksinspect\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksinspect" "" "$(FWinspect)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksinspect" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksinspect\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksinspect" "" "$(FWinspect)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksinspect" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksinspect\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"'
   WriteRegStr HKCU "Software\Classes\*\shell\FileWorksDelivery" "" "$(FileWorksReview)"
   WriteRegStr HKCU "Software\Classes\*\shell\FileWorksDelivery" "MultiSelectModel" "Single"
   WriteRegStr HKCU "Software\Classes\*\shell\FileWorksDelivery\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --delivery "%1"'
@@ -11,6 +53,42 @@ LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ReadRegStr $0 HKCU "Software\Classes\*\shell\FileWorkszip\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --zip "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\*\shell\FileWorkszip"
+  ReadRegStr $0 HKCU "Software\Classes\Directory\shell\FileWorkszip\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --zip "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\Directory\shell\FileWorkszip"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksextract\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksextract"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksextract\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksextract"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksextract\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksextract"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksextract\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksextract"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksextract\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --extract "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksextract"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksinspect\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksinspect"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksinspect\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.tar\shell\FileWorksinspect"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksinspect\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.tgz\shell\FileWorksinspect"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksinspect\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.gz\shell\FileWorksinspect"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksinspect\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksinspect"
   ReadRegStr $0 HKCU "Software\Classes\*\shell\FileWorksDelivery\command" ""
   StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --delivery "%1"' 0 +2
   DeleteRegKey HKCU "Software\Classes\*\shell\FileWorksDelivery"

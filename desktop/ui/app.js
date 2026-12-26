@@ -19,8 +19,8 @@ const modules = [
 
 // Keep all tools reachable without mode switches or extra backend requests.
 const navigationGroups = [
-    [fwText("Basic tools"), ["home", "explorer", "compare", "duplicates", "hash"]],
-    [fwText("Advanced studios"), ["compare-studio", "archive-studio", "storage-studio", "fileflow", "delivery-guard"]],
+    [fwText("Basic tools"), ["home", "explorer", "archive-studio", "storage-studio", "compare", "duplicates", "hash"]],
+    [fwText("Advanced studios"), ["compare-studio", "fileflow", "delivery-guard"]],
     [fwText("Management"), ["queue", "history", "recovery", "settings"]]
 ];
 
@@ -119,10 +119,22 @@ function buildNavigation() {
         group.className = "nav-group";
         group.setAttribute("role", "group");
         group.setAttribute("aria-label", groupName);
-        const heading = document.createElement("div");
+        const advanced = ids.includes("fileflow");
+        const heading = document.createElement(advanced ? "button" : "div");
         heading.className = "nav-group-heading";
         heading.textContent = groupName;
-        heading.setAttribute("aria-hidden", "true");
+        if (advanced) {
+            const toggle = collapsed => {
+                group.classList.toggle("folded", collapsed);
+                heading.setAttribute("aria-expanded", String(!collapsed));
+            };
+            toggle(readPreference("fw.tools.folded", "no") === "yes");
+            heading.addEventListener("click", () => {
+                const folded = !group.classList.contains("folded");
+                toggle(folded);
+                savePreference("fw.tools.folded", folded ? "yes" : "no");
+            });
+        } else heading.setAttribute("aria-hidden", "true");
         group.append(heading);
         for (const id of ids) {
             const [, title, symbol] = modules.find(item => item[0] === id);
@@ -134,7 +146,10 @@ function buildNavigation() {
             button.title = title;
             button.setAttribute("aria-label", title);
             button.innerHTML = icon(symbol);
-            label.textContent = title;
+            const short = { explorer: fwText("Files"), "archive-studio": fwText("Archives"),
+                "storage-studio": fwText("Storage"), "compare-studio": fwText("Compare and merge"),
+                fileflow: "FileFlow", hash: fwText("Verify a file") };
+            label.textContent = short[id] || title;
             button.append(label);
             button.addEventListener("click", () => openWorkspacePage(id));
             group.append(button);
