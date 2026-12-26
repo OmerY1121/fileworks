@@ -1050,7 +1050,7 @@ fn fileflow_copy_delivery_and_delta_integration() {
     let mib = std::env::var("FILEWORKS_INTEGRATION_SAMPLE_MIB")
         .ok()
         .and_then(|value| value.parse::<usize>().ok())
-        .filter(|mib| (1..=32).contains(mib))
+        .filter(|mib| (1..=80).contains(mib))
         .unwrap_or(1);
     let chunk = vec![b'a'; mib * 1024 * 1024];
     fs::write(inbox_dir.join("incoming.txt"), &chunk).unwrap();

@@ -1,3 +1,7 @@
+/// Full positive range of signed 64-bit file offsets. Streaming defaults
+/// impose no product quota. Keep checked accounting and smaller caller budgets.
+pub(crate) const STREAM_BYTE_RANGE: u64 = i64::MAX as u64;
+
 pub mod metadata;
 pub mod scanner;
 

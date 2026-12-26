@@ -24,7 +24,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const ANALYSIS_BYTES: u64 = 64 * 1024 * 1024;
+const ANALYSIS_BYTES: u64 = crate::core::STREAM_BYTE_RANGE;
 
 #[derive(Debug)]
 pub enum StepPreview {

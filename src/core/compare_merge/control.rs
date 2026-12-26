@@ -4,7 +4,7 @@ use std::io;
 
 const MAX_ENTRIES: usize = 1_000_000;
 const MAX_DIFFERENCES: usize = 100_000;
-const MAX_READ_BYTES: u64 = 1 << 40;
+const MAX_READ_BYTES: u64 = crate::core::STREAM_BYTE_RANGE;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
 pub enum CompareMode {
@@ -61,7 +61,7 @@ impl Default for CompareLimits {
         Self {
             max_entries: 100_000,
             max_differences: 10_000,
-            max_read_bytes: 16 * 1024 * 1024 * 1024,
+            max_read_bytes: MAX_READ_BYTES,
         }
     }
 }

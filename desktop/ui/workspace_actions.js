@@ -157,7 +157,7 @@ globalThis.fwWorkspace = (() => {
         const repeat = field(fwText("Repeat password"), "", "password");
         repeat.autocomplete = "new-password";
         if (create) labelInput(d,fwText("Repeat password"),repeat);
-        d.append(node("small", fwText("Up to 100,000 entries, 64 GiB per file and 256 GiB total. Existing destinations are never replaced.")));
+        d.append(node("small", fwText("Up to 100,000 entries. Check available disk space. Existing destinations are never replaced.")));
         d.addEventListener("close", () => {password.value = repeat.value = "";});
         submit(d,create ? fwText("Create Archive") : fwText("Extract"), async () => {
             ensureReady();

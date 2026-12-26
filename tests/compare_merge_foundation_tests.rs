@@ -23,7 +23,7 @@ fn default_options_have_bounded_limits() {
     assert_eq!(options.mode, CompareMode::Content);
     assert_eq!(options.limits.max_entries(), 100_000);
     assert_eq!(options.limits.max_differences(), 10_000);
-    assert_eq!(options.limits.max_read_bytes(), 16 * 1024 * 1024 * 1024);
+    assert_eq!(options.limits.max_read_bytes(), i64::MAX as u64);
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn invalid_limits_are_rejected() {
             Err(CompareError::InvalidInput(_))
         ));
     }
-    assert!(CompareLimits::new(1_000_000, 100_000, 1 << 40).is_ok());
+    assert!(CompareLimits::new(1_000_000, 100_000, 1 << 41).is_ok());
 }
 
 #[test]

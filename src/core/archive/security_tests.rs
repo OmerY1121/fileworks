@@ -12,6 +12,21 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+#[test]
+fn streamed_archive_accepts_large_entries_and_respects_caller_budget() {
+    let mut budget = super::ArchiveBudget::new(ArchiveLimits::default());
+    budget.reserve_entry(1 << 40).unwrap();
+    budget.reserve_entry(1 << 40).unwrap();
+    assert_eq!(budget.bytes(), 2 << 40);
+    let mut small = super::ArchiveBudget::new(ArchiveLimits {
+        max_total_bytes: 10,
+        ..ArchiveLimits::default()
+    });
+    small.reserve_entry(8).unwrap();
+    assert!(small.reserve_entry(3).is_err());
+    assert_eq!(small.bytes(), 8);
+}
+
 const FORMATS: [ArchiveFormat; 4] = [
     ArchiveFormat::Zip,
     ArchiveFormat::Tar,

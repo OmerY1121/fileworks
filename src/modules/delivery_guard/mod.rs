@@ -34,8 +34,8 @@ use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024 * 1024;
-const MAX_TOTAL_BYTES: u64 = 256 * 1024 * 1024 * 1024;
+const MAX_FILE_BYTES: u64 = crate::core::STREAM_BYTE_RANGE;
+const MAX_TOTAL_BYTES: u64 = crate::core::STREAM_BYTE_RANGE;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ManifestEntry {

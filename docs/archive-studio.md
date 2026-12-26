@@ -59,8 +59,7 @@ Archive processing is local.
 ## Default archive limits
 
 - Maximum entries: 100,000
-- Maximum individual file size: 64 GiB
-- Maximum total size: 256 GiB
+- No application storage quota for streamed files. Disk space, signed 64-bit offsets, archive formats and explicit caller limits apply.
 - Minimum disk-space reserve: 64 MiB
 
 ## Limitations
@@ -79,6 +78,6 @@ Windows setup registers single-selection ZIP, extract and inspect verbs separate
 
 Select files or folders, then use File actions → Create ZIP or 7Z. The optional password must be entered twice. FileWorks uses AES for these protected archives. ZIP names remain visible. Keep passwords separately, as FileWorks cannot recover them. Select a protected ZIP and use Extract with password. Opening or dropping a RAR or 7Z file prepares a new sibling directory for extraction.
 
-Explorer uses the standard archive limits above (100,000 entries, 64 GiB per file and 256 GiB total uncompressed). ZIP and 7Z creation streams file contents and reserves ZIP64 headers for large files. RAR input uses a seekable file and streams decoded members to disk. The 128 MiB codec workspace budget for RAR and 7Z decoding can reject unusually large dictionaries. Compressed input size alone no longer triggers the previous 128 MiB rejection. Files are staged beside the destination. Existing targets are rejected. Links, split RAR sets, unsupported compression methods and non-UTF-8 RAR names may require an external tool. FileWorks does not create RAR files.
+Explorer uses the standard archive limits above (100,000 entries and disk-space checks). ZIP and 7Z creation streams file contents and reserves ZIP64 headers for large files. RAR input uses a seekable file and streams decoded members to disk. The 128 MiB codec workspace budget for RAR and 7Z decoding can reject unusually large dictionaries. Compressed input size alone no longer triggers the previous 128 MiB rejection. Files are staged beside the destination. Existing targets are rejected. Links, split RAR sets, unsupported compression methods and non-UTF-8 RAR names may require an external tool. FileWorks does not create RAR files.
 
 Windows can optionally open an existing 7-Zip installation for split volumes and compatibility. A separate dialog requests approval. FileWorks cannot verify, journal or undo operations performed in that application.

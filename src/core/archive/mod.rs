@@ -119,8 +119,8 @@ impl Default for ArchiveLimits {
     fn default() -> Self {
         Self {
             max_entries: 100_000,
-            max_file_bytes: 64 * 1024 * 1024 * 1024,
-            max_total_bytes: 256 * 1024 * 1024 * 1024,
+            max_file_bytes: crate::core::STREAM_BYTE_RANGE,
+            max_total_bytes: crate::core::STREAM_BYTE_RANGE,
         }
     }
 }

@@ -16,7 +16,7 @@ use crate::core::{
 };
 use std::sync::atomic::AtomicBool;
 
-pub const MAX_APPROVED_COPY_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_APPROVED_COPY_BYTES: u64 = crate::core::STREAM_BYTE_RANGE;
 
 #[derive(Debug)]
 struct PendingCopy {

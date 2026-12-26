@@ -11,7 +11,7 @@ globalThis.fileWorksTurkish = Object.freeze({
     "Create ZIP or 7Z": "ZIP veya 7Z oluştur",
     "Password (optional)": "Parola (isteğe bağlı)",
     "Repeat password": "Parolayı tekrarla",
-    "Up to 100,000 entries, 64 GiB per file and 256 GiB total. Existing destinations are never replaced.": "En fazla 100.000 öğe, dosya başına 64 GiB ve toplam 256 GiB. Mevcut hedeflerin üzerine yazılmaz.",
+    "Up to 100,000 entries. Check available disk space. Existing destinations are never replaced.": "En fazla 100.000 öğe. Diskte yeterli boş alan olduğundan emin olun. Mevcut hedeflerin üzerine yazılmaz.",
     "Passwords do not match.": "Parolalar eşleşmiyor.",
     "Check the archive extension.": "Arşiv uzantısını kontrol edin.",
     "No reversible operation found.": "Geri alınabilecek bir işlem bulunamadı.",
