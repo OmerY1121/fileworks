@@ -158,6 +158,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         link.textContent = t("Paketleri karşılaştır","Compare plans");
         if (info.plan === "Beta") {
             add(root,"p",t("Ücretsiz beta · Tüm paket özellikleri açık. Ödeme gerekmez.","Free beta · All plan features are available without payment."));
+            add(root,"p",t("Geri bildirim için bu adresi tarayıcıda açın. Bildirimler herkese açık. Dosya yollarını ve kişisel bilgileri silin.",
+                "Open this address in a browser for feedback. Reports are public. Remove paths and personal details."));
+            add(root,"output","https://github.com/OmerY1121/fileworks-releases/issues/new/choose");
             return;
         }
         if (info.device) add(root,"p",t("Bu cihaz · ","This device · ") + info.device);
@@ -174,8 +177,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             add(card,"strong",name);
             add(card,"p",text);
         }
-        add(plans,"p",t("Önerilen tek seferlik USD fiyatları. Satış kapalı. İlk destekçi taslağı $19.99 / $39.99.",
-            "Proposed one-time USD prices. Sales closed. Proposed early prices $19.99 / $39.99."));
+        add(plans,"p",t("Önerilen tek seferlik USD fiyatları. Satış kapalı. Satışın ilk 30 günü Early Supporter · Personal $19.99 / Pro $39.99.",
+            "Proposed one-time USD prices. Sales closed. Early Supporter for the first 30 days of sales · Personal $19.99 / Pro $39.99."));
         if (info.server) {
             add(plans,"p",t("Yalnızca test ödemesi için tarayıcıda açın.","Open in a browser for sandbox payments only."));
             add(plans,"output",info.server + "/sandbox");

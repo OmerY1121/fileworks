@@ -78,6 +78,9 @@ test("beta has no commercial prompts",async ({page})=>{
     await open(page,"Beta");
     await page.getByRole("button",{name:"Settings",exact:true}).click();
     await expect(page.locator("#membership")).toContainText("Free beta");
+    await expect(page.locator("#membership output")).toHaveText("https://github.com/OmerY1121/fileworks-releases/issues/new/choose");
+    await page.locator("#membership select").selectOption("tr");
+    await expect(page.locator("#membership")).toContainText("Bildirimler herkese açık");
     await expect(page.locator("#plan-link")).toBeHidden();
     await expect(page.locator("#membership input")).toHaveCount(0);
 });
