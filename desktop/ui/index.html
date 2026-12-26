@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="fileflow.css">
     <script src="icons.js" defer></script>
     <script src="fileflow.js" defer></script>
+    <script src="delivery_guard.js" defer></script>
     <script src="compare_studio.js" defer></script>
     <script src="archive_studio.js" defer></script>
     <script src="archive_progress.js" defer></script>
@@ -64,7 +65,7 @@
             <nav id="navigation" aria-label="Workspace"></nav>
 
             <div class="sidebar-footer">
-                <span id="version">v0.8.0</span>
+                <span id="version">v0.9.0</span>
                 <small id="connection">Connecting...</small>
             </div>
         </aside>
@@ -288,6 +289,50 @@
 
 <section id="compare-studio-view" class="tool-view" aria-label="Compare &amp; Merge Studio" hidden></section>
 
+<section id="delivery-guard-view" class="tool-view" aria-label="DeliveryGuard" hidden>
+    <div class="tool-card">
+        <p id="delivery-explorer" hidden></p>
+        <div class="fileflow-controls">
+            <button type="button" id="delivery-full">Review new delivery</button>
+            <button type="button" id="delivery-delta">Review delta export</button>
+            <button type="button" id="delivery-apply">Review delta application</button>
+            <button type="button" id="delivery-cancel">Cancel</button>
+        </div>
+        <p id="delivery-status" role="status"></p>
+        <section id="delivery-preview" aria-label="Delivery review" hidden>
+            <p id="delivery-output"></p>
+            <ul id="delivery-files"></ul>
+            <p id="delivery-exclusions" hidden></p>
+            <ul id="delivery-changes" hidden></ul>
+            <label id="delivery-findings-label" hidden><input id="delivery-findings" type="checkbox"> I reviewed the findings.</label>
+            <label id="delivery-coverage-label" hidden><input id="delivery-coverage" type="checkbox"> I accept the listed scan limits.</label>
+            <button type="button" id="delivery-publish" disabled>Approve and create ZIP</button>
+        </section>
+    </div>
+    <div class="tool-card">
+        <h2>Verify received delivery</h2>
+        <label for="delivery-expected">Expected receipt ID (optional)</label>
+        <input id="delivery-expected" maxlength="64">
+        <details>
+            <summary>Verify a sender signature</summary>
+            <label for="delivery-sender-key">Trusted sender public key</label>
+            <input id="delivery-sender-key" maxlength="64">
+            <label for="delivery-signature">Detached signature</label>
+            <input id="delivery-signature" maxlength="128">
+        </details>
+        <button type="button" id="delivery-verify">Choose ZIP and verify</button>
+        <div id="delivery-recipient" aria-live="polite"></div>
+    </div>
+    <div class="tool-card">
+        <h2>Recover an interrupted export</h2>
+        <button type="button" id="delivery-find-recovery">List interrupted exports</button>
+        <ul id="delivery-recovery-list"></ul>
+        <label for="delivery-recovery-id">Operation ID</label>
+        <input id="delivery-recovery-id" maxlength="128">
+        <button type="button" id="delivery-recover">Verify and reconcile</button>
+    </div>
+</section>
+
 <section id="fileflow-view" class="tool-view" aria-label="FileFlow Automation" hidden>
     <fieldset id="fileflow-editor" class="tool-card fileflow-panel">
         <legend>Workflow builder</legend>
@@ -321,6 +366,7 @@
         <div class="fileflow-controls">
             <button type="button" class="primary-button" id="fileflow-preview">Preview workflow</button>
             <button type="button" id="fileflow-wait" hidden>Wait for trigger</button>
+            <button type="button" id="fileflow-monitor" hidden>Monitor triggers</button>
         </div>
     </fieldset>
     <fieldset id="fileflow-library" class="tool-card fileflow-panel">
@@ -340,8 +386,9 @@
     <button type="button" id="fileflow-cancel" hidden>Cancel preview</button>
     <section class="tool-card fileflow-panel">
         <h2>Preview review</h2>
-        <p>Preview checks the selected folders. Wait for trigger observes a folder or timer for up to 60 seconds. File-changing execution is unavailable.</p>
+        <p>Monitor runs up to eight read-only previews in five minutes. USB monitoring requires Windows. A single copy can be confirmed after a manual preview.</p>
         <ol id="fileflow-review"></ol>
+        <button type="button" id="fileflow-copy" hidden>Review and copy</button>
         <details>
             <summary>Preview history for this session</summary>
             <ul id="fileflow-history"></ul>
@@ -533,6 +580,13 @@
         <p>Overwrite always requires explicit selection and a backup path.</p>
     </div>
 
+    <div class="settings-card" id="signed-update-panel" hidden>
+        <h2>Signed update</h2>
+        <button type="button" id="signed-update-review">Choose update files</button>
+        <button type="button" id="signed-update-install" disabled>Close FileWorks and install</button>
+        <p id="signed-update-status" role="status"></p>
+    </div>
+
     <div class="settings-card" id="fw-workspace-settings">
         <h2>Storage Studio scan preferences</h2>
         <p>These settings apply to the next directory scan and its dependent duplicate and photo scans. Filtered results are partial and cannot authorize cleanup.</p>
@@ -573,7 +627,7 @@
 
     <div class="settings-card">
         <h2>About FileWorks</h2>
-        <p>Version 0.8.0</p>
+        <p>Version 0.9.0</p>
         <p>Local-first file management and automation.</p>
         <p>Development release. Use test files until platform validation is complete.</p>
     </div>

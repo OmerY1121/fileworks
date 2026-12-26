@@ -78,6 +78,9 @@ pub struct OperationStart {
 
     #[serde(default)]
     pub backup: Option<PathBuf>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_delivery_package: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -319,6 +322,7 @@ impl Journal {
             backup: backup.map(std::path::absolute).transpose()?,
             fingerprint,
             archive_inputs: Vec::new(),
+            expected_delivery_package: None,
         })
     }
 
@@ -327,6 +331,30 @@ impl Journal {
         kind: OperationKind,
         inputs: &[PathBuf],
         destination: Option<&Path>,
+    ) -> io::Result<String> {
+        self.begin_archive_record(kind, inputs, destination, None)
+    }
+
+    pub(crate) fn begin_delivery_publication(
+        &self,
+        inputs: &[PathBuf],
+        destination: &Path,
+        package_id: String,
+    ) -> io::Result<String> {
+        self.begin_archive_record(
+            OperationKind::ArchiveCreate,
+            inputs,
+            Some(destination),
+            Some(package_id),
+        )
+    }
+
+    fn begin_archive_record(
+        &self,
+        kind: OperationKind,
+        inputs: &[PathBuf],
+        destination: Option<&Path>,
+        expected_delivery_package: Option<String>,
     ) -> io::Result<String> {
         if !kind.is_archive() || inputs.is_empty() {
             return Err(io::Error::new(
@@ -369,6 +397,7 @@ impl Journal {
             backup: None,
             fingerprint: None,
             archive_inputs,
+            expected_delivery_package,
         })
     }
 

@@ -81,7 +81,7 @@ where
     }
 }
 
-pub(super) fn seekable_space_writer<'a, W>(output: W, directory: &'a Path) -> impl Write + Seek + 'a
+pub(crate) fn seekable_space_writer<'a, W>(output: W, directory: &'a Path) -> impl Write + Seek + 'a
 where
     W: Write + Seek + 'a,
 {

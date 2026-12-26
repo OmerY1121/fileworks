@@ -10,6 +10,7 @@ const modules = [
     ["archive-studio", "Archive Studio", "archive", "Create, inspect and verify archives."],
     ["storage-studio", "Storage Studio", "storage", "Analyze and manage local storage."],
     ["fileflow", "FileFlow Automation", "flow", "Build and preview local workflows with blocks."],
+    ["delivery-guard", "DeliveryGuard", "archive", "Review, verify and update delivery packages."],
     ["queue", "Operation Queue", "queue", "Monitor file operations."],
     ["history", "History", "history", "Review recorded operations."],
     ["recovery", "Recovery", "recovery", "Inspect and recover file operations."],
@@ -19,7 +20,7 @@ const modules = [
 // Keep all tools reachable without mode switches or extra backend requests.
 const navigationGroups = [
     ["Basic tools", ["home", "explorer", "compare", "duplicates", "hash"]],
-    ["Advanced studios", ["compare-studio", "archive-studio", "storage-studio", "fileflow"]],
+    ["Advanced studios", ["compare-studio", "archive-studio", "storage-studio", "fileflow", "delivery-guard"]],
     ["Management", ["queue", "history", "recovery", "settings"]]
 ];
 
@@ -62,7 +63,7 @@ function selectPage(id) {
     byId("explorer-view").hidden = id !== "explorer";
     byId("settings-view").hidden = id !== "settings";
 
-    const toolPages = ["hash", "compare", "compare-studio", "duplicates", "archive-studio", "storage-studio", "fileflow", "queue", "history", "recovery"];
+    const toolPages = ["hash", "compare", "compare-studio", "duplicates", "archive-studio", "storage-studio", "fileflow", "delivery-guard", "queue", "history", "recovery"];
 
     for (const page of toolPages) {
         byId(`${page}-view`).hidden = page !== id;

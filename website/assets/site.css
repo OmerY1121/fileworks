@@ -358,3 +358,20 @@ li {
     scroll-behavior:auto;
   }
 }
+
+.legal {
+  max-width:920px;
+}
+
+.legal section+section {
+  margin-top:36px;
+}
+
+#beta-download-form input {
+  accent-color:var(--accent);
+}
+
+#beta-download:disabled {
+  color:var(--muted);
+  cursor:not-allowed;
+}

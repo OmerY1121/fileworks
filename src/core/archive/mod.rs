@@ -203,6 +203,9 @@ mod safety;
 mod disk_space;
 
 mod zip_metadata;
+pub(crate) use disk_space::seekable_space_writer;
+pub(crate) use output::write_new_file_checked;
+pub(crate) use zip_metadata::preflight_zip;
 
 #[cfg(test)]
 mod security_tests;

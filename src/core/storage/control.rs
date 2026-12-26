@@ -19,6 +19,10 @@ impl ScanCancellation {
     pub fn is_cancelled(&self) -> bool {
         self.requested.load(Ordering::Acquire)
     }
+
+    pub(crate) fn flag(&self) -> &AtomicBool {
+        &self.requested
+    }
 }
 
 #[cfg(test)]

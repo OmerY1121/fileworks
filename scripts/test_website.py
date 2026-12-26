@@ -7,6 +7,7 @@ from test_reporting import emit_unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'website'
 PAGES = ('index.html', 'features.html', 'download.html', 'changelog.html', 'docs.html')
+LEGAL = ('privacy.html', 'beta-terms.html')
 
 
 class Document(HTMLParser):
@@ -25,10 +26,10 @@ class Document(HTMLParser):
 
 class WebsiteTests(unittest.TestCase):
     def setUp(self):
-        self.pages = {name: Document(ROOT / name) for name in PAGES}
+        self.pages = {name: Document(ROOT / name) for name in (*PAGES, *LEGAL)}
 
     def test_pages_and_assets(self):
-        self.assertEqual({p.name for p in ROOT.glob('*.html')}, set(PAGES))
+        self.assertEqual({p.name for p in ROOT.glob('*.html')}, set((*PAGES, *LEGAL)))
         self.assertTrue((ROOT / 'assets/site.css').is_file())
         self.assertEqual((ROOT / 'assets/icon.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
 
@@ -50,7 +51,8 @@ class WebsiteTests(unittest.TestCase):
     def test_navigation_and_current_page(self):
         for name, doc in self.pages.items():
             self.assertTrue(set(PAGES) <= {a.get('href') for a in doc.all('a')})
-            self.assertEqual([a.get('href') for a in doc.all('a') if a.get('aria-current') == 'page'], [name])
+            self.assertTrue(set(LEGAL) <= {a.get('href') for a in doc.all('a')})
+            self.assertEqual([a.get('href') for a in doc.all('a') if a.get('aria-current') == 'page'], [name] if name in PAGES else [])
             self.assertEqual(len(doc.all('nav')), 1)
 
     def test_accessibility_basics(self):
@@ -72,8 +74,9 @@ class WebsiteTests(unittest.TestCase):
             self.assertEqual(meta['referrer'], 'no-referrer')
 
     def test_no_active_content_or_remote_assets(self):
-        for doc in self.pages.values():
-            self.assertFalse(any(t in {'script', 'iframe', 'form', 'object', 'embed', 'base'} for t, _ in doc.tags))
+        for name, doc in self.pages.items():
+            self.assertFalse(any(t in {'script', 'iframe', 'object', 'embed', 'base'} for t, _ in doc.tags))
+            self.assertEqual(len(doc.all('form')), int(name == 'download.html'))
             self.assertFalse(any(k.startswith('on') or k == 'style' or k == 'srcset' for _, a in doc.tags for k in a))
         css = (ROOT / 'assets/site.css').read_text(encoding='utf-8').lower()
         self.assertNotIn('@import', css)
@@ -94,7 +97,29 @@ class WebsiteTests(unittest.TestCase):
         self.assertIn('Public beta not available', text)
         self.assertIn('No installer or checksum is offered', text)
         self.assertFalse(any('download' in a for a in self.pages['download.html'].all('a')))
+        doc = self.pages['download.html']
+        form, = doc.all('form')
+        self.assertEqual(form.get('id'), 'beta-download-form')
+        self.assertNotIn('action', form)
+        button, = doc.all('button')
+        self.assertEqual(button.get('id'), 'beta-download')
+        self.assertIn('disabled', button)
         self.assertIn('Disallow: /', (ROOT / 'robots.txt').read_text(encoding='utf-8'))
+
+    def test_legal_documents_precede_terms_agreement_and_submit(self):
+        doc = self.pages['download.html']
+        checkbox, = doc.all('input')
+        self.assertEqual(checkbox.get('type'), 'checkbox')
+        self.assertIn('required', checkbox)
+        self.assertNotIn('checked', checkbox)
+        self.assertNotIn('name', checkbox)
+        self.assertEqual(checkbox.get('id'), 'accept-beta-terms')
+        submit = next(i for i, (tag, a) in enumerate(doc.tags) if tag == 'form' and a.get('id') == 'beta-download-form')
+        for reference in ('beta-terms.html', 'privacy.html', 'privacy.html#kvkk'):
+            self.assertTrue(any(a.get('href') == reference for _, a in doc.tags[:submit]))
+        for name in LEGAL:
+            self.assertTrue(any(a.get('lang') == 'tr' and tag == 'section' for tag, a in self.pages[name].tags))
+            self.assertIn('Draft for review', (ROOT / name).read_text(encoding='utf-8'))
 
     def test_responsive_and_theme_rules(self):
         css = ''.join((ROOT / 'assets/site.css').read_text(encoding='utf-8').split())
@@ -102,7 +127,7 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn(token, css)
 
     def test_development_scope_disclosure(self):
-        self.assertIn('0.7.1 is in development', (ROOT / 'index.html').read_text(encoding='utf-8'))
+        self.assertIn('0.9.0 is in development', (ROOT / 'index.html').read_text(encoding='utf-8'))
         self.assertIn('explicit original retention', (ROOT / 'features.html').read_text(encoding='utf-8'))
         self.assertIn('Outstanding release gates', (ROOT / 'changelog.html').read_text(encoding='utf-8'))
         self.assertIn('explicit original-retention approval', (ROOT / 'docs.html').read_text(encoding='utf-8'))

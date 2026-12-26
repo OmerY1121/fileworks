@@ -62,6 +62,40 @@ pub struct IntervalTimer {
     last_dispatch: Instant,
 }
 
+/// Windows snapshot observer for newly mounted, USB-backed drive letters.
+#[cfg(windows)]
+pub struct UsbWatcher {
+    seen: std::collections::BTreeSet<(PathBuf, u32)>,
+}
+
+#[cfg(windows)]
+impl UsbWatcher {
+    pub fn new() -> Result<Self, WorkflowError> {
+        let seen = crate::core::storage::usb_volume_labels()
+            .map_err(WorkflowError::Io)?
+            .into_iter()
+            .map(|(path, serial, _)| (path, serial))
+            .collect();
+        Ok(Self { seen })
+    }
+
+    pub fn poll(&mut self) -> Result<Vec<Event>, WorkflowError> {
+        let mut current = std::collections::BTreeSet::new();
+        let mut events = Vec::new();
+        for (path, serial, volume_label) in
+            crate::core::storage::usb_volume_labels().map_err(WorkflowError::Io)?
+        {
+            let key = (path, serial);
+            if !self.seen.contains(&key) {
+                events.push(Event::UsbConnected { volume_label });
+            }
+            current.insert(key);
+        }
+        self.seen = current;
+        Ok(events)
+    }
+}
+
 impl IntervalTimer {
     pub fn new(seconds: u32, now: Instant) -> Result<Self, WorkflowError> {
         if seconds == 0 {

@@ -1,7 +1,7 @@
 "use strict";
 
-async function installWorkspaceMock(page, selections = []) {
-    await page.addInitScript(selections => {
+async function installWorkspaceMock(page, selections = [], deliveryOptions = {}) {
+    await page.addInitScript(({ selections, deliveryOptions }) => {
         const home = "C:\\Documents";
 
         const mock = {
@@ -44,13 +44,19 @@ async function installWorkspaceMock(page, selections = []) {
                             return false;
 
                         case "app_version":
-                            return "0.8.0";
+                            return "0.9.0";
 
                         case "home_directory":
                             return home;
 
                         case "startup_location":
                             return null;
+
+                        case "delivery_startup":
+                            return deliveryOptions.location ?? null;
+
+                        case "signed_update_available":
+                            return deliveryOptions.updates ?? false;
 
                         case "list_directory":
                             return {
@@ -105,7 +111,7 @@ async function installWorkspaceMock(page, selections = []) {
                 }
             }
         };
-    }, selections);
+    }, { selections, deliveryOptions });
 }
 
 module.exports = { installWorkspaceMock };

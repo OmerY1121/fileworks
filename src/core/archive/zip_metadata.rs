@@ -45,7 +45,7 @@ fn validate_directory(
     Ok(())
 }
 
-pub(super) fn preflight_zip(
+pub(crate) fn preflight_zip(
     reader: &mut (impl Read + Seek),
     limits: ArchiveLimits,
 ) -> io::Result<()> {

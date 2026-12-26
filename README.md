@@ -5,7 +5,7 @@ under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.8.0
+0.9.0
 
 ## Features
 
@@ -16,7 +16,8 @@ under development for Windows. The core also runs on Linux.
 - Duplicate file detection
 - Redundant logical size reporting
 - Command-line interface
-- FileFlow workflow builder with trigger, condition and action blocks, local templates, JSON interchange and read-only previews
+- FileFlow workflows with local templates, bounded monitoring, and a reviewed single-file copy
+- DeliveryGuard ZIP packages, offline receipt verification and delta deliveries
 
 The desktop workspace uses a new folder-and-paper FileWorks mark, shaded tool
 icons, compact file lists and raised controls with a visible pressed state.

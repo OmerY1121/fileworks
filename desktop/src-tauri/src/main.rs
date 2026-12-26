@@ -9,11 +9,23 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            delivery_guard::delivery_prepare,
+            delivery_guard::delivery_publish,
+            delivery_guard::delivery_cancel,
+            delivery_guard::delivery_verify,
+            delivery_guard::delivery_startup,
+            delivery_guard::delivery_recover,
+            delivery_guard::delivery_pending_recovery,
+            signed_update::signed_update_available,
+            signed_update::signed_update_review,
+            signed_update::signed_update_install,
             fileflow::fileflow_save_definition,
             fileflow::fileflow_load_definition,
             fileflow::fileflow_validate_definition,
             fileflow::fileflow_preview,
             fileflow::fileflow_cancel_preview,
+            fileflow::fileflow_confirm_copy,
+            fileflow::fileflow_monitor,
             archive_studio::archive_studio_run,
             archive_studio::archive_studio_progress,
             archive_studio::archive_studio_cancel,
@@ -101,6 +113,7 @@ fn main() {
 }
 
 mod archive_studio;
+mod delivery_guard;
 mod explorer;
 
 mod file_ops;
@@ -114,6 +127,7 @@ mod history;
 
 mod recycle;
 
+mod signed_update;
 mod startup;
 
 mod process_lock;

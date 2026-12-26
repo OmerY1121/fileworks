@@ -12,7 +12,7 @@ async function open(page) {
         const definitions = new Map();
         const calls = [];
         let rejectPreview;
-        window.fileflowMock = { calls, hold: false };
+        window.fileflowMock = { calls, hold: false, copyReview: false };
         core.invoke = async (command, args) => {
             if (!command.startsWith("fileflow_")) return original(command, args);
             calls.push({ command, args });
@@ -27,7 +27,7 @@ async function open(page) {
                 if (window.fileflowMock.hold) {
                     return new Promise((resolve, reject) => { rejectPreview = reject; });
                 }
-                return { skipped: false, steps: JSON.parse(args.document).workflow.actions.map(action => ({
+                return { skipped: false, copy_review: window.fileflowMock.copyReview, steps: JSON.parse(args.document).workflow.actions.map(action => ({
                     review: action.kind === "hash" ? "read_only" : "new_output",
                     destination_payload_bytes: action.kind === "hash" ? 0 : 4,
                     detail: action.kind === "hash" ? "BLAKE3 sample" : null
@@ -35,6 +35,10 @@ async function open(page) {
             } else if (command === "fileflow_cancel_preview") {
                 rejectPreview(new Error("FileFlow preview cancelled"));
                 return true;
+            } else if (command === "fileflow_confirm_copy") {
+                return "Copy completed. Operation ID: mock-copy";
+            } else if (command === "fileflow_monitor") {
+                return [{ source: "incoming/report.csv", outcome: "1 step previewed." }];
             } else {
                 throw new Error(`Unexpected FileFlow command ${command}`);
             }
@@ -139,4 +143,35 @@ test("folder trigger can wait for a read-only preview without a manual source pa
     const calls = await page.evaluate(() => window.fileflowMock.calls);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ command: "fileflow_preview", args: { source: "", waitForTrigger: true } });
+});
+
+test("only a separate copy review action asks the desktop to confirm the copy", async ({ page }) => {
+    const view = await open(page);
+    await page.evaluate(() => { window.fileflowMock.copyReview = true; });
+    await addAction(view, "copy");
+    await view.getByLabel("Relative destination", { exact: true }).fill("backup.csv");
+    await view.getByLabel("Preview input relative to the source folder").fill("report.csv");
+    await view.getByRole("button", { name: "Preview workflow" }).click();
+    const review = view.getByRole("button", { name: "Review and copy" });
+    await expect(review).toBeVisible();
+    expect(await page.evaluate(() => window.fileflowMock.calls.map(call => call.command))).toEqual(["fileflow_preview"]);
+    await review.click();
+    await expect(view.getByRole("status")).toHaveText("Copy completed. Operation ID: mock-copy");
+    const calls = await page.evaluate(() => window.fileflowMock.calls);
+    expect(calls[1]).toEqual({ command: "fileflow_confirm_copy", args: { id: calls[0].args.id } });
+    await expect(review).toBeHidden();
+});
+
+test("monitor shows discovered events without presenting copy approval controls", async ({ page }) => {
+    const view = await open(page);
+    const monitor = view.getByRole("button", { name: "Monitor triggers" });
+    await expect(monitor).toBeHidden();
+    await view.getByLabel("Trigger", { exact: true }).selectOption("file_created");
+    await view.getByLabel("Watch folder").fill("incoming");
+    await addAction(view, "hash");
+    await monitor.click();
+    await expect(view.getByRole("status")).toHaveText("Monitoring ended. 1 trigger previews recorded.");
+    await expect(view.locator("#fileflow-review")).toContainText("incoming/report.csv");
+    await expect(view.getByRole("button", { name: "Review and copy" })).toBeHidden();
+    expect(await page.evaluate(() => window.fileflowMock.calls.map(call => call.command))).toEqual(["fileflow_monitor"]);
 });

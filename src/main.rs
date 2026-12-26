@@ -21,6 +21,7 @@ USAGE:
     fileworks duplicates <PATH>
     fileworks storage --help
     fileworks archive help [OPTIONS]
+    fileworks delivery-view <ZIP> [RECEIPT_ID]
 
 SCAN AND DUPLICATE OPTIONS:
     --max-depth <N>     Maximum directory depth
@@ -324,7 +325,42 @@ fn run() -> Result<ExitCode, String> {
         Some("duplicates") => run_duplicates(args),
         Some("compare-studio") => compare_cli::run(args),
         Some("storage") => storage_cli::run(args),
+        Some("delivery-view") => run_delivery_view(args),
         _ => Err(format!("Unknown command: {}", command.to_string_lossy())),
+    }
+}
+
+fn run_delivery_view(mut args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
+    use fileworks::modules::delivery_guard::verify_delivery;
+    use std::sync::atomic::AtomicBool;
+
+    let path = args.next().ok_or("Expected a delivery ZIP path")?;
+    let id = args
+        .next()
+        .map(|value| value.into_string().map_err(|_| "Invalid receipt ID"))
+        .transpose()?;
+    if args.next().is_some() {
+        return Err("Usage: fileworks delivery-view <ZIP> [RECEIPT_ID]".into());
+    }
+    match verify_delivery(&PathBuf::from(path), id.as_deref(), &AtomicBool::new(false)) {
+        Ok(view) => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&view).map_err(|err| err.to_string())?
+            );
+            Ok(if view.verified() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
+        }
+        Err(err) => {
+            eprintln!(
+                "Delivery verification failed: {}",
+                err.to_string().escape_debug()
+            );
+            Ok(ExitCode::FAILURE)
+        }
     }
 }
 

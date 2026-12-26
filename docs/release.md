@@ -1,6 +1,6 @@
 # Development prerelease checklist
 
-FileWorks 0.8.0 is a development candidate. See the [FileFlow prerelease notes](v0.8.0-release-notes.md) for current evidence. Public beta is blocked until all planned safety features and native runtime validation pass. A successful CI run does not
+Public beta is blocked until all planned safety features and native runtime validation pass. A successful CI run does not
 establish production readiness or replace a real Windows installation test.
 
 ## Before publishing
@@ -33,6 +33,8 @@ establish production readiness or replace a real Windows installation test.
   prerelease with the verified distribution and checksums. Do not publish from
   a failed, incomplete, mismatched or unvalidated CI run.
 
+Publish the approved English and Turkish beta terms and privacy information before enabling the installer. Present free-beta terms acceptance separately from the privacy notice. Paid checkout and country-specific consumer disclosures require separate review before sales.
+
 Windows binaries are unsigned. SHA-256 verifies distribution integrity, not
 publisher identity. No signing credentials or automated public release are
 introduced by this preparation.
@@ -40,3 +42,11 @@ introduced by this preparation.
 ## v0.7.1 candidate evidence
 
 The previous successful v0.7.0 CI run does not validate v0.7.1. Core now has opt-in per-volume execution, live rollback and explicit retained-original batch recovery. Desktop multi-volume execution remains unavailable. Windows merge copies stage owner, DACL and supported named streams, with native validation still pending. This does not establish complete metadata cloning or automatic whole-transaction recovery. No installer or release is approved by a version metadata check.
+
+## v0.9.0 signed update preparation
+
+- Set the Windows build variable `FILEWORKS_UPDATE_PUBLIC_KEYS` to the comma-separated raw 32-byte Ed25519 public keys encoded as lowercase hex. The desktop CI build uses the beta channel. Local builds can set `FILEWORKS_UPDATE_CHANNEL` to `beta` or `stable`. The update control is disabled when the build has no configured keys. Keep private signing keys outside CI build variables, the application and repository.
+- After validating the exact Windows x64 installer and version, sign the update manifest on a separate signing machine. Provide both files through the approved release distribution. The update signature authenticates FileWorks update metadata and installer content. Windows Authenticode signing is a separate release decision.
+- Rotate keys by distributing a release that trusts the current and next keys. Verify clients with both before switching signing to the next key. Withdraw the old key in a later trusted release after the transition. Validate the removal and wrong-key cases before publication.
+- In a disposable Windows 10/11 x64 user profile, install FileWorks, try Explorer file and folder launches including Unicode paths and verify they enter review without writing a package. Install the next signed version, verify both Explorer registrations and launch the new version. Uninstall and verify both verbs disappear. Exercise a tampered installer, mismatched metadata, downgrade and interrupted install before opening the beta.
+- Verify DeliveryGuard restart recovery after publication using a disposable fixture. For detached sender signatures, use `DeliveryReceipt::to_json` to save canonical receipt bytes, then sign those bytes on a separate signing machine. The recipient uses the signature and a public key obtained independently of the package.

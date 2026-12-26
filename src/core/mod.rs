@@ -38,3 +38,6 @@ pub mod archive;
 pub mod storage;
 
 pub mod compare_merge;
+
+pub(crate) mod signed_metadata;
+pub mod update;

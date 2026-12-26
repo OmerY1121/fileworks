@@ -1,6 +1,6 @@
 # Official website (development)
 
-The static English-language website is in `website/`. It uses the existing
+The static English-language website and bilingual legal pages are in `website/`. They use the existing
 FileWorks icon, system fonts, local CSS and no JavaScript or third-party assets.
 No package installation or build step is required.
 
@@ -26,10 +26,16 @@ control. Keep previews private until publication is approved.
 
 ## Publication gate
 
-Do not expose downloads until the exact release commit has passed the release
-checklist, including Windows runtime and recovery safety checks. Update the
-Download page with the actual verified release version, asset and checksum URLs,
-requirements and signing status; update feature limitations and changelog from
-confirmed results. Review the website tests to replace the pre-publication gate
-assertions when intentionally publishing. Never publish internal CI artifacts or
-invent a release URL. Remove the crawler restriction only on approved publication.
+The download page shows English and Turkish beta terms and privacy drafts before
+a disabled installer form. Review the legal notices before enabling downloads.
+The required checkbox is for the beta terms. Since it has no form field name, the
+form sends no checkbox value. Keep privacy information and any optional consent
+separate from acceptance of the terms.
+
+After the exact release commit passes the release checklist and the legal texts
+are approved, update the site with the verified release version, requirements,
+checksum and signing status. Publish the approved legal texts, then point the
+download form's action to the approved same-origin installer path and enable its
+submit button. Update feature limitations, changelog and website tests from
+confirmed results. Keep internal CI artifacts private and remove the crawler
+restriction on approved publication.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+Development candidate. Public beta approval and release validation are pending.
+
+- Add DeliveryGuard review, local ZIP exports, offline receipt verification, interrupted publication recovery and baseline-checked delta packages.
+- Add a Windows Explorer review verb and an offline updater for verified Windows x64 installers.
+- Integrate bounded FileFlow monitoring and native confirmation for a single journaled, no-clobber copy.
+- Present bilingual beta terms and privacy drafts before the disabled installer control.
+
 ## 0.8.0
 
 Development prerelease. FileFlow adds a block-based workflow builder, bounded

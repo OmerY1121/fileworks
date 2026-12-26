@@ -21,6 +21,14 @@ pub(super) fn write_new_file_with_parent<T>(
     destination: &Path,
     operation: impl FnOnce(&mut File, &Path) -> io::Result<T>,
 ) -> io::Result<(PathBuf, T, u64)> {
+    write_new_file_checked(destination, operation, |_| Ok(()))
+}
+
+pub(crate) fn write_new_file_checked<T>(
+    destination: &Path,
+    operation: impl FnOnce(&mut File, &Path) -> io::Result<T>,
+    before_publish: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<(PathBuf, T, u64)> {
     let destination = std::path::absolute(destination)?;
 
     validate_destination(&destination)?;
@@ -71,6 +79,7 @@ pub(super) fn write_new_file_with_parent<T>(
         validate_destination(&destination)?;
         ensure_space(&parent, 0)?;
         checkpoint()?;
+        before_publish(&parent)?;
 
         Ok::<_, io::Error>((result, bytes))
     })();

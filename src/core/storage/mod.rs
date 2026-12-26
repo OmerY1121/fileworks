@@ -30,6 +30,8 @@ pub use volume::{
 };
 
 #[cfg(windows)]
+pub(crate) use volume::usb_volume_labels;
+#[cfg(windows)]
 pub(crate) use volume::windows_attributes_require_skip;
 
 mod directory;

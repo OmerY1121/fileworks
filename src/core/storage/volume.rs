@@ -380,6 +380,86 @@ fn windows_volume_details(root: &[u16]) -> io::Result<(OsString, String, u32)> {
     ))
 }
 
+/// Enumerate mounted drive letters whose storage descriptor confirms a USB bus.
+#[cfg(windows)]
+pub(crate) fn usb_volume_labels() -> io::Result<Vec<(PathBuf, u32, String)>> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::{
+        Foundation::INVALID_HANDLE_VALUE,
+        Storage::FileSystem::{
+            BusTypeUsb, CreateFileW, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+            OPEN_EXISTING,
+        },
+        System::{
+            IO::DeviceIoControl,
+            Ioctl::{
+                IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, STORAGE_DEVICE_DESCRIPTOR,
+                STORAGE_PROPERTY_QUERY, StorageDeviceProperty,
+            },
+        },
+    };
+
+    let mut found = Vec::new();
+    for volume in list_volumes()? {
+        if !matches!(volume.kind, VolumeKind::Local | VolumeKind::Removable) {
+            continue;
+        }
+        let root = wide_path(&volume.root);
+        // list_volumes supplies only drive-letter roots, never user-supplied device paths.
+        let device = [92, 92, 46, 92, root[0], 58, 0];
+        let handle = unsafe {
+            CreateFileW(
+                device.as_ptr(),
+                0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                null(),
+                OPEN_EXISTING,
+                0,
+                null_mut(),
+            )
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            continue;
+        }
+        // The handle is used only for the read-only storage descriptor request.
+        let handle = unsafe { OwnedHandle::from_raw_handle(handle) };
+        let query = STORAGE_PROPERTY_QUERY {
+            PropertyId: StorageDeviceProperty,
+            QueryType: PropertyStandardQuery,
+            ..Default::default()
+        };
+        let mut descriptor = [0u8; 4096];
+        let mut returned = 0u32;
+        let ok = unsafe {
+            DeviceIoControl(
+                handle.as_raw_handle(),
+                IOCTL_STORAGE_QUERY_PROPERTY,
+                (&raw const query).cast(),
+                std::mem::size_of_val(&query) as u32,
+                descriptor.as_mut_ptr().cast(),
+                descriptor.len() as u32,
+                &mut returned,
+                null_mut(),
+            )
+        };
+        let bus = std::mem::offset_of!(STORAGE_DEVICE_DESCRIPTOR, BusType);
+        if ok == 0
+            || (returned as usize) < bus + 4
+            || descriptor[bus..bus + 4] != BusTypeUsb.to_le_bytes()
+        {
+            continue;
+        }
+        if let Ok((label, _, serial)) = windows_volume_details(&root)
+            && let Ok(label) = label.into_string()
+            && !label.is_empty()
+        {
+            found.push((volume.root, serial, label));
+        }
+    }
+    Ok(found)
+}
+
 #[cfg(windows)]
 fn probe_native(volume: &VolumeDescriptor) -> io::Result<VolumeInfo> {
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;

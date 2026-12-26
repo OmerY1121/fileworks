@@ -11,6 +11,7 @@ use crate::core::{
     journal::{Journal, OperationKind},
     operations::{CopyExpectation, CopyPlan, CopyResult, plan_copy},
     recovery::{RecoveryReport, inspect_unresolved},
+    storage::ScanCancellation,
     tracked::{TrackedOperation, tracked_copy_checked},
 };
 use std::sync::atomic::AtomicBool;
@@ -127,6 +128,14 @@ impl ApprovalInbox {
 pub struct ApprovedCopy(PendingCopy);
 
 impl ApprovedCopy {
+    pub fn execute_with_cancellation(
+        self,
+        journal: &Journal,
+        cancellation: &ScanCancellation,
+    ) -> Result<TrackedOperation<CopyResult>, WorkflowError> {
+        self.execute(journal, cancellation.flag())
+    }
+
     /// The host must supply its private journal and authorize both reviewed paths.
     /// A journal finish error remains visible even when the copy was published.
     pub fn execute(

@@ -32,10 +32,15 @@
     let dragged;
     let busy = false;
     let activePreview;
+    let copyReviewId;
     let lastId = 0;
 
     const message = text => { get("status").textContent = text; };
-    function clearReview() { get("review").replaceChildren(); }
+    function clearReview() {
+        get("review").replaceChildren();
+        get("copy").hidden = true;
+        copyReviewId = undefined;
+    }
     function invoke(command, args) {
         const core = globalThis.__TAURI__?.core;
         if (!core) throw new Error("Open the FileWorks desktop app for this action.");
@@ -162,7 +167,9 @@
         clearReview();
     }
     function updateTriggerControls() {
-        get("wait").hidden = !["file_created", "file_modified", "interval"].includes(draft.trigger.kind);
+        const manual = draft.trigger.kind === "manual";
+        get("wait").hidden = manual;
+        get("monitor").hidden = manual;
     }
     function shape(object, keys) {
         if (!object || typeof object !== "object" || Array.isArray(object)
@@ -298,7 +305,7 @@
             clearReview();
             const document = encode();
             const source = get("source").value;
-            if (!waitForTrigger || draft.trigger.kind === "interval") text(source);
+            if (!waitForTrigger || ["interval", "usb_connected"].includes(draft.trigger.kind)) text(source);
             lastId = Math.max(lastId + 1, Date.now());
             const request = { id: lastId, cancelled: false };
             activePreview = request;
@@ -308,6 +315,10 @@
                 if (waitForTrigger) args.waitForTrigger = true;
                 const result = await invoke("fileflow_preview", args);
                 if (request.cancelled) return;
+                if (result.copy_review === true) {
+                    copyReviewId = request.id;
+                    get("copy").hidden = false;
+                }
                 const reviewLabels = {
                     read_only: "Read only",
                     new_output: "New output",
@@ -337,14 +348,56 @@
     }
     get("preview").addEventListener("click", () => preview(false));
     get("wait").addEventListener("click", () => preview(true));
+    get("monitor").addEventListener("click", () => task(async () => {
+        clearReview();
+        const document = encode();
+        const source = get("source").value;
+        if (["interval", "usb_connected"].includes(draft.trigger.kind)) text(source);
+        lastId = Math.max(lastId + 1, Date.now());
+        const request = { id: lastId, cancelled: false, monitor: true };
+        activePreview = request;
+        get("cancel").hidden = false;
+        get("cancel").textContent = "Stop monitoring";
+        try {
+            const entries = await invoke("fileflow_monitor", { id: request.id, document, source });
+            for (const entry of entries) {
+                const row = `${entry.source} · ${entry.outcome}`;
+                get("review").append(element("li", row));
+                history(row);
+            }
+            message(`Monitoring ended. ${entries.length} trigger previews recorded.`);
+        } finally {
+            activePreview = undefined;
+            get("cancel").hidden = true;
+            get("cancel").textContent = "Cancel preview";
+        }
+    }, "Choose folders to start monitoring."));
+    get("copy").addEventListener("click", () => task(async () => {
+        if (copyReviewId === undefined) return;
+        const id = copyReviewId;
+        clearReview();
+        const request = { id, cancelled: false, copy: true };
+        activePreview = request;
+        get("cancel").hidden = false;
+        get("cancel").textContent = "Cancel copy";
+        try {
+            const result = await invoke("fileflow_confirm_copy", { id });
+            message(result);
+            history(result);
+        } finally {
+            activePreview = undefined;
+            get("cancel").hidden = true;
+            get("cancel").textContent = "Cancel preview";
+        }
+    }, "Review the copy in the desktop dialog."));
     get("cancel").addEventListener("click", async () => {
         const request = activePreview;
         if (!request || request.cancelled) return;
         request.cancelled = true;
-        message("Cancelling preview. Close any open folder dialog.");
+        message("Stopping FileFlow. Close any open desktop dialog.");
         try {
             await invoke("fileflow_cancel_preview", { id: request.id });
-            if (!activePreview || activePreview === request) message("Preview cancelled.");
+            if (!request.monitor && !request.copy && (!activePreview || activePreview === request)) message("Preview cancelled.");
         } catch (error) {
             if (!activePreview || activePreview === request) message(errorText(error));
         }

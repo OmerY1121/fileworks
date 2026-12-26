@@ -5,8 +5,8 @@ use std::path::Path;
 
 #[derive(Debug, Serialize)]
 pub struct StartupLocation {
-    directory: String,
-    selected_name: Option<String>,
+    pub(super) directory: String,
+    pub(super) selected_name: Option<String>,
 }
 
 fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
@@ -68,7 +68,23 @@ fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
 pub fn startup_location() -> Result<Option<StartupLocation>, String> {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
 
+    if args.first().is_some_and(|arg| arg == "--delivery") {
+        return Ok(None);
+    }
     parse_startup(&args)
+}
+
+pub(super) fn delivery_startup() -> Result<Option<StartupLocation>, String> {
+    let mut args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    parse_delivery(&mut args)
+}
+
+fn parse_delivery(args: &mut [OsString]) -> Result<Option<StartupLocation>, String> {
+    let Some(flag) = args.first_mut().filter(|flag| *flag == "--delivery") else {
+        return Ok(None);
+    };
+    *flag = OsString::from("--open");
+    parse_startup(args)
 }
 
 #[cfg(test)]
@@ -77,6 +93,25 @@ mod tests {
 
     fn open_args(path: &Path) -> Vec<OsString> {
         vec![OsString::from("--open"), path.as_os_str().to_owned()]
+    }
+
+    #[test]
+    fn delivery_launch_accepts_one_existing_path_and_rejects_extra_arguments() {
+        let fixture = tempfile::tempdir().unwrap();
+        let path = fixture.path().join("Özet.txt");
+        fs::write(&path, b"document").unwrap();
+        let args = [OsString::from("--delivery"), path.into_os_string()];
+        assert_eq!(
+            parse_delivery(&mut args.clone())
+                .unwrap()
+                .unwrap()
+                .selected_name
+                .as_deref(),
+            Some("Özet.txt")
+        );
+        let mut extra = args.to_vec();
+        extra.push(OsString::from("unexpected"));
+        assert!(parse_delivery(&mut extra).is_err());
     }
 
     #[test]

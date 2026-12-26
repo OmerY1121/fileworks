@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Development and public beta availability for FileWorks.">
   <title>Download | FileWorks</title>
@@ -18,10 +18,27 @@
   </header>
   <main id="main" class="shell" tabindex="-1">
     <section class="intro"><p class="eyebrow">RELEASE CHANNEL</p><h1>Download FileWorks.</h1><p class="lead">Verified release assets will appear here once publication is approved.</p></section>
-    <section class="release" id="release-status"><div><p class="eyebrow">PLANNED VERSION</p><h2>0.7.1</h2><p>Windows x64 · Development in progress</p></div><div><strong id="availability">Public beta not available</strong><p>No installer or checksum is offered on this page yet. Do not download unverified development artifacts.</p></div></section>
+    <section class="release-note" id="pre-download" aria-labelledby="pre-download-title">
+      <h2 id="pre-download-title">Review before downloading</h2>
+      <p>The free beta is for evaluating FileWorks. Read the software terms and the privacy information for the website and desktop app.</p>
+      <ul>
+        <li><a href="beta-terms.html">Beta terms and software licence (English and Turkish)</a></li>
+        <li><a href="privacy.html">Privacy notice (English)</a> · <a href="privacy.html#kvkk" lang="tr">KVKK aydınlatma metni (Türkçe)</a></li>
+      </ul>
+      <p lang="tr">İndirmeden önce beta kullanım koşullarını ve KVKK aydınlatma metnini inceleyin.</p>
+      <form id="beta-download-form" method="get" aria-describedby="availability">
+        <p><label><input id="accept-beta-terms" type="checkbox" required> I have read and accept the beta terms and software licence. <span lang="tr">Beta kullanım koşullarını okudum ve kabul ediyorum.</span></label></p>
+        <button class="button" id="beta-download" type="submit" disabled>Download Windows x64 installer</button>
+      </form>
+      <p id="availability"><strong>Public beta not available.</strong> No installer or checksum is offered while the beta is being prepared.</p>
+    </section>
+    <section class="release" id="release-status">
+      <div><h2>FileWorks 0.9.0</h2><p>Windows x64 · Free beta planned</p></div>
+      <div><strong>Development preview</strong><p>The legal drafts are available for review. Final terms and verified release assets will appear here after approval.</p></div>
+    </section>
     <section><h2>Before installation</h2><div class="cards"><article><h3>Platform</h3><p>Windows x64 is the intended desktop target. Final supported Windows versions and system requirements will be confirmed by runtime validation.</p></article><article><h3>Integrity</h3><p>Use the verified release checksum. A SHA-256 checksum verifies integrity, not publisher identity. Signing status will be stated at publication.</p></article><article><h3>Beta precautions</h3><p>Keep independent backups and test file operations on disposable files first. Review the known limitations.</p></article></div></section>
     <p><a href="changelog.html">View development changes →</a></p>
   </main>
-  <footer class="shell footer"><span>FileWorks · Local-first file tools for Windows</span><span>Development preview · <a href="download.html">Release status</a></span></footer>
+  <footer class="shell footer"><span>FileWorks · Local-first file tools for Windows</span><span>Development preview · <a href="download.html">Release status</a></span> <span><a href="beta-terms.html">Beta terms</a> · <a href="privacy.html">Privacy</a></span></footer>
 </body>
 </html>
