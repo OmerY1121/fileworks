@@ -5,27 +5,27 @@
     const limit = 1024 * 1024;
     const definitions = {
         trigger: {
-            manual: ["Manual"],
-            file_created: ["File created", ["folder", "Watch folder"]],
-            file_modified: ["File modified", ["folder", "Watch folder"]],
-            usb_connected: ["USB connected", ["volume_label", "Volume label"]],
-            interval: ["Interval", ["seconds", "Seconds", 1, 4294967295]]
+            manual: [fwText("Manual")],
+            file_created: [fwText("File created"), ["folder", fwText("Watch folder")]],
+            file_modified: [fwText("File modified"), ["folder", fwText("Watch folder")]],
+            usb_connected: [fwText("USB connected"), ["volume_label", fwText("Volume label")]],
+            interval: [fwText("Interval"), ["seconds", fwText("Seconds"), 1, 4294967295]]
         },
         conditions: {
-            extension: ["Extension", ["value", "Extension without dot"]],
-            name_contains: ["Name contains", ["value", "Text"]],
-            path_prefix: ["Path prefix", ["path", "Relative path"]],
-            size: ["File size", ["min_bytes", "Minimum bytes", 0], ["max_bytes", "Maximum bytes", 0]],
-            modified_after: ["Modified after", ["unix_seconds", "Unix timestamp in seconds", 0]]
+            extension: [fwText("Extension"), ["value", fwText("Extension without dot")]],
+            name_contains: [fwText("Name contains"), ["value", fwText("Text")]],
+            path_prefix: [fwText("Path prefix"), ["path", fwText("Relative path")]],
+            size: [fwText("File size"), ["min_bytes", fwText("Minimum bytes"), 0], ["max_bytes", fwText("Maximum bytes"), 0]],
+            modified_after: [fwText("Modified after"), ["unix_seconds", fwText("Unix timestamp in seconds"), 0]]
         },
         actions: {
-            copy: ["Copy", ["destination", "Relative destination"]],
-            move: ["Move", ["destination", "Relative destination"]],
-            rename: ["Rename", ["destination", "Relative destination"]],
-            zip: ["ZIP", ["destination", "Relative .zip destination"]],
-            hash: ["Hash"],
-            compare: ["Compare", ["other", "Relative comparison file"]],
-            sync: ["Preview one-way sync", ["destination", "Relative destination folder"]]
+            copy: [fwText("Copy"), ["destination", fwText("Relative destination")]],
+            move: [fwText("Move"), ["destination", fwText("Relative destination")]],
+            rename: [fwText("Rename"), ["destination", fwText("Relative destination")]],
+            zip: ["ZIP", ["destination", fwText("Relative .zip destination")]],
+            hash: [fwText("Hash")],
+            compare: [fwText("Compare"), ["other", fwText("Relative comparison file")]],
+            sync: [fwText("Preview one-way sync"), ["destination", fwText("Relative destination folder")]]
         }
     };
     let draft = { name: get("name").value, trigger: { kind: "manual" }, conditions: [], actions: [] };
@@ -46,10 +46,10 @@
     }
     function invoke(command, args) {
         const core = globalThis.__TAURI__?.core;
-        if (!core) throw new Error("Open the FileWorks desktop app for this action.");
+        if (!core) throw new Error(fwText("Open the FileWorks desktop app for this action."));
         return core.invoke(command, args);
     }
-    function errorText(error) { return error instanceof Error ? error.message : String(error); }
+    function errorText(error) { return error instanceof Error ? error.message : fwText(String(error)); }
     function element(tag, text) {
         const node = document.createElement(tag);
         if (text !== undefined) node.textContent = text;
@@ -62,7 +62,7 @@
         return node;
     }
     function specs(group, kind) {
-        if (!Object.hasOwn(definitions[group], kind)) throw new Error("Unknown FileFlow block.");
+        if (!Object.hasOwn(definitions[group], kind)) throw new Error(fwText("Unknown FileFlow block."));
         return definitions[group][kind];
     }
     function newBlock(group, kind) {
@@ -118,7 +118,7 @@
             const [title] = specs(group, block.kind);
             const row = element("li");
             row.className = "fileflow-block";
-            row.setAttribute("aria-label", `${title} block ${index + 1}`);
+            row.setAttribute("aria-label", fwText("{} block {}", (title), (index + 1)));
             const handle = element("strong", title);
             handle.draggable = true;
             handle.addEventListener("dragstart", event => {
@@ -142,13 +142,13 @@
             renderFields(group, block, fields);
             const controls = element("div");
             controls.className = "fileflow-controls";
-            const up = button("Move up", () => move(group, index, index - 1, "up"));
-            const down = button("Move down", () => move(group, index, index + 1, "down"));
+            const up = button(fwText("Move up"), () => move(group, index, index - 1, "up"));
+            const down = button(fwText("Move down"), () => move(group, index, index + 1, "down"));
             up.dataset.move = "up";
             down.dataset.move = "down";
             up.disabled = index === 0;
             down.disabled = index + 1 === draft[group].length;
-            const remove = button("Remove", () => {
+            const remove = button(fwText("Remove"), () => {
                 draft[group].splice(index, 1);
                 clearReview();
                 renderList(group);
@@ -179,32 +179,32 @@
         if (!object || typeof object !== "object" || Array.isArray(object)
             || Object.keys(object).length !== keys.length
             || keys.some(key => !Object.hasOwn(object, key))) {
-            throw new Error("Unexpected fields in the FileFlow document.");
+            throw new Error(fwText("Unexpected fields in the FileFlow document."));
         }
     }
     function text(value) {
         if (typeof value !== "string" || !value.trim() || /\p{Cc}/u.test(value)
             || new TextEncoder().encode(value).length > 1024) {
-            throw new Error("Fill in each text field using 1–1024 UTF-8 bytes.");
+            throw new Error(fwText("Fill in each text field using 1–1024 UTF-8 bytes."));
         }
     }
     function checkBlock(group, block) {
-        if (typeof block?.kind !== "string") throw new Error("Missing FileFlow block type.");
+        if (typeof block?.kind !== "string") throw new Error(fwText("Missing FileFlow block type."));
         const [, ...fields] = specs(group, block.kind);
         shape(block, ["kind", ...fields.map(([key]) => key)]);
         for (const [key, title, min, max = Number.MAX_SAFE_INTEGER] of fields) {
             if (min === undefined) text(block[key]);
             else if (!Number.isSafeInteger(block[key]) || block[key] < min || block[key] > max) {
-                throw new Error(`${title} is outside the supported whole-number range.`);
+                throw new Error(fwText("{} is outside the supported whole-number range.", (title)));
             }
         }
         if (block.kind === "size" && block.min_bytes > block.max_bytes) {
-            throw new Error("Minimum bytes must not exceed maximum bytes.");
+            throw new Error(fwText("Minimum bytes must not exceed maximum bytes."));
         }
     }
     function validate(document) {
         shape(document, ["version", "workflow"]);
-        if (document.version !== 1) throw new Error("Unsupported FileFlow document version.");
+        if (document.version !== 1) throw new Error(fwText("Unsupported FileFlow document version."));
         const workflow = document.workflow;
         shape(workflow, ["name", "trigger", "conditions", "actions"]);
         text(workflow.name);
@@ -212,7 +212,7 @@
         for (const group of ["conditions", "actions"]) {
             const blocks = workflow[group];
             if (!Array.isArray(blocks) || blocks.length > 64 || (group === "actions" && !blocks.length)) {
-                throw new Error("Use up to 64 conditions and 1–64 actions.");
+                throw new Error(fwText("Use up to 64 conditions and 1–64 actions."));
             }
             blocks.forEach(block => checkBlock(group, block));
         }
@@ -222,11 +222,11 @@
         const document = { version: 1, workflow: draft };
         validate(document);
         const json = JSON.stringify(document);
-        if (new TextEncoder().encode(json).length > limit) throw new Error("Workflow is too large.");
+        if (new TextEncoder().encode(json).length > limit) throw new Error(fwText("Workflow is too large."));
         return json;
     }
     function load(json) {
-        if (new TextEncoder().encode(json).length > limit) throw new Error("Workflow is too large.");
+        if (new TextEncoder().encode(json).length > limit) throw new Error(fwText("Workflow is too large."));
         draft = validate(JSON.parse(json));
         render();
     }
@@ -246,7 +246,7 @@
     }
     function recordArgs() {
         const id = get("record").value;
-        if (!/^[a-z0-9-]{1,64}$/.test(id)) throw new Error("Use lowercase letters, digits or hyphens for the record ID.");
+        if (!/^[a-z0-9-]{1,64}$/.test(id)) throw new Error(fwText("Use lowercase letters, digits or hyphens for the record ID."));
         return { id, template: get("template").checked };
     }
     function history(text) {
@@ -276,12 +276,12 @@
     }
     get("save").addEventListener("click", () => task(async () => {
         await invoke("fileflow_save_definition", { ...recordArgs(), document: encode() });
-        message("Saved a new local record.");
-    }, "Saving workflow…"));
+        message(fwText("Saved a new local record."));
+    }, fwText("Saving workflow…")));
     get("load").addEventListener("click", () => task(async () => {
         load(await invoke("fileflow_load_definition", recordArgs()));
-        message("Loaded local record.");
-    }, "Loading workflow…"));
+        message(fwText("Loaded local record."));
+    }, fwText("Loading workflow…")));
     get("export").addEventListener("click", () => task(async () => {
         const url = URL.createObjectURL(new Blob([encode()], { type: "application/json" }));
         const link = element("a");
@@ -289,20 +289,20 @@
         link.download = "fileflow-workflow.json";
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        message("Exported workflow JSON.");
-    }, "Exporting workflow…"));
+        message(fwText("Exported workflow JSON."));
+    }, fwText("Exporting workflow…")));
     get("import").addEventListener("change", () => {
         const file = get("import").files[0];
         get("import").value = "";
         if (!file) return;
         void task(async () => {
-            if (file.size > limit) throw new Error("Workflow is too large.");
+            if (file.size > limit) throw new Error(fwText("Workflow is too large."));
             const document = await file.text();
             validate(JSON.parse(document));
             await invoke("fileflow_validate_definition", { document });
             load(document);
-            message("Imported workflow into the builder.");
-        }, "Importing workflow…");
+            message(fwText("Imported workflow into the builder."));
+        }, fwText("Importing workflow…"));
     });
     function preview(waitForTrigger) {
         return task(async () => {
@@ -321,31 +321,31 @@
                 if (request.cancelled) return;
                 if (result.copy_review === true) {
                     copyReviewId = request.id;
-                    get("queue-copy").textContent="Queue copy for approval";
+                    get("queue-copy").textContent=fwText("Queue copy for approval");
                     get("queue-copy").hidden = get("copy").hidden = false;
                 }
                 if (result.action_review) {
                     actionReviewId = request.id;
-                    get("queue-copy").textContent="Queue actions for approval";
+                    get("queue-copy").textContent=fwText("Queue actions for approval");
                     get("queue-copy").hidden=false;
                     get("action").hidden = false;
                     get("review").append(element("li", result.action_review));
                 }
                 const reviewLabels = {
-                    read_only: "Read only",
-                    new_output: "New output",
-                    source_change: "Changes source location",
-                    sync_review: "Sync review"
+                    read_only: fwText("Read only"),
+                    new_output: fwText("New output"),
+                    source_change: fwText("Changes source location"),
+                    sync_review: fwText("Sync review")
                 };
                 result.steps.forEach((step, index) => {
                     const label = specs("actions", draft.actions[index].kind)[0];
                     const counts = step.review === "sync_review"
-                        ? `, ${step.replacements} replacements, ${step.conflicts} conflicts` : "";
+                        ? fwText(", {} replacements, {} conflicts", (step.replacements), (step.conflicts)) : "";
                     get("review").append(element("li",
-                        `${label} — ${reviewLabels[step.review]}, ${step.destination_payload_bytes} payload bytes${counts}`
+                        fwText("{} — {}, {} payload bytes{}", (label), (reviewLabels[step.review]), (step.destination_payload_bytes), (counts))
                         + (step.detail ? ` · ${step.detail}` : "")));
                 });
-                const status = result.skipped ? "Conditions did not match." : "Preview ready for review. No files changed.";
+                const status = result.skipped ? fwText("Conditions did not match.") : fwText("Preview ready for review. No files changed.");
                 message(status);
                 history(`${draft.name} · ${status}`);
             } catch (error) {
@@ -355,8 +355,8 @@
                 get("cancel").hidden = true;
             }
         }, waitForTrigger
-            ? "Choose the folders to start observing the trigger."
-            : "Choose source and destination folders in the desktop dialogs.");
+            ? fwText("Choose the folders to start observing the trigger.")
+            : fwText("Choose source and destination folders in the desktop dialogs."));
     }
     get("preview").addEventListener("click", () => preview(false));
     get("wait").addEventListener("click", () => preview(true));
@@ -369,24 +369,24 @@
         const request = { id: lastId, cancelled: false, monitor: true };
         activePreview = request;
         get("cancel").hidden = false;
-        get("cancel").textContent = "Stop monitoring";
+        get("cancel").textContent = fwText("Stop monitoring");
         try {
             const args = { id: request.id, document, source };
             if (get("continuous").checked) args.continuous = true;
             if (get("arm").checked) { text(source); args.runReviewed = true; }
             const entries = await invoke("fileflow_monitor", args);
             for (const entry of entries) {
-                const row = `${entry.source} · ${entry.outcome}`;
+                const row = `${entry.source} · ${fwText.status(entry.outcome)}`;
                 get("review").append(element("li", row));
                 history(row);
             }
-            message(args.runReviewed ? `Monitoring ended. ${entries.length} recent results shown.` : `Monitoring ended. ${entries.length} trigger previews recorded.`);
+            message(args.runReviewed ? fwText("Monitoring ended. {} recent results shown.", (entries.length)) : fwText("Monitoring ended. {} trigger previews recorded.", (entries.length)));
         } finally {
             activePreview = undefined;
             get("cancel").hidden = true;
-            get("cancel").textContent = "Cancel preview";
+            get("cancel").textContent = fwText("Cancel preview");
         }
-    }, "Choose folders to start monitoring."));
+    }, fwText("Choose folders to start monitoring.")));
     function confirmAction(id, row) {
         return task(async () => {
             if (id === undefined) return;
@@ -395,17 +395,17 @@
             const request = { id, action: true };
             activePreview = request;
             get("cancel").hidden=false;
-            get("cancel").textContent="Stop workflow";
+            get("cancel").textContent=fwText("Stop workflow");
             try {
                 const result = await invoke("fileflow_confirm_action", { id });
-                message(result);
+                message(fwText.status(result));
                 history(result);
             } finally {
                 activePreview=undefined;
                 get("cancel").hidden=true;
-                get("cancel").textContent="Cancel preview";
+                get("cancel").textContent=fwText("Cancel preview");
             }
-        }, "Review the action in the desktop dialog.");
+        }, fwText("Review the action in the desktop dialog."));
     }
     get("action").addEventListener("click", () => confirmAction(actionReviewId));
     get("queue-copy").addEventListener("click", () => task(async () => {
@@ -414,16 +414,16 @@
         if (id === undefined) return;
         await invoke("fileflow_queue_copy", { id });
         const row = element("li", `${draft.name} · ${get("source").value} `);
-        row.append(button(action ? "Review queued actions" : "Review queued copy", () => action ? confirmAction(id, row) : confirmCopy(id, row)),
-            button("Discard", () => task(async () => {
+        row.append(button(action ? fwText("Review queued actions") : fwText("Review queued copy"), () => action ? confirmAction(id, row) : confirmCopy(id, row)),
+            button(fwText("Discard"), () => task(async () => {
                 await invoke("fileflow_discard_queued", { id });
                 row.remove();
-                message("Queued review discarded.");
-            }, "Discarding queued review…")));
+                message(fwText("Queued review discarded."));
+            }, fwText("Discarding queued review…"))));
         get("inbox").append(row);
         clearReview();
-        message(action ? "Actions queued for review." : "Copy queued for review.");
-    }, "Queuing review…"));
+        message(action ? fwText("Actions queued for review.") : fwText("Copy queued for review."));
+    }, fwText("Queuing review…")));
     get("copy").addEventListener("click", () => confirmCopy(copyReviewId));
     function confirmCopy(id, row) {
         return task(async () => {
@@ -433,26 +433,26 @@
             const request = { id, cancelled: false, copy: true };
             activePreview = request;
             get("cancel").hidden = false;
-            get("cancel").textContent = "Cancel copy";
+            get("cancel").textContent = fwText("Cancel copy");
             try {
                 const result = await invoke("fileflow_confirm_copy", { id });
-                message(result);
+                message(fwText.status(result));
                 history(result);
             } finally {
                 activePreview = undefined;
                 get("cancel").hidden = true;
-                get("cancel").textContent = "Cancel preview";
+                get("cancel").textContent = fwText("Cancel preview");
             }
-        }, "Review the copy in the desktop dialog.");
+        }, fwText("Review the copy in the desktop dialog."));
     }
     get("cancel").addEventListener("click", async () => {
         const request = activePreview;
         if (!request || request.cancelled) return;
         request.cancelled = true;
-        message("Stopping FileFlow. Close any open desktop dialog.");
+        message(fwText("Stopping FileFlow. Close any open desktop dialog."));
         try {
             await invoke("fileflow_cancel_preview", { id: request.id });
-            if (!request.monitor && !request.copy && !request.action && (!activePreview || activePreview === request)) message("Preview cancelled.");
+            if (!request.monitor && !request.copy && !request.action && (!activePreview || activePreview === request)) message(fwText("Preview cancelled."));
         } catch (error) {
             if (!activePreview || activePreview === request) message(errorText(error));
         }

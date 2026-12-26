@@ -1,3 +1,4 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
@@ -22,12 +23,12 @@
 
         const actions = [
             {
-                label: "Create archive",
+                label: fwText("Create archive"),
                 panel: "create",
                 values: { sources: entry.path }
             },
             {
-                label: "Analyze compression",
+                label: fwText("Analyze compression"),
                 panel: "advise",
                 values: { sources: entry.path }
             }
@@ -36,11 +37,11 @@
         if (!isArchive(entry)) return actions;
 
         for (const [label, panel, field] of [
-            ["Extract archive", "extract", "source"],
-            ["Inspect archive", "inspect", "source"],
-            ["Run X-Ray", "xray", "source"],
-            ["Create verification manifest", "verified", "manifestSource"],
-            ["Simulate extraction", "simulate", "source"]
+            [fwText("Extract archive"), "extract", "source"],
+            [fwText("Inspect archive"), "inspect", "source"],
+            [fwText("Run X-Ray"), "xray", "source"],
+            [fwText("Create verification manifest"), "verified", "manifestSource"],
+            [fwText("Simulate extraction"), "simulate", "source"]
         ]) {
             actions.push({
                 label,
@@ -51,7 +52,7 @@
 
         if (isArchive(other) && other.path !== entry.path) {
             actions.push({
-                label: "Compare with other pane",
+                label: fwText("Compare with other pane"),
                 panel: "diff",
                 values: {
                     left: entry.path,
@@ -73,7 +74,7 @@
             );
 
             if (!field) {
-                throw new Error("Archive form is unavailable.");
+                throw new Error(fwText("Archive form is unavailable."));
             }
 
             updates.push([field, value]);
@@ -128,29 +129,29 @@
         const forms = globalThis.FileWorksArchiveForms;
 
         if (!studio || !forms) {
-            throw new Error("Archive Studio is unavailable.");
+            throw new Error(fwText("Archive Studio is unavailable."));
         }
 
         if (forms.activeJob() !== null) {
-            throw new Error("Finish the current archive operation first.");
+            throw new Error(fwText("Finish the current archive operation first."));
         }
 
         const controller = studio.controller();
 
         if (!controller || !controller.open(action.panel)) {
-            throw new Error("Unable to open archive operation.");
+            throw new Error(fwText("Unable to open archive operation."));
         }
 
         const view = document.getElementById("archive-studio-view");
         const body = view.querySelector(".fw-archive-panel-body");
 
         if (!body) {
-            throw new Error("Archive panel is unavailable.");
+            throw new Error(fwText("Archive panel is unavailable."));
         }
 
         if (!applyFields(body, action.values, () =>
             window.confirm(
-                "Replace the existing archive form inputs?"
+                fwText("Replace the existing archive form inputs?")
             )
         )) {
             return false;
@@ -200,7 +201,7 @@
         menu = document.createElement("div");
         menu.className = "fw-explorer-archive-menu";
         menu.setAttribute("role", "group");
-        menu.setAttribute("aria-label", "Archive actions");
+        menu.setAttribute("aria-label", fwText("Archive actions"));
 
         for (const action of actions) {
             const button = document.createElement("button");
@@ -215,7 +216,7 @@
                     if (!transfer(action)) anchor.focus();
                 } catch (error) {
                     panel.status.textContent =
-                        String(error.message || error);
+                        fwText(String(error.message || error));
 
                     anchor.focus();
                 }
@@ -248,7 +249,7 @@
             const control = document.createElement("button");
 
             control.type = "button";
-            control.textContent = "Archive actions";
+            control.textContent = fwText("Archive actions");
             control.className = "fw-explorer-archive-action";
 
             panel.button("open").after(control);

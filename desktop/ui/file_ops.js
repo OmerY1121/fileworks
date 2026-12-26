@@ -37,8 +37,8 @@ function updateCopyPolicy() {
     byId("copy-backup-path").disabled = !overwrite;
 
     byId("copy-policy-note").textContent = overwrite
-        ? "The original destination will be retained as a backup."
-        : "Existing files will not be replaced.";
+        ? fwText("The original destination will be retained as a backup.")
+        : fwText("Existing files will not be replaced.");
 }
 
 policySelect.addEventListener("change", updateCopyPolicy);
@@ -89,13 +89,13 @@ function beginFileOperation(action) {
     };
 
     const title =
-        action[0].toUpperCase() + action.slice(1);
+        fwText(action[0].toUpperCase() + action.slice(1));
 
     byId("operation-title").textContent =
-        `${title} ${selected.kind === "directory" ? "folder" : "file"}`;
+        `${title} ${fwText(selected.kind === "directory" ? "folder" : "file")}`;
 
     byId("operation-confirm").textContent =
-        `Queue ${title.toLowerCase()}`;
+        fwText("Queue {}", (title.toLowerCase()));
 
     byId("operation-source").value = selected.path;
 
@@ -151,10 +151,10 @@ function createJobElement(job) {
     const title = document.createElement("strong");
     title.textContent = job.archive
         ? job.label
-        : job.action.toUpperCase();
+        : fwText(job.action).toLocaleUpperCase(globalThis.fileWorksLocale);
 
     const cancel = document.createElement("button");
-    cancel.textContent = "Cancel";
+    cancel.textContent = fwText("Cancel");
 
     cancel.addEventListener("click", () => cancelJob(job));
 
@@ -164,8 +164,8 @@ function createJobElement(job) {
     paths.className = "queue-path";
     paths.textContent =
         `${job.source} → ${job.destination}` +
-        (job.action === "copy" ? ` · ${job.policy}` : "") +
-        (job.backup ? ` · Backup: ${job.backup}` : "");
+        (job.action === "copy" ? ` · ${fwText(job.policy)}` : "") +
+        (job.backup ? fwText(" · Backup: {}", (job.backup)) : "");
 
     if (job.archive) {
         paths.textContent = job.source;
@@ -217,8 +217,8 @@ function updateJob(job) {
     job.cancelButton.disabled = job.cancelRequested;
 
     job.cancelButton.textContent = job.cancelRequested
-        ? "Cancelling..."
-        : "Cancel";
+        ? fwText("Cancelling...")
+        : fwText("Cancel");
 
     if (!running || !job.progress || job.policy === "overwrite") {
         job.detail.textContent = job.message;
@@ -228,11 +228,11 @@ function updateJob(job) {
     const p = job.progress;
 
     const lines = [
-        p.phase,
+        fwText(p.phase),
         p.current_file,
-        `${p.percentage.toFixed(1)}% transferred`,
+        fwText("{}% transferred", (p.percentage.toFixed(1))),
         `${formatFileSize(p.transferred_bytes)} / ${formatFileSize(p.total_bytes)}`,
-        `Files: ${p.completed_files} / ${p.total_files}`
+        fwText("Files: {} / {}", (p.completed_files), (p.total_files))
     ];
 
     if (p.bytes_per_second > 0) {
@@ -241,12 +241,12 @@ function updateJob(job) {
 
     if (p.remaining_seconds !== null) {
         lines.push(
-            `Estimated transfer time: ${Math.ceil(p.remaining_seconds)}s`
+            fwText("Estimated transfer time: {}s", (Math.ceil(p.remaining_seconds)))
         );
     }
 
     if (job.cancelRequested) {
-        lines.push("Cancellation requested");
+        lines.push(fwText("Cancellation requested"));
     }
 
     job.detail.textContent =
@@ -260,7 +260,7 @@ async function cancelJob(job) {
 
     if (job.state === "queued") {
         job.state = "cancelled";
-        job.message = "Cancelled before execution";
+        job.message = fwText("Cancelled before execution");
         updateJob(job);
 
         globalThis.FileWorksArchiveQueue.pruneFinished(
@@ -288,11 +288,11 @@ async function cancelJob(job) {
 
         if (!accepted && job.state === "running") {
             job.cancelRequested = false;
-            job.message = "Cancellation unavailable";
+            job.message = fwText("Cancellation unavailable");
         }
     } catch {
         job.cancelRequested = false;
-        job.message = "Cancellation request failed";
+        job.message = fwText("Cancellation request failed");
     }
 
     updateJob(job);
@@ -305,8 +305,8 @@ async function executeJob(job) {
 
     job.state = "running";
     job.message = job.policy === "overwrite"
-        ? "Preparing backup-based overwrite (not cancellable)..."
-        : "Preparing operation...";
+        ? fwText("Preparing backup-based overwrite (not cancellable)...")
+        : fwText("Preparing operation...");
     updateJob(job);
 
     let polling = false;
@@ -352,10 +352,10 @@ async function executeJob(job) {
         job.state = result.completed
             ? "completed" : "incomplete";
 
-        job.message = result.message;
+        job.message = fwText.status(result.message);
     } catch (error) {
         job.state = "incomplete";
-        job.message = String(error);
+        job.message = fwText(String(error));
     } finally {
         clearInterval(timer);
 
@@ -437,7 +437,7 @@ async function submitFileOperation(event) {
     } catch (error) {
         if (operationRequest === request) {
             operationDialog.close();
-            showOperationMessage(String(error), false);
+            showOperationMessage(fwText(String(error)), false);
         }
         return;
     } finally {
@@ -458,7 +458,7 @@ async function submitFileOperation(event) {
         backup,
         id: `job-${Date.now()}-${++jobCounter}`,
         state: "queued",
-        message: "Waiting for execution",
+        message: fwText("Waiting for execution"),
         progress: null,
         cancelRequested: false
     };
@@ -473,7 +473,7 @@ async function submitFileOperation(event) {
     operationRequest = null;
     operationDialog.close();
 
-    showOperationMessage("Operation added to queue.", true);
+    showOperationMessage(fwText("Operation added to queue."), true);
 
     runQueue();
 }
@@ -523,15 +523,15 @@ updateOperationButtons();
 byId("pause-queue").addEventListener("click", () => {
     const note = byId("queue-note");
     if (queuePaused && (window.fileworksRecoveryRunning || window.fileworksTrashRunning)) {
-        note.textContent = "Finish recovery or recycling before resuming.";
+        note.textContent = fwText("Finish recovery or recycling before resuming.");
         return;
     }
     queuePaused = !queuePaused;
     byId("pause-queue").setAttribute("aria-pressed", String(queuePaused));
-    byId("pause-queue").textContent = queuePaused ? "Resume queue" : "Pause queue";
+    byId("pause-queue").textContent = queuePaused ? fwText("Resume queue") : fwText("Pause queue");
     note.textContent = queuePaused
-        ? "Paused between jobs. The current operation can finish. Waiting jobs are local to this session."
-        : "Queue resumed.";
+        ? fwText("Paused between jobs. The current operation can finish. Waiting jobs are local to this session.")
+        : fwText("Queue resumed.");
     if (!queuePaused) runQueue();
 });
 

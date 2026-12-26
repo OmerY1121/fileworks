@@ -1,27 +1,27 @@
 "use strict";
 
 const modules = [
-    ["home", "Home", "home", "Your FileWorks workspace."],
-    ["explorer", "File Explorer", "folder", "Browse and manage files."],
-    ["compare", "Compare", "compare", "Compare file contents and directories."],
-    ["compare-studio", "Compare & Merge Studio", "columns", "Compare and merge local files and folders."],
-    ["duplicates", "Duplicates", "duplicates", "Find duplicate files."],
-    ["hash", "Hash Tools", "hash", "Calculate and verify file hashes."],
-    ["archive-studio", "Archive Studio", "archive", "Create, inspect and verify archives."],
-    ["storage-studio", "Storage Studio", "storage", "Analyze and manage local storage."],
-    ["fileflow", "FileFlow Automation", "flow", "Build and preview local workflows with blocks."],
-    ["delivery-guard", "DeliveryGuard", "archive", "Review, verify and update delivery packages."],
-    ["queue", "Operation Queue", "queue", "Monitor file operations."],
-    ["history", "History", "history", "Review recorded operations."],
-    ["recovery", "Recovery", "recovery", "Inspect and recover file operations."],
-    ["settings", "Settings", "settings", "Configure FileWorks."]
+    ["home", fwText("Home"), "home", fwText("Your FileWorks workspace.")],
+    ["explorer", fwText("File Explorer"), "folder", fwText("Browse and manage files.")],
+    ["compare", fwText("Compare"), "compare", fwText("Compare file contents and directories.")],
+    ["compare-studio", fwText("Compare & Merge Studio"), "columns", fwText("Compare and merge local files and folders.")],
+    ["duplicates", fwText("Duplicates"), "duplicates", fwText("Find duplicate files.")],
+    ["hash", fwText("Hash Tools"), "hash", fwText("Calculate and verify file hashes.")],
+    ["archive-studio", fwText("Archive Studio"), "archive", fwText("Create, inspect and verify archives.")],
+    ["storage-studio", fwText("Storage Studio"), "storage", fwText("Analyze and manage local storage.")],
+    ["fileflow", fwText("FileFlow Automation"), "flow", fwText("Build and preview local workflows with blocks.")],
+    ["delivery-guard", "DeliveryGuard", "archive", fwText("Review, verify and update delivery packages.")],
+    ["queue", fwText("Operation Queue"), "queue", fwText("Monitor file operations.")],
+    ["history", fwText("History"), "history", fwText("Review recorded operations.")],
+    ["recovery", fwText("Recovery"), "recovery", fwText("Inspect and recover file operations.")],
+    ["settings", fwText("Settings"), "settings", fwText("Configure FileWorks.")]
 ];
 
 // Keep all tools reachable without mode switches or extra backend requests.
 const navigationGroups = [
-    ["Basic tools", ["home", "explorer", "compare", "duplicates", "hash"]],
-    ["Advanced studios", ["compare-studio", "archive-studio", "storage-studio", "fileflow", "delivery-guard"]],
-    ["Management", ["queue", "history", "recovery", "settings"]]
+    [fwText("Basic tools"), ["home", "explorer", "compare", "duplicates", "hash"]],
+    [fwText("Advanced studios"), ["compare-studio", "archive-studio", "storage-studio", "fileflow", "delivery-guard"]],
+    [fwText("Management"), ["queue", "history", "recovery", "settings"]]
 ];
 
 const byId = id => document.getElementById(id);
@@ -83,16 +83,16 @@ function selectPage(id) {
     byId("module-title").textContent = module[1];
     byId("module-icon").innerHTML = icon(module[2]);
     byId("module-description").textContent =
-        "Choose a tool to work with your local files.";
+        fwText("Choose a tool to work with your local files.");
 
     byId("workspace-status").textContent =
         id === "explorer"
-            ? "No directory selected"
+            ? fwText("No directory selected")
             : id === "settings"
-                ? "Workspace preferences"
+                ? fwText("Workspace preferences")
                 : toolPages.includes(id)
                     ? module[1]
-                    : "Workspace overview";
+                    : fwText("Workspace overview");
 
     document.querySelectorAll(".nav-button").forEach(button => {
         const active = button.dataset.page === activePage;
@@ -147,7 +147,7 @@ function buildNavigation() {
 // Create the dashboard once; filter its small fixed catalogue without rebuilding DOM.
 const dashboardSections = [];
 function filterDashboard() {
-    const query = byId("dashboard-search").value.trim().toLowerCase();
+    const query = byId("dashboard-search").value.trim().toLocaleLowerCase(globalThis.fileWorksLocale);
     let visible = 0;
     for (const { section, cards } of dashboardSections) {
         let count = 0;
@@ -159,8 +159,8 @@ function filterDashboard() {
         visible += count;
     }
     byId("dashboard-status").textContent = visible === 0
-        ? "No matching tools. Try another search."
-        : `${visible} ${visible === 1 ? "tool" : "tools"} available`;
+        ? fwText("No matching tools. Try another search.")
+        : fwText("{} {} available", (visible), (fwText(visible === 1 ? "tool" : "tools")));
     byId("dashboard-clear").disabled = byId("dashboard-search").value.length === 0;
 }
 
@@ -181,7 +181,7 @@ function buildDashboard() {
             button.type = "button";
             button.className = "dashboard-tool";
             button.dataset.dashboardPage = id;
-            button.setAttribute("aria-label", `Open ${title}`);
+            button.setAttribute("aria-label", fwText("Open {}", (title)));
             const glyph = document.createElement("span");
             glyph.className = "dashboard-glyph";
             glyph.innerHTML = icon(symbol);
@@ -193,7 +193,7 @@ function buildDashboard() {
             copy.append(label, detail);
             button.append(glyph, copy);
             button.addEventListener("click", () => openWorkspacePage(id));
-            cards.push({ button, search: `${title} ${description} ${name}`.toLowerCase() });
+            cards.push({ button, search: `${title} ${description} ${name}`.toLocaleLowerCase(globalThis.fileWorksLocale) });
             grid.append(button);
         }
         section.append(heading, grid);
@@ -240,7 +240,7 @@ function applyTheme(value) {
     byId("theme-toggle").innerHTML =
         icon(theme === "dark" ? "moon" : "sun");
 
-    byId("theme-toggle").title = `Theme: ${theme}`;
+    byId("theme-toggle").title = fwText("Theme: {}", fwText(theme));
 }
 
 let dualPane = readPreference("fileworks.dualPane", "false") === "true";
@@ -287,18 +287,18 @@ async function showLicense() {
 
 async function connectBackend() {
     if (!window.__TAURI__?.core?.invoke) {
-        byId("connection").textContent = "Browser preview";
+        byId("connection").textContent = fwText("Browser preview");
         return;
     }
 
     try {
         const version =
-            await window.__TAURI__.core.invoke("app_version");
+            await window.__TAURI__.core.invoke("app_version", { locale: globalThis.fileWorksLocale });
 
         byId("version").textContent = `v${version}`;
-        byId("connection").textContent = "Core connected";
+        byId("connection").textContent = fwText("Core connected");
     } catch {
-        byId("connection").textContent = "Core unavailable";
+        byId("connection").textContent = fwText("Core unavailable");
     }
 }
 

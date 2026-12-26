@@ -310,8 +310,8 @@ pub async fn fileflow_preview(
     }
     let job = Job::begin(id)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let source_root = pick_root(&app, "Select FileFlow source folder", &job)?;
-        let destination_root = pick_root(&app, "Select FileFlow destination folder", &job)?;
+        let source_root = pick_root(&app, crate::localize("Select FileFlow source folder", "FileFlow kaynak klasörünü seçin"), &job)?;
+        let destination_root = pick_root(&app, crate::localize("Select FileFlow destination folder", "FileFlow hedef klasörünü seçin"), &job)?;
         let source = if wait_for_trigger.unwrap_or(false) {
             wait_for_source(&workflow, &source_root, source, &job.0)?
         } else {
@@ -374,7 +374,7 @@ pub async fn fileflow_preview(
         if !copy_review && !wait_for_trigger.unwrap_or(false) {
             let actions=ReviewedAction::sequence(preview,&mut action_context(&job.0)?).map_err(|e|e.to_string())?;
             if !actions.is_empty() && (cfg!(not(windows)) || cfg!(feature="beta-native-validation") || !actions.iter().any(ReviewedAction::changes_existing_files)) {
-                action_review=Some(actions.iter().map(ReviewedAction::description).collect::<Vec<_>>().join("\n"));
+                action_review=Some(actions.iter().map(|action| action.localized_description(crate::turkish())).collect::<Vec<_>>().join("\n"));
                 REGISTRY.lock().map_err(|_|"FileFlow session unavailable")?.action=Some(actions);
             }
         }
@@ -435,8 +435,11 @@ pub async fn fileflow_confirm_action(
             if job.0.is_cancelled()
                 || !app
                     .dialog()
-                    .message(step.description())
-                    .title("Confirm FileFlow action")
+                    .message(step.localized_description(crate::turkish()))
+                    .title(crate::localize(
+                        "Confirm FileFlow action",
+                        "FileFlow eylemini onaylayın",
+                    ))
                     .buttons(MessageDialogButtons::OkCancel)
                     .blocking_show()
             {
@@ -523,10 +526,13 @@ pub async fn fileflow_confirm_copy(
     tauri::async_runtime::spawn_blocking(move || {
         let (plan, hash) = inbox.review(copy_id).map_err(|error| error.to_string())?;
         let app_root = data_root(&app)?;
-        let confirm = app.dialog().message(format!(
+        let prompt = if crate::turkish() {
+            format!("Yeni bir kopya oluşturulsun mu?\n\nKaynak: {:?}\nHedef: {:?}\nBoyut: {} bayt\nBLAKE3: {hash}", plan.source, plan.destination, plan.bytes)
+        } else { format!(
             "Create one new copy?\n\nSource: {:?}\nDestination: {:?}\nSize: {} bytes\nBLAKE3: {hash}",
             plan.source, plan.destination, plan.bytes,
-        )).title("Confirm FileFlow copy").buttons(MessageDialogButtons::OkCancel).blocking_show();
+        ) };
+        let confirm = app.dialog().message(prompt).title(crate::localize("Confirm FileFlow copy", "FileFlow kopyalamasını onaylayın")).buttons(MessageDialogButtons::OkCancel).blocking_show();
         if !confirm || job.0.is_cancelled() {
             return Ok("Copy cancelled. No files changed.".into());
         }
@@ -589,8 +595,8 @@ pub async fn fileflow_monitor(
     tauri::async_runtime::spawn_blocking(move || {
         const LIMIT: Duration = Duration::from_secs(300);
         const MAX_EVENTS: usize = 8;
-        let source_root = pick_root(&app, "Select FileFlow monitor source folder", &job)?;
-        let destination_root = pick_root(&app, "Select FileFlow monitor destination folder", &job)?;
+        let source_root = pick_root(&app, crate::localize("Select FileFlow monitor source folder", "FileFlow izleme kaynak klasörünü seçin"), &job)?;
+        let destination_root = pick_root(&app, crate::localize("Select FileFlow monitor destination folder", "FileFlow izleme hedef klasörünü seçin"), &job)?;
         let source_id = directory_identity(&source_root).map_err(|error| error.to_string())?;
         let destination_id =
             directory_identity(&destination_root).map_err(|error| error.to_string())?;
@@ -620,13 +626,15 @@ pub async fn fileflow_monitor(
                 if job.0.is_cancelled()
                     || !app
                         .dialog()
-                        .message(format!(
+                        .message(if crate::turkish() {
+                            format!("Sonraki eşleşen {:?} tetiklemesinde {:?} için bir kez çalıştırılsın mı?\n{}",workflow.trigger,source,action.localized_description(true))
+                        } else { format!(
                             "Run once on the next matching {:?} trigger for {:?}?\n{}",
                             workflow.trigger,
                             source,
-                            action.description()
-                        ))
-                        .title("Authorize triggered FileFlow action")
+                            action.localized_description(false)
+                        ) })
+                        .title(crate::localize("Authorize triggered FileFlow action", "Tetiklenen FileFlow eylemine izin verin"))
                         .buttons(MessageDialogButtons::OkCancel)
                         .blocking_show()
                 {

@@ -33,7 +33,7 @@
 
     function attach(input, config) {
         if (!input) {
-            throw new Error(`Missing picker field: ${config.id}`);
+            throw new Error(fwText("Missing picker field: {}", (config.id)));
         }
 
         const button = document.createElement("button");
@@ -76,7 +76,7 @@
 
         if (!available()) {
             button.title =
-                "Available in the desktop application.";
+                fwText("Available in the desktop application.");
         }
 
         button.addEventListener("click", async () => {
@@ -112,7 +112,7 @@
                 if (selected === null) return;
 
                 if (typeof selected !== "string" || !selected) {
-                    throw new Error("Invalid path selection.");
+                    throw new Error(fwText("Invalid path selection."));
                 }
 
                 // Ignore results belonging to an older form or operation.
@@ -137,7 +137,7 @@
                 }
             } catch (error) {
                 status.textContent =
-                    `Unable to select path: ${error.message || error}`;
+                    fwText("Unable to select path: {}", (error.message || error));
 
                 status.hidden = false;
             } finally {
@@ -153,12 +153,12 @@
     }
 
     const fields = [
-        ["hash-path", "file", "Browse", "Choose file to hash"],
-        ["compare-first", "file", "Browse", "Choose first file"],
-        ["compare-second", "file", "Browse", "Choose second file"],
-        ["duplicates-root", "directory", "Browse", "Choose scan directory"],
-        ["copy-backup-path", "save", "Browse", "Choose new backup path"],
-        ["recovery-target", "save", "Browse", "Choose new recovery path"]
+        ["hash-path", "file", fwText("Browse"), fwText("Choose file to hash")],
+        ["compare-first", "file", fwText("Browse"), fwText("Choose first file")],
+        ["compare-second", "file", fwText("Browse"), fwText("Choose second file")],
+        ["duplicates-root", "directory", fwText("Browse"), fwText("Choose scan directory")],
+        ["copy-backup-path", "save", fwText("Browse"), fwText("Choose new backup path")],
+        ["recovery-target", "save", fwText("Browse"), fwText("Choose new recovery path")]
     ];
 
     for (const [id, mode, label, accessibleLabel] of fields) {
@@ -201,14 +201,14 @@
 
     const historySearch = byId("history-search");
     for (const [id, mode, label] of [
-        ["history-file", "file", "Browse file"],
-        ["history-folder", "directory", "Browse folder"]
+        ["history-file", "file", fwText("Browse file")],
+        ["history-folder", "directory", fwText("Browse folder")]
     ]) {
         attach(historySearch, {
             id,
             mode,
             label,
-            accessibleLabel: `Browse history by ${mode === "file" ? "file" : "folder"}`,
+            accessibleLabel: fwText("Browse history by {}", fwText(mode === "file" ? "file" : "folder")),
             context: () => activePage,
             apply: selected => filterHistoryByPath(selected, mode === "directory")
         });
@@ -218,8 +218,8 @@
         attach(panel.input, {
             id: `explorer-${name}`,
             mode: "directory",
-            label: "Browse",
-            accessibleLabel: `Choose ${name} directory`,
+            label: fwText("Browse"),
+            accessibleLabel: fwText("Choose {} directory", fwText(name)),
 
             allowed: () => !panel.busy && !panel.element.hidden,
 
@@ -236,8 +236,8 @@
     attach(destination, {
         id: "operation-destination",
         mode: "directory",
-        label: "Choose folder",
-        accessibleLabel: "Choose destination folder",
+        label: fwText("Choose folder"),
+        accessibleLabel: fwText("Choose destination folder"),
 
         allowed: () =>
             operationDialog.open &&
@@ -250,7 +250,7 @@
             const name = fileName(operationRequest.source);
 
             if (!name) {
-                throw new Error("Invalid source name.");
+                throw new Error(fwText("Invalid source name."));
             }
 
             destination.value = joinPath(directory, name);

@@ -1,3 +1,4 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
@@ -5,21 +6,21 @@
 
     function renderArchive(root, archive) {
         ui.summary(root, [
-            ["Format", archive.format],
-            ["Archive size", ui.bytes(archive.archive_bytes)],
-            ["Original size", ui.bytes(archive.original_bytes)],
-            ["Files", archive.files],
-            ["Directories", archive.directories],
-            ["Integrity", archive.integrity]
+            [fwText("Format"), archive.format],
+            [fwText("Archive size"), ui.bytes(archive.archive_bytes)],
+            [fwText("Original size"), ui.bytes(archive.original_bytes)],
+            [fwText("Files"), archive.files],
+            [fwText("Directories"), archive.directories],
+            [fwText("Integrity"), archive.integrity]
         ]);
 
         ui.table(
             root,
-            ["Path", "Type", "Original size", "Compressed size", "CRC32"],
+            [fwText("Path"), fwText("Type"), fwText("Original size"), fwText("Compressed size"), "CRC32"],
             archive.entries || [],
             entry => [
                 entry.name,
-                entry.directory ? "Directory" : "File",
+                entry.directory ? fwText("Directory") : fwText("File"),
                 ui.bytes(entry.original_bytes),
                 ui.bytes(entry.compressed_bytes),
                 entry.crc32 == null
@@ -30,29 +31,29 @@
     }
 
     ui.registerPanel("create", root => {
-        const sources = ui.pathField("Source files and folders", {
+        const sources = ui.pathField(fwText("Source files and folders"), {
             multiple: true,
             picker: "open",
-            placeholder: "One absolute path per line"
+            placeholder: fwText("One absolute path per line")
         });
 
-        const destination = ui.pathField("Destination archive", {
+        const destination = ui.pathField(fwText("Destination archive"), {
             picker: "save",
             placeholder: "D:\\Backups\\archive.zip"
         });
 
-        const format = ui.selectField("Archive format", [
+        const format = ui.selectField(fwText("Archive format"), [
             ["zip", "ZIP"],
             ["tar", "TAR"],
             ["tar_gz", "TAR.GZ"],
             ["gzip", "GZIP"]
         ], "zip");
 
-        const compression = ui.selectField("Compression level", [
-            ["store", "Store — no compression"],
-            ["fast", "Fast"],
-            ["balanced", "Balanced"],
-            ["maximum", "Maximum"]
+        const compression = ui.selectField(fwText("Compression level"), [
+            ["store", fwText("Store — no compression")],
+            ["fast", fwText("Fast")],
+            ["balanced", fwText("Balanced")],
+            ["maximum", fwText("Maximum")]
         ], "balanced");
 
         let previousLevel = "balanced";
@@ -71,7 +72,7 @@
         root.append(ui.element(
             "p",
             "fw-archive-muted",
-            "Existing destination files will not be overwritten."
+            fwText("Existing destination files will not be overwritten.")
         ));
 
         sources.input.dataset.archiveHandoff = "sources";
@@ -79,7 +80,7 @@
 
         ui.mountForm(root, {
             fields: [sources, format, compression, destination],
-            submit: "Create Archive",
+            submit: fwText("Create Archive"),
 
             request: () => ui.buildRequest("create", {
                 sources: sources.input.value,
@@ -90,23 +91,23 @@
 
             render: (result, data) => {
                 ui.summary(result, [
-                    ["Destination", data.destination],
-                    ["Format", data.format],
-                    ["Entries", data.entries],
-                    ["Original size", ui.bytes(data.original_bytes)],
-                    ["Archive size", ui.bytes(data.archive_bytes)]
+                    [fwText("Destination"), data.destination],
+                    [fwText("Format"), data.format],
+                    [fwText("Entries"), data.entries],
+                    [fwText("Original size"), ui.bytes(data.original_bytes)],
+                    [fwText("Archive size"), ui.bytes(data.archive_bytes)]
                 ]);
             }
         });
     });
 
     ui.registerPanel("extract", root => {
-        const source = ui.pathField("Source archive", {
+        const source = ui.pathField(fwText("Source archive"), {
             picker: "open",
             placeholder: "D:\\Backups\\archive.zip"
         });
 
-        const destination = ui.pathField("New destination path", {
+        const destination = ui.pathField(fwText("New destination path"), {
             picker: "destination",
             placeholder: "D:\\Backups\\Extracted"
         });
@@ -114,7 +115,7 @@
         root.append(ui.element(
             "p",
             "fw-archive-muted",
-            "Select a new destination. Existing files and folders are not overwritten. GZIP creates a single output file."
+            fwText("Select a new destination. Existing files and folders are not overwritten. GZIP creates a single output file.")
         ));
 
         source.input.dataset.archiveHandoff = "source";
@@ -122,7 +123,7 @@
 
         ui.mountForm(root, {
             fields: [source, destination],
-            submit: "Extract Archive",
+            submit: fwText("Extract Archive"),
 
             request: () => ui.buildRequest("extract", {
                 source: source.input.value,
@@ -131,36 +132,36 @@
 
             render: (result, data) => {
                 ui.summary(result, [
-                    ["Destination", data.destination],
-                    ["Format", data.format],
-                    ["Result", "Extraction completed"]
+                    [fwText("Destination"), data.destination],
+                    [fwText("Format"), data.format],
+                    [fwText("Result"), fwText("Extraction completed")]
                 ]);
             }
         });
     });
 
     ui.registerPanel("inspect", root => {
-        const source = ui.pathField("Source archive", {
+        const source = ui.pathField(fwText("Source archive"), {
             picker: "open"
         });
 
-        const mode = ui.selectField("Inspection mode", [
-            ["inspect", "Inspect archive"],
-            ["verify", "Verify archive integrity"],
-            ["hash", "Calculate SHA-256 hashes"]
+        const mode = ui.selectField(fwText("Inspection mode"), [
+            ["inspect", fwText("Inspect archive")],
+            ["verify", fwText("Verify archive integrity")],
+            ["hash", fwText("Calculate SHA-256 hashes")]
         ], "inspect");
 
         root.append(ui.element(
             "p",
             "fw-archive-muted",
-            "Inspection does not necessarily verify file contents. Plain TAR has no per-file content checksum."
+            fwText("Inspection does not necessarily verify file contents. Plain TAR has no per-file content checksum.")
         ));
 
         source.input.dataset.archiveHandoff = "source";
 
         ui.mountForm(root, {
             fields: [source, mode],
-            submit: "Run Inspection",
+            submit: fwText("Run Inspection"),
 
             request: () => ui.buildRequest("inspect", {
                 source: source.input.value,
@@ -172,12 +173,12 @@
 
                 if (Array.isArray(data.hashes)) {
                     result.append(ui.element(
-                        "h3", "", "SHA-256 hashes"
+                        "h3", "", fwText("SHA-256 hashes")
                     ));
 
                     ui.table(
                         result,
-                        ["Path", "SHA-256"],
+                        [fwText("Path"), "SHA-256"],
                         data.hashes,
                         entry => [entry.name, entry.sha256]
                     );
@@ -187,25 +188,25 @@
     });
 
     ui.registerPanel("xray", root => {
-        const source = ui.pathField("Source archive", {
+        const source = ui.pathField(fwText("Source archive"), {
             picker: "open"
         });
 
         const verify = ui.checkboxField(
-            "Verify archive checksums where supported"
+            fwText("Verify archive checksums where supported")
         );
 
         root.append(ui.element(
             "p",
             "fw-archive-muted",
-            "X-Ray is a heuristic risk analysis, not an antivirus scan. No findings does not guarantee that an archive is safe."
+            fwText("X-Ray is a heuristic risk analysis, not an antivirus scan. No findings does not guarantee that an archive is safe.")
         ));
 
         source.input.dataset.archiveHandoff = "source";
 
         ui.mountForm(root, {
             fields: [source, verify],
-            submit: "Run X-Ray",
+            submit: fwText("Run X-Ray"),
 
             request: () => ui.buildRequest("xray", {
                 source: source.input.value,
@@ -214,12 +215,12 @@
 
             render: (result, data) => {
                 ui.summary(result, [
-                    ["Finding groups", data.finding_groups],
+                    [fwText("Finding groups"), data.finding_groups],
                     [
-                        "Format mismatch",
-                        data.format_mismatch ? "Detected" : "Not detected"
+                        fwText("Format mismatch"),
+                        data.format_mismatch ? fwText("Detected") : fwText("Not detected")
                     ],
-                    ["Integrity", data.archive.integrity]
+                    [fwText("Integrity"), data.archive.integrity]
                 ]);
 
                 for (const finding of data.findings || []) {
@@ -230,7 +231,7 @@
                     const title = ui.element(
                         "h3",
                         "",
-                        `${finding.severity} — ${finding.kind}`
+                        `${fwText(finding.severity)} — ${fwText(finding.kind)}`
                     );
 
                     card.append(
@@ -238,7 +239,7 @@
                         ui.element(
                             "p",
                             "fw-archive-muted",
-                            `${finding.count} affected entries`
+                            fwText("{} affected entries", (finding.count))
                         )
                     );
 
@@ -254,7 +255,7 @@
 
                 if (!data.findings?.length) {
                     result.append(ui.element(
-                        "p", "", "No heuristic findings."
+                        "p", "", fwText("No heuristic findings.")
                     ));
                 }
 

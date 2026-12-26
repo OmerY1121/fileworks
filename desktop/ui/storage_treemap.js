@@ -1,3 +1,4 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
     const MAX_TILES = 256;
@@ -6,11 +7,11 @@
     const bytes = value => typeof value === "string" && /^\d{1,39}$/.test(value);
     const scopeValid = value => value === null || count(value);
     function request(jobId, scope, maxTiles) {
-        if (typeof jobId !== "string" || !jobId || !scopeValid(scope) || !LIMITS.includes(maxTiles)) throw new Error("Invalid treemap request");
+        if (typeof jobId !== "string" || !jobId || !scopeValid(scope) || !LIMITS.includes(maxTiles)) throw new Error(fwText("Invalid treemap request"));
         return { jobId, scope, maxTiles };
     }
     function validateMap(map, scope, limit) {
-        const invalid = () => { throw new Error("Invalid treemap response"); };
+        const invalid = () => { throw new Error(fwText("Invalid treemap response")); };
         if (!map || map.directoryIndex !== scope || typeof map.displayRoot !== "string" || typeof map.complete !== "boolean" || !bytes(map.logicalBytes) || ![map.totalEntries, map.zeroSizeEntries, map.groupedEntries].every(count) || !Array.isArray(map.tiles) || map.tiles.length > limit || !Array.isArray(map.categories) || map.categories.length > 256) invalid();
         let total = 0n, entries = 0, grouped = 0;
         const indices = new Set();
@@ -50,16 +51,16 @@
             if (disposed || phase !== "ready" || busy) return false;
             busy = true;
             const token = ++version, job = id, scope = nextStack.at(-1) ?? null;
-            publish("Loading treemap…", true);
+            publish(fwText("Loading treemap…"), true);
             try {
                 const result = validateMap(await invoke("storage_treemap", request(job, scope, limit)), scope, limit);
                 if (disposed || token !== version || session.snapshot().phase !== "ready" || session.snapshot().jobId !== job) return false;
                 map = result;
                 stack = [...nextStack];
-                publish(result.complete ? "" : "Incomplete scan: the map shows partial results only.");
+                publish(result.complete ? "" : fwText("Incomplete scan: the map shows partial results only."));
                 return true;
             } catch (error) {
-                if (!disposed && token === version) publish(`Treemap unavailable: ${error?.message || error}`);
+                if (!disposed && token === version) publish(fwText("Treemap unavailable: {}", (error?.message || error)));
                 return false;
             } finally {
                 busy = false;
@@ -70,9 +71,9 @@
             if (disposed || (id === state.jobId && phase === state.phase)) return;
             id = state.jobId; phase = state.phase; version++; map = null; stack = []; pending = false;
             if (phase === "ready") {
-                if (busy) { pending = true; publish("Waiting for previous treemap request…", true); }
+                if (busy) { pending = true; publish(fwText("Waiting for previous treemap request…"), true); }
                 else void load([]);
-            } else publish(phase === "idle" ? "Start a directory scan in Disk Analyzer first." : "Wait for the directory scan operation to finish.");
+            } else publish(phase === "idle" ? fwText("Start a directory scan in Disk Analyzer first.") : fwText("Wait for the directory scan operation to finish."));
         }
         const unsubscribe = session.subscribe(sync);
         sync(session.snapshot());
@@ -102,25 +103,25 @@
     function button(text, action) {
         const node = el("button", "", text); node.type = "button"; node.addEventListener("click", action); return node;
     }
-    function tileName(tile) { return tile.kind === "Other" ? `Other (${tile.entryCount} entries)` : tile.name; }
+    function tileName(tile) { return tile.kind === "Other" ? fwText("Other ({} entries)", (tile.entryCount)) : tile.name; }
     function render(body) {
         if (!window.__TAURI__?.core?.invoke) {
-            body.append(el("p", "fw-storage-notice", "Interactive Treemap requires the desktop application. No operation has been started.")); return;
+            body.append(el("p", "fw-storage-notice", fwText("Interactive Treemap requires the desktop application. No operation has been started."))); return;
         }
         const section = el("section", "fw-disk-block");
         const tools = el("div", "fw-disk-actions");
-        const goDisk = button("Open Disk Analyzer", () => globalThis.FileWorksStorageStudio.controller().open("disk"));
-        const back = button("Parent folder", () => nav.back());
-        const root = button("Scan root", () => nav.root());
-        const refresh = button("Refresh map", () => nav.refresh());
+        const goDisk = button(fwText("Open Disk Analyzer"), () => globalThis.FileWorksStorageStudio.controller().open("disk"));
+        const back = button(fwText("Parent folder"), () => nav.back());
+        const root = button(fwText("Scan root"), () => nav.root());
+        const refresh = button(fwText("Refresh map"), () => nav.refresh());
         const select = el("select"); select.id = "fw-treemap-limit";
-        for (const limit of LIMITS) { const option = el("option", "", `${limit} tiles`); option.value = String(limit); select.append(option); }
-        const label = el("label", "", "Tile limit"); label.htmlFor = select.id;
+        for (const limit of LIMITS) { const option = el("option", "", fwText("{} tiles", (limit))); option.value = String(limit); select.append(option); }
+        const label = el("label", "", fwText("Tile limit")); label.htmlFor = select.id;
         select.addEventListener("change", () => nav.setLimit(Number(select.value)));
         tools.append(goDisk, back, root, refresh, label, select);
         const status = el("p", "fw-disk-status"); status.setAttribute("role", "status");
         const content = el("div", "fw-treemap-content");
-        section.append(el("h3", "", "Directory space map"), tools, status, content);
+        section.append(el("h3", "", fwText("Directory space map")), tools, status, content);
         body.append(section);
         const nav = createNavigator((command, args) => window.__TAURI__.core.invoke(command, args), disk.session, state => {
             status.textContent = state.message;
@@ -130,17 +131,17 @@
             content.replaceChildren();
             if (!state.map) return;
             const map = state.map;
-            content.append(el("h4", "fw-disk-path", map.displayRoot), el("p", "", `${disk.formatBytes(map.logicalBytes)} logical size · ${map.totalEntries} direct entries`));
-            if (!map.complete && !state.message.includes("Incomplete")) content.append(el("p", "fw-storage-notice", "Incomplete scan: partial results only."));
-            if (map.zeroSizeEntries) content.append(el("p", "fw-disk-note", `${map.zeroSizeEntries} zero-size entries have no visible area. Use Disk Analyzer to browse them.`));
-            if (map.groupedEntries) content.append(el("p", "fw-disk-note", `${map.groupedEntries} entries are grouped into Other. Increase the tile limit or browse in Disk Analyzer.`));
-            const detail = el("p", "fw-treemap-detail", "Select a file or grouped tile for details. Open a directory to zoom in."); detail.setAttribute("role", "status");
+            content.append(el("h4", "fw-disk-path", map.displayRoot), el("p", "", fwText("{} logical size · {} direct entries", (disk.formatBytes(map.logicalBytes)), (map.totalEntries))));
+            if (!map.complete && !state.message.includes(fwText("Incomplete"))) content.append(el("p", "fw-storage-notice", fwText("Incomplete scan: partial results only.")));
+            if (map.zeroSizeEntries) content.append(el("p", "fw-disk-note", fwText("{} zero-size entries have no visible area. Use Disk Analyzer to browse them.", (map.zeroSizeEntries))));
+            if (map.groupedEntries) content.append(el("p", "fw-disk-note", fwText("{} entries are grouped into Other. Increase the tile limit or browse in Disk Analyzer.", (map.groupedEntries))));
+            const detail = el("p", "fw-treemap-detail", fwText("Select a file or grouped tile for details. Open a directory to zoom in.")); detail.setAttribute("role", "status");
             function activate(tile) {
                 if (state.loading) return;
                 if (tile.kind === "Directory") { void nav.open(tile.directoryIndex); return; }
                 detail.textContent = `${tile.kind === "Other" ? tileName(tile) : tile.displayPath} · ${disk.formatBytes(tile.logicalBytes)} · ${percent(tile.logicalBytes, map.logicalBytes)}${tile.category ? ` · ${tile.category}` : ""}`;
             }
-            if (!map.tiles.length) content.append(el("p", "fw-storage-notice", "No non-zero-size entries to visualize."));
+            if (!map.tiles.length) content.append(el("p", "fw-storage-notice", fwText("No non-zero-size entries to visualize.")));
             else {
                 const chart = svg("svg", { viewBox: "0 0 1000 600", preserveAspectRatio: "none", class: "fw-treemap-chart", "aria-hidden": "true" });
                 const list = el("div", "fw-treemap-list");
@@ -159,17 +160,17 @@
                         group.append(labelBox);
                     }
                     group.addEventListener("click", () => activate(tile)); chart.append(group);
-                    const row = button(`${tile.kind === "Directory" ? "Open folder: " : "Details: "}${tileName(tile)}`, () => activate(tile));
+                    const row = button(`${tile.kind === "Directory" ? fwText("Open folder: ") : fwText("Details: ")}${tileName(tile)}`, () => activate(tile));
                     row.disabled = state.loading;
                     row.append(el("small", "", `${tile.kind} · ${disk.formatBytes(tile.logicalBytes)} · ${percent(tile.logicalBytes, map.logicalBytes)}`)); list.append(row);
                 }
-                content.append(chart, el("p", "fw-disk-note", "Blue: folders · Green: files · Gray: grouped entries. Area represents logical size, not physical space reclaimed."), detail, el("h4", "", "Map entries"), list);
+                content.append(chart, el("p", "fw-disk-note", fwText("Blue: folders · Green: files · Gray: grouped entries. Area represents logical size, not physical space reclaimed.")), detail, el("h4", "", fwText("Map entries")), list);
             }
             const categories = el("div", "fw-disk-list");
             for (const item of map.categories.filter(item => BigInt(item.fileCount) > 0n)) {
-                const row = el("div", "fw-disk-row"); row.append(el("span", "", item.category), el("span", "", `${item.fileCount} files · ${disk.formatBytes(item.logicalBytes)} · ${percent(item.logicalBytes, map.logicalBytes)}`)); categories.append(row);
+                const row = el("div", "fw-disk-row"); row.append(el("span", "", item.category), el("span", "", fwText("{} files · {} · {}", (item.fileCount), (disk.formatBytes(item.logicalBytes)), (percent(item.logicalBytes, map.logicalBytes))))); categories.append(row);
             }
-            if (categories.childElementCount) content.append(el("h4", "", "Category distribution (including descendants)"), categories);
+            if (categories.childElementCount) content.append(el("h4", "", fwText("Category distribution (including descendants)")), categories);
         });
         return () => nav.dispose();
     }

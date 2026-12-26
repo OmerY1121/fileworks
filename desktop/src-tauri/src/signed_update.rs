@@ -103,8 +103,22 @@ mod updater {
             .try_lock()
             .map_err(|_| "An update request is already active")?;
         PENDING.lock().map_err(message)?.1 = None;
-        let manifest = pick(app, "Select a signed FileWorks update manifest", "json")?;
-        let source = pick(app, "Select the matching FileWorks installer", "exe")?;
+        let manifest = pick(
+            app,
+            crate::localize(
+                "Select a signed FileWorks update manifest",
+                "İmzalı FileWorks güncelleme bildirimini seçin",
+            ),
+            "json",
+        )?;
+        let source = pick(
+            app,
+            crate::localize(
+                "Select the matching FileWorks installer",
+                "Eşleşen FileWorks yükleyicisini seçin",
+            ),
+            "exe",
+        )?;
         let data = app.path().app_local_data_dir().map_err(message)?;
         crate::protected_data::protect(&data, &manifest).map_err(message)?;
         crate::protected_data::protect(&data, &source).map_err(message)?;

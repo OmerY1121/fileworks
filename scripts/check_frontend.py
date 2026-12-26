@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "desktop/ui"
 
 SCRIPT_ORDER = [
+    "tr.js",
+    "i18n.js",
     "icons.js",
     "fileflow.js",
     "delivery_guard.js",

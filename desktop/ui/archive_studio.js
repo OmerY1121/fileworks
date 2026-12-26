@@ -1,53 +1,54 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
     const operations = [
         {
             id: "create",
-            title: "Create Archive",
-            description: "Compress files and folders.",
+            title: fwText("Create Archive"),
+            description: fwText("Compress files and folders."),
             symbol: "archive"
         },
         {
             id: "extract",
-            title: "Extract Archive",
-            description: "Extract archive contents safely.",
+            title: fwText("Extract Archive"),
+            description: fwText("Extract archive contents safely."),
             symbol: "folder"
         },
         {
             id: "inspect",
-            title: "Archive Inspector",
-            description: "Explore files, sizes and integrity.",
+            title: fwText("Archive Inspector"),
+            description: fwText("Explore files, sizes and integrity."),
             symbol: "file"
         },
         {
             id: "xray",
-            title: "Archive X-Ray",
-            description: "Analyze potential archive risks.",
+            title: fwText("Archive X-Ray"),
+            description: fwText("Analyze potential archive risks."),
             symbol: "recovery"
         },
         {
             id: "diff",
-            title: "Archive Diff",
-            description: "Compare archives and file contents.",
+            title: fwText("Archive Diff"),
+            description: fwText("Compare archives and file contents."),
             symbol: "files"
         },
         {
             id: "verified",
-            title: "Verified Archive",
-            description: "Create and verify SHA-256 manifests.",
+            title: fwText("Verified Archive"),
+            description: fwText("Create and verify SHA-256 manifests."),
             symbol: "hash"
         },
         {
             id: "simulate",
-            title: "Extraction Simulator",
-            description: "Preview extraction without writing files.",
+            title: fwText("Extraction Simulator"),
+            description: fwText("Preview extraction without writing files."),
             symbol: "flow"
         },
         {
             id: "advise",
-            title: "Compression Advisor",
-            description: "Find suitable compression settings.",
+            title: fwText("Compression Advisor"),
+            description: fwText("Find suitable compression settings."),
             symbol: "storage"
         }
     ];
@@ -81,11 +82,11 @@
 
     function registerPanel(id, renderer) {
         if (!operations.some(operation => operation.id === id)) {
-            throw new Error("Unknown archive panel");
+            throw new Error(fwText("Unknown archive panel"));
         }
 
         if (typeof renderer !== "function") {
-            throw new TypeError("Invalid panel renderer");
+            throw new TypeError(fwText("Invalid panel renderer"));
         }
 
         panels.set(id, renderer);
@@ -93,7 +94,7 @@
 
     function mount(root) {
         if (!(root instanceof HTMLElement)) {
-            throw new TypeError("Invalid Archive Studio root");
+            throw new TypeError(fwText("Invalid Archive Studio root"));
         }
 
         const shell = element("section", "fw-archive-studio");
@@ -105,7 +106,7 @@
 
         navigation.setAttribute(
             "aria-label",
-            "Archive Studio operations"
+            fwText("Archive Studio operations")
         );
 
         const content = element(
@@ -114,12 +115,12 @@
         );
         const advanced = element("details", "fw-archive-advanced");
         const advancedControls = element("div", "fw-archive-advanced-actions");
-        advanced.append(element("summary", "", "Advanced tools"), advancedControls);
+        advanced.append(element("summary", "", fwText("Advanced tools")), advancedControls);
 
         const footer = element(
             "footer",
             "fw-archive-footer",
-            "Local processing · ZIP · TAR · TAR.GZ · GZIP"
+            fwText("Local processing · ZIP · TAR · TAR.GZ · GZIP")
         );
 
         let active = null;
@@ -212,7 +213,7 @@
 
             const back = button(
                 "fw-archive-back",
-                "← Overview",
+                fwText("← Overview"),
                 showHome
             );
 
@@ -239,7 +240,7 @@
                     element(
                         "p",
                         "fw-archive-placeholder",
-                        "This operation panel is under development."
+                        fwText("This operation panel is under development.")
                     )
                 );
             }
@@ -249,7 +250,7 @@
 
         const overview = button(
             "fw-archive-nav-button",
-            "Overview",
+            fwText("Overview"),
             showHome
         );
 

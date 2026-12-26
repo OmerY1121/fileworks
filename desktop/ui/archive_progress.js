@@ -1,3 +1,4 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
@@ -62,7 +63,7 @@
 
         function start(id, operation) {
             if (current?.running) {
-                throw new Error("An archive operation is already monitored.");
+                throw new Error(fwText("An archive operation is already monitored."));
             }
 
             const job = {
@@ -99,7 +100,7 @@
             };
 
             job.cancelPending = false;
-            job.notice = error ? String(error.message || error) : "";
+            job.notice = error ? fwText(String(error.message || error)) : "";
 
             emit(job);
         }
@@ -130,13 +131,13 @@
 
                 if (!job.cancelAccepted) {
                     job.notice =
-                        "Cancellation was not accepted. You may retry.";
+                        fwText("Cancellation was not accepted. You may retry.");
                 }
 
                 return job.cancelAccepted;
             } catch (error) {
                 if (current === job && job.running) {
-                    job.notice = String(error.message || error);
+                    job.notice = fwText(String(error.message || error));
                 }
 
                 return false;
@@ -178,7 +179,7 @@
 
         panel.hidden = true;
 
-        const title = ui.element("h3", "", "Archive operation");
+        const title = ui.element("h3", "", fwText("Archive operation"));
 
         const status = ui.element(
             "p", "fw-archive-progress-status"
@@ -192,7 +193,7 @@
         );
 
         bar.max = 100;
-        bar.setAttribute("aria-label", "Archive operation progress");
+        bar.setAttribute("aria-label", fwText("Archive operation progress"));
 
         const details = ui.element(
             "div", "fw-archive-progress-details"
@@ -203,7 +204,7 @@
         );
 
         const cancel = ui.button(
-            "Cancel operation",
+            fwText("Cancel operation"),
             () => monitor.cancel()
         );
 
@@ -219,17 +220,17 @@
         );
 
         const labels = {
-            create: "Creating archive",
-            extract: "Extracting archive",
-            inspect: "Inspecting archive",
-            verify: "Verifying archive",
-            hash: "Calculating SHA-256",
-            diff: "Comparing archives",
-            xray: "Analyzing archive risks",
-            manifest_create: "Creating manifest",
-            manifest_verify: "Verifying manifest",
-            simulate: "Simulating extraction",
-            advise: "Analyzing compression"
+            create: fwText("Creating archive"),
+            extract: fwText("Extracting archive"),
+            inspect: fwText("Inspecting archive"),
+            verify: fwText("Verifying archive"),
+            hash: fwText("Calculating SHA-256"),
+            diff: fwText("Comparing archives"),
+            xray: fwText("Analyzing archive risks"),
+            manifest_create: fwText("Creating manifest"),
+            manifest_verify: fwText("Verifying manifest"),
+            simulate: fwText("Simulating extraction"),
+            advise: fwText("Analyzing compression")
         };
 
         function render(job) {
@@ -239,33 +240,33 @@
             panel.hidden = false;
 
             title.textContent =
-                labels[job.operation] || "Archive operation";
+                labels[job.operation] || fwText("Archive operation");
 
             let statusText;
 
             if (state === "completed") {
-                statusText = "Completed";
+                statusText = fwText("Completed");
             } else if (state === "cancelled") {
-                statusText = "Cancelled";
+                statusText = fwText("Cancelled");
             } else if (state === "failed") {
-                statusText = "Failed";
+                statusText = fwText("Failed");
             } else if (
                 job.cancelAccepted
                 || progress.cancellation_requested
             ) {
-                statusText = "Cancellation requested...";
+                statusText = fwText("Cancellation requested...");
             } else if (job.cancelPending) {
-                statusText = "Sending cancellation request...";
+                statusText = fwText("Sending cancellation request...");
             } else {
                 statusText = state === "running"
                     && progress.total_bytes > 0
                     && progress.processed_bytes >= progress.total_bytes
-                    ? "Finalizing..."
+                    ? fwText("Finalizing...")
                     : state === "queued"
-                    ? "Waiting in operation queue..."
+                    ? fwText("Waiting in operation queue...")
                     : state === "pending"
-                        ? "Preparing..."
-                        : "Running...";
+                        ? fwText("Preparing...")
+                        : fwText("Running...");
             }
 
             if (status.textContent !== statusText) {
@@ -312,13 +313,13 @@
             details.replaceChildren();
 
             ui.summary(details, [
-                ["Progress", percentage],
-                ["Processed", `${processed} / ${total}`],
-                ["Entries", `${entries} / ${totalEntries}`],
-                ["Speed", speed],
-                ["Elapsed", formatDuration(progress.elapsed_seconds)],
+                [fwText("Progress"), percentage],
+                [fwText("Processed"), `${processed} / ${total}`],
+                [fwText("Entries"), `${entries} / ${totalEntries}`],
+                [fwText("Speed"), speed],
+                [fwText("Elapsed"), formatDuration(progress.elapsed_seconds)],
                 [
-                    "Estimated remaining",
+                    fwText("Estimated remaining"),
                     job.running
                         ? formatDuration(progress.remaining_seconds)
                         : "—"

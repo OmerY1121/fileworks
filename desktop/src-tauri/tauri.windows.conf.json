@@ -18,8 +18,10 @@
         "installMode": "currentUser",
         "installerHooks": "windows/delivery-hooks.nsh",
         "installerIcon": "icons/icon.ico",
+        "displayLanguageSelector": true,
         "languages": [
-          "English"
+          "English",
+          "Turkish"
         ]
       },
       "webviewInstallMode": {

@@ -12,7 +12,7 @@ FileWorks dosyaları yerel olarak düzenler, klasörleri karşılaştırır ve t
 4. Güncellemek için Settings → Signed updates → Pre-release → Check for updates yolunu izleyin. Doğrulama başarısızsa mevcut kurulumu koruyun. Uygulama açılmazsa aynı sürümün doğrulanmış yükleyicisiyle tekrar kurun. .fw.sig dosyasını silmeyin.
 5. Kaldırmak için Windows Ayarları → Uygulamalar → FileWorks → Kaldır yolunu izleyin. Bekleyen işleri önce tamamlayın.
 
-**Sık sorulanlar** Ana ekran İngilizcedir. Üyelik ve koşullar Türkçe de sunulur. Bazı Windows işlemleri doğrulama tamamlanana kadar kısıtlı olabilir. Geri bildirimler herkese açıktır. Dosya, dizin yolu, log, kişisel bilgi veya lisans kodu paylaşmayın. Özel destek ve güvenlik bildirimleri için fileworks.support@gmail.com adresini kullanın.
+**Sık sorulanlar** Kurulumda Türkçe veya İngilizce seçin. Uygulama dilini Ayarlar → Dil bölümünden değiştirip yeniden başlatın. Bazı Windows işlemleri doğrulama tamamlanana kadar kısıtlı olabilir. Geri bildirimler herkese açıktır. Dosya, dizin yolu, log, kişisel bilgi veya lisans kodu paylaşmayın. Özel destek ve güvenlik bildirimleri için fileworks.support@gmail.com adresini kullanın.
 
 ```powershell
 Get-FileHash .\FileWorks-setup.exe -Algorithm SHA256
@@ -28,4 +28,4 @@ FileWorks organizes files locally, compares folders and prepares delivery packag
 4. In Settings → Signed updates choose Pre-release and Check for updates. If verification fails, keep your current installation. If startup fails, reinstall from the verified installer for the same version. Keep the .fw.sig file beside the application.
 5. Finish pending jobs before uninstalling via Windows Settings → Apps → FileWorks → Uninstall.
 
-**FAQ and limitations** The main interface is English. Membership and terms also support Turkish. Some native actions may be restricted pending validation. Issues are public. Omit files, paths, logs, personal details and licence codes. For private support or security reports email fileworks.support@gmail.com.
+**FAQ and limitations** Select English or Turkish at setup. Change the app language in Settings → Language and restart. Some native actions may be restricted pending validation. Issues are public. Omit files, paths, logs, personal details and licence codes. For private support or security reports email fileworks.support@gmail.com.

@@ -270,7 +270,7 @@ test("integrates with existing application navigation", () => {
 
     assert.ok(
         app.includes(
-            '["archive-studio", "Archive Studio"'
+            '["archive-studio", fwText("Archive Studio")'
         )
     );
 

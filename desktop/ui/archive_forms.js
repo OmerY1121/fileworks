@@ -1,3 +1,4 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
@@ -26,11 +27,11 @@
 
     function requiredPath(value, label) {
         if (typeof value !== "string" || !value.trim()) {
-            throw new Error(`${label} is required.`);
+            throw new Error(fwText("{} is required.", (label)));
         }
 
         if (value.includes("\0")) {
-            throw new Error(`Invalid ${label}.`);
+            throw new Error(fwText("Invalid {}.", (label)));
         }
 
         return value;
@@ -44,10 +45,10 @@
         const unique = [...new Set(paths)];
 
         if (!unique.length) {
-            throw new Error("Select at least one source.");
+            throw new Error(fwText("Select at least one source."));
         }
 
-        return unique.map(path => requiredPath(path, "Source"));
+        return unique.map(path => requiredPath(path, fwText("Source")));
     }
 
     function buildRequest(operation, values) {
@@ -59,22 +60,22 @@
                 const levels = ["store", "fast", "balanced", "maximum"];
 
                 if (!formats.includes(values.format)) {
-                    throw new Error("Invalid archive format.");
+                    throw new Error(fwText("Invalid archive format."));
                 }
 
                 if (!levels.includes(values.compression)) {
-                    throw new Error("Invalid compression level.");
+                    throw new Error(fwText("Invalid compression level."));
                 }
 
                 if (values.format === "gzip" && sources.length !== 1) {
-                    throw new Error("GZIP requires one source file.");
+                    throw new Error(fwText("GZIP requires one source file."));
                 }
 
                 return {
                     operation,
                     sources,
                     destination: requiredPath(
-                        values.destination, "Destination"
+                        values.destination, fwText("Destination")
                     ),
                     format: values.format,
                     compression: values.format === "tar"
@@ -86,9 +87,9 @@
             case "extract":
                 return {
                     operation,
-                    source: requiredPath(values.source, "Archive"),
+                    source: requiredPath(values.source, fwText("Archive")),
                     destination: requiredPath(
-                        values.destination, "Destination"
+                        values.destination, fwText("Destination")
                     )
                 };
 
@@ -96,19 +97,19 @@
                 const mode = values.mode ?? "inspect";
 
                 if (!["inspect", "verify", "hash"].includes(mode)) {
-                    throw new Error("Invalid inspection mode.");
+                    throw new Error(fwText("Invalid inspection mode."));
                 }
 
                 return {
                     operation: mode,
-                    source: requiredPath(values.source, "Archive")
+                    source: requiredPath(values.source, fwText("Archive"))
                 };
             }
 
             case "xray":
                 return {
                     operation,
-                    source: requiredPath(values.source, "Archive"),
+                    source: requiredPath(values.source, fwText("Archive")),
                     verify: values.verify === true
                 };
 
@@ -116,33 +117,33 @@
             case "diff":
                 return {
                     operation,
-                    left: requiredPath(values.left, "Left archive"),
-                    right: requiredPath(values.right, "Right archive"),
+                    left: requiredPath(values.left, fwText("Left archive")),
+                    right: requiredPath(values.right, fwText("Right archive")),
                     deep: values.deep === true
                 };
 
             case "manifest_create":
                 return {
                     operation,
-                    source: requiredPath(values.source, "Archive"),
+                    source: requiredPath(values.source, fwText("Archive")),
                     destination: values.destination?.trim()
-                        ? requiredPath(values.destination, "Destination")
+                        ? requiredPath(values.destination, fwText("Destination"))
                         : null
                 };
 
             case "manifest_verify":
                 return {
                     operation,
-                    source: requiredPath(values.source, "Archive"),
-                    manifest: requiredPath(values.manifest, "Manifest")
+                    source: requiredPath(values.source, fwText("Archive")),
+                    manifest: requiredPath(values.manifest, fwText("Manifest"))
                 };
 
             case "simulate":
                 return {
                     operation,
-                    source: requiredPath(values.source, "Archive"),
+                    source: requiredPath(values.source, fwText("Archive")),
                     destination: requiredPath(
-                        values.destination, "Destination"
+                        values.destination, fwText("Destination")
                     )
                 };
 
@@ -155,7 +156,7 @@
                 ];
 
                 if (!goals.includes(values.goal)) {
-                    throw new Error("Invalid compression goal.");
+                    throw new Error(fwText("Invalid compression goal."));
                 }
 
                 return {
@@ -166,7 +167,7 @@
             }
 
             default:
-                throw new Error("Unknown archive operation.");
+                throw new Error(fwText("Unknown archive operation."));
         }
     }
 
@@ -177,13 +178,13 @@
             return core.invoke(command, args);
         }
 
-        throw new Error("FileWorks desktop backend is unavailable.");
+        throw new Error(fwText("FileWorks desktop backend is unavailable."));
     }
 
     async function execute(request) {
         if (activeJob !== null) {
             throw new Error(
-                "Another Archive Studio operation is running."
+                fwText("Another Archive Studio operation is running.")
             );
         }
 
@@ -202,7 +203,7 @@
             if (!queue
                 && typeof document !== "undefined"
                 && document.getElementById?.("queue-list")) {
-                throw new Error("Archive operation queue is unavailable.");
+                throw new Error(fwText("Archive operation queue is unavailable."));
             }
 
             const response = queue
@@ -213,20 +214,20 @@
                 );
 
             if (!response || response.job_id !== jobId) {
-                throw new Error("Invalid archive backend response.");
+                throw new Error(fwText("Invalid archive backend response."));
             }
 
             finalProgress = response.progress || null;
 
             if (response.ok !== true) {
                 if (finalProgress?.status === "cancelled") {
-                    throw new Error("Operation cancelled.");
+                    throw new Error(fwText("Operation cancelled."));
                 }
 
-                const error = response.error || "Archive operation failed.";
+                const error = response.error || fwText("Archive operation failed.");
 
                 throw new Error(response.history_warning
-                    ? `${error}\\nHistory warning: ${response.history_warning}`
+                    ? fwText("{}\\nHistory warning: {}", (error), (response.history_warning))
                     : error
                 );
             }
@@ -282,7 +283,7 @@
                 : [selection];
 
             if (!paths.every(path => typeof path === "string")) {
-                throw new Error("Invalid file selection.");
+                throw new Error(fwText("Invalid file selection."));
             }
 
             if (options.multiple) {
@@ -327,13 +328,13 @@
                 });
                 control.className += " path-picker";
                 control.disabled = !available;
-                if (!available) control.title = "Available in the desktop application.";
+                if (!available) control.title = fwText("Available in the desktop application.");
                 pickerControls.push({ node: control, available });
                 controls.append(control);
             }
 
             if (options.picker === "save") {
-                pickerButton("Browse", dialog?.save, () => dialog.save({
+                pickerButton(fwText("Browse"), dialog?.save, () => dialog.save({
                     title: label,
                     ...(input.value ? { defaultPath: input.value } : {})
                 }));
@@ -341,7 +342,7 @@
 
             if (options.picker === "open") {
                 pickerButton(
-                    options.multiple ? "Add files" : "Browse",
+                    options.multiple ? fwText("Add files") : fwText("Browse"),
                     dialog?.open,
                     () => dialog.open({
                         title: label,
@@ -351,7 +352,7 @@
                 );
 
                 if (options.multiple) {
-                    pickerButton("Add folder", dialog?.open, () => dialog.open({
+                    pickerButton(fwText("Add folder"), dialog?.open, () => dialog.open({
                         title: label,
                         multiple: false,
                         directory: true
@@ -361,17 +362,17 @@
 
 
             if (options.picker === "destination") {
-                pickerButton("Choose parent folder", dialog?.open,
+                pickerButton(fwText("Choose parent folder"), dialog?.open,
                     () => dialog.open({ multiple: false, directory: true, title: label }),
                     selected => {
                         if (selected === null) return;
                         if (typeof selected !== "string" || !selected) {
-                            throw new Error("Invalid folder selection.");
+                            throw new Error(fwText("Invalid folder selection."));
                         }
                         const separator = /^[A-Za-z]:[\\/]|^\\\\/.test(selected) ? "\\" : "/";
                         input.value = selected.endsWith(separator) ? selected : selected + separator;
                         input.focus();
-                        pickerError.textContent = "Enter a new output name after the selected path.";
+                        pickerError.textContent = fwText("Enter a new output name after the selected path.");
                     });
             }
 
@@ -472,12 +473,12 @@
 
         let page = 0;
 
-        const previous = button("Previous", () => {
+        const previous = button(fwText("Previous"), () => {
             page--;
             render();
         });
 
-        const next = button("Next", () => {
+        const next = button(fwText("Next"), () => {
             page++;
             render();
         });
@@ -502,8 +503,8 @@
             next.disabled = end >= rows.length;
 
             status.textContent = rows.length
-                ? `${start + 1}–${end} of ${rows.length}`
-                : "No entries";
+                ? fwText("{}–{} of {}", (start + 1), (end), (rows.length))
+                : fwText("No entries");
         }
 
         grid.append(head, body);
@@ -545,7 +546,7 @@
 
             submit.disabled = true;
             result.replaceChildren();
-            message.textContent = "Running...";
+            message.textContent = fwText("Running...");
 
             try {
                 const request = config.request();
@@ -554,10 +555,10 @@
                 config.render(result, data);
 
                 message.textContent = data.history_warning
-                    ? `Operation completed. History warning: ${data.history_warning}`
-                    : "Operation completed.";
+                    ? fwText("Operation completed. History warning: {}", (data.history_warning))
+                    : fwText("Operation completed.");
             } catch (error) {
-                message.textContent = String(error.message || error);
+                message.textContent = fwText(String(error.message || error));
             } finally {
                 submit.disabled = false;
             }

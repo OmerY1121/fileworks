@@ -10,7 +10,7 @@ function bindTool(formId, resultId, callback) {
     if (!explorerInvoke) {
         submit.disabled = true;
         result.textContent =
-            "Available in the desktop application.";
+            fwText("Available in the desktop application.");
     }
 
     form.addEventListener("submit", async event => {
@@ -19,12 +19,12 @@ function bindTool(formId, resultId, callback) {
         if (!explorerInvoke || submit.disabled) return;
 
         submit.disabled = true;
-        result.textContent = "Processing...";
+        result.textContent = fwText("Processing...");
 
         try {
             await callback(result);
         } catch (error) {
-            result.textContent = `Error: ${error}`;
+            result.textContent = fwText("Error: {}", fwText(String(error)));
         } finally {
             submit.disabled = false;
         }
@@ -49,8 +49,8 @@ bindTool("hash-form", "hash-result", async result => {
 
     if (response.matches_expected !== null) {
         result.textContent += response.matches_expected
-            ? "\n\nVerification: MATCH"
-            : "\n\nVerification: MISMATCH";
+            ? fwText("\n\nVerification: MATCH")
+            : fwText("\n\nVerification: MISMATCH");
     }
 
     byId("copy-hash").disabled = false;
@@ -66,8 +66,8 @@ bindTool("compare-form", "compare-result", async result => {
     );
 
     result.textContent = identical
-        ? "IDENTICAL\nThe files have identical contents."
-        : "DIFFERENT\nThe file contents do not match.";
+        ? fwText("IDENTICAL\nThe files have identical contents.")
+        : fwText("DIFFERENT\nThe file contents do not match.");
 });
 
 bindTool("duplicates-form", "duplicates-result", async result => {
@@ -82,15 +82,15 @@ bindTool("duplicates-form", "duplicates-result", async result => {
     );
 
     result.textContent = [
-        `Scanned files: ${response.scanned_files}`,
-        `Duplicate groups: ${response.groups.length}`,
-        `Redundant files: ${response.redundant_files}`,
-        `Logical redundant space: ${response.redundant_bytes} bytes`,
-        `Scan errors: ${response.errors}`,
+        fwText("Scanned files: {}", (response.scanned_files)),
+        fwText("Duplicate groups: {}", (response.groups.length)),
+        fwText("Redundant files: {}", (response.redundant_files)),
+        fwText("Logical redundant space: {} bytes", (response.redundant_bytes)),
+        fwText("Scan errors: {}", (response.errors)),
         response.errors
-            ? "Warning: scan results may be incomplete."
+            ? fwText("Warning: scan results may be incomplete.")
             : "",
-        "No files were deleted."
+        fwText("No files were deleted.")
     ].filter(Boolean).join("\n");
 
     for (const [index, group] of response.groups.entries()) {
@@ -99,14 +99,14 @@ bindTool("duplicates-form", "duplicates-result", async result => {
 
         const title = document.createElement("h3");
         title.textContent =
-            `Group ${index + 1} · ${group.paths.length} files`;
+            fwText("Group {} · {} files", (index + 1), (group.paths.length));
 
         card.append(title);
 
         const details = document.createElement("pre");
 
         details.textContent =
-            `Size: ${group.size} bytes\nHash: ${group.hash}`;
+            fwText("Size: {} bytes\nHash: {}", (group.size), (group.hash));
 
         card.append(details);
 
@@ -128,7 +128,7 @@ document.querySelectorAll("[data-use-selection]")
             const selected = activeExplorerPanel?.selected;
 
             if (!selected?.path || selected.kind !== "file") {
-                window.alert("Select a file in File Explorer first.");
+                window.alert(fwText("Select a file in File Explorer first."));
                 return;
             }
 
@@ -153,14 +153,14 @@ byId("copy-hash").addEventListener("click", async () => {
     try {
         await navigator.clipboard.writeText(lastCalculatedHash);
 
-        byId("copy-hash").textContent = "Copied";
+        byId("copy-hash").textContent = fwText("Copied");
 
         setTimeout(() => {
-            byId("copy-hash").textContent = "Copy hash";
+            byId("copy-hash").textContent = fwText("Copy hash");
         }, 1500);
     } catch {
         window.alert(
-            "Clipboard unavailable. Select and copy the hash manually."
+            fwText("Clipboard unavailable. Select and copy the hash manually.")
         );
     }
 });

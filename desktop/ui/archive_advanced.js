@@ -1,3 +1,4 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
@@ -12,7 +13,7 @@
         root, headers, rows, renderRow, filters, initial
     ) {
         const filter = ui.selectField(
-            "Show entries",
+            fwText("Show entries"),
             filters.map(item => [item[0], item[1]]),
             initial
         );
@@ -64,23 +65,23 @@
 
     // Archive Diff
     ui.registerPanel("diff", root => {
-        const left = ui.pathField("Left archive", {
+        const left = ui.pathField(fwText("Left archive"), {
             picker: "open"
         });
 
-        const right = ui.pathField("Right archive", {
+        const right = ui.pathField(fwText("Right archive"), {
             picker: "open"
         });
 
-        const mode = ui.selectField("Comparison mode", [
-            ["quick", "Quick — metadata and available CRC32"],
-            ["deep", "Deep — SHA-256 file contents"]
+        const mode = ui.selectField(fwText("Comparison mode"), [
+            ["quick", fwText("Quick — metadata and available CRC32")],
+            ["deep", fwText("Deep — SHA-256 file contents")]
         ], "quick");
 
         note(
             root,
-            "Quick comparison does not prove content equality. " +
-            "Deep comparison reads every file in both archives."
+            fwText("Quick comparison does not prove content equality. ") +
+            fwText("Deep comparison reads every file in both archives.")
         );
 
         left.input.dataset.archiveHandoff = "left";
@@ -88,7 +89,7 @@
 
         ui.mountForm(root, {
             fields: [left, right, mode],
-            submit: "Compare Archives",
+            submit: fwText("Compare Archives"),
 
             request: () => ui.buildRequest("diff", {
                 left: left.input.value,
@@ -100,11 +101,11 @@
                 let message;
 
                 if (data.has_differences) {
-                    message = "Archive differences detected.";
+                    message = fwText("Archive differences detected.");
                 } else if (data.deep) {
-                    message = "Compared paths and file contents match.";
+                    message = fwText("Compared paths and file contents match.");
                 } else {
-                    message = "No known differences. Content equality is unproven.";
+                    message = fwText("No known differences. Content equality is unproven.");
                 }
 
                 outcome(
@@ -114,51 +115,51 @@
                 );
 
                 ui.summary(result, [
-                    ["Mode", data.deep ? "Deep" : "Quick"],
-                    ["Left format", data.left_format],
-                    ["Right format", data.right_format],
-                    ["Added", data.added],
-                    ["Removed", data.removed],
-                    ["Changed", data.changed],
-                    ["Metadata matches", data.metadata_matches],
-                    ["Content matches", data.content_matches],
-                    ["Unverified", data.unverified],
-                    ["Left size", ui.bytes(data.left_bytes)],
-                    ["Right size", ui.bytes(data.right_bytes)],
-                    ["Size delta", `${data.size_delta} B`],
-                    ["Left integrity", data.left_integrity],
-                    ["Right integrity", data.right_integrity]
+                    [fwText("Mode"), data.deep ? fwText("Deep") : fwText("Quick")],
+                    [fwText("Left format"), data.left_format],
+                    [fwText("Right format"), data.right_format],
+                    [fwText("Added"), data.added],
+                    [fwText("Removed"), data.removed],
+                    [fwText("Changed"), data.changed],
+                    [fwText("Metadata matches"), data.metadata_matches],
+                    [fwText("Content matches"), data.content_matches],
+                    [fwText("Unverified"), data.unverified],
+                    [fwText("Left size"), ui.bytes(data.left_bytes)],
+                    [fwText("Right size"), ui.bytes(data.right_bytes)],
+                    [fwText("Size delta"), `${data.size_delta} B`],
+                    [fwText("Left integrity"), data.left_integrity],
+                    [fwText("Right integrity"), data.right_integrity]
                 ]);
 
                 filteredTable(
                     result,
-                    ["Path", "Status", "Left size", "Right size"],
+                    [fwText("Path"), fwText("Status"), fwText("Left size"), fwText("Right size")],
                     data.entries || [],
                     entry => [
                         entry.name,
-                        entry.kind,
+                        fwText(entry.kind),
                         ui.bytes(entry.left?.bytes),
                         ui.bytes(entry.right?.bytes)
                     ],
                     [
-                        ["all", "All entries", () => true],
+                        ["all", fwText("All entries"), () => true],
 
                         [
                             "differences",
-                            "Differences only",
+                            fwText("Differences only"),
                             entry => !diffMatches.has(entry.kind)
                                 && entry.kind !== "SameSizeUnverified"
                         ],
 
                         [
                             "matches",
-                            "Matching entries",
+                            fwText("Matching entries"),
                             entry => diffMatches.has(entry.kind)
                         ],
 
                         [
                             "unverified",
-                            "Unverified entries",
+                            fwText("Unverified entries"),
                             entry => entry.kind === "SameSizeUnverified"
                         ]
                     ],
@@ -172,8 +173,8 @@
     ui.registerPanel("verified", root => {
         note(
             root,
-            "SHA-256 manifests verify recorded file contents. " +
-            "They do not authenticate the author or prove that files are safe."
+            fwText("SHA-256 manifests verify recorded file contents. ") +
+            fwText("They do not authenticate the author or prove that files are safe.")
         );
 
         const createSection = ui.element(
@@ -181,18 +182,18 @@
         );
 
         createSection.append(
-            ui.element("h3", "", "Create Manifest")
+            ui.element("h3", "", fwText("Create Manifest"))
         );
 
-        const source = ui.pathField("Source archive", {
+        const source = ui.pathField(fwText("Source archive"), {
             picker: "open"
         });
 
         const destination = ui.pathField(
-            "Manifest destination (optional)",
+            fwText("Manifest destination (optional)"),
             {
                 picker: "save",
-                placeholder: "Leave empty for automatic filename"
+                placeholder: fwText("Leave empty for automatic filename")
             }
         );
 
@@ -201,7 +202,7 @@
 
         ui.mountForm(createSection, {
             fields: [source, destination],
-            submit: "Create Manifest",
+            submit: fwText("Create Manifest"),
 
             request: () => ui.buildRequest("manifest_create", {
                 source: source.input.value,
@@ -209,18 +210,18 @@
             }),
 
             render: (result, data) => {
-                outcome(result, "Manifest created.", true);
+                outcome(result, fwText("Manifest created."), true);
 
                 ui.summary(result, [
-                    ["Destination", data.destination],
-                    ["Entries", data.entries],
-                    ["Algorithm", data.algorithm],
-                    ["Manifest size", ui.bytes(data.manifest_bytes)]
+                    [fwText("Destination"), data.destination],
+                    [fwText("Entries"), data.entries],
+                    [fwText("Algorithm"), data.algorithm],
+                    [fwText("Manifest size"), ui.bytes(data.manifest_bytes)]
                 ]);
 
                 note(
                     result,
-                    "Keep the manifest in a trusted location."
+                    fwText("Keep the manifest in a trusted location.")
                 );
             }
         });
@@ -230,20 +231,20 @@
         );
 
         verifySection.append(
-            ui.element("h3", "", "Verify Archive")
+            ui.element("h3", "", fwText("Verify Archive"))
         );
 
-        const verifySource = ui.pathField("Source archive", {
+        const verifySource = ui.pathField(fwText("Source archive"), {
             picker: "open"
         });
 
-        const manifest = ui.pathField("Verification manifest", {
+        const manifest = ui.pathField(fwText("Verification manifest"), {
             picker: "open"
         });
 
         ui.mountForm(verifySection, {
             fields: [verifySource, manifest],
-            submit: "Verify Archive",
+            submit: fwText("Verify Archive"),
 
             request: () => ui.buildRequest("manifest_verify", {
                 source: verifySource.input.value,
@@ -254,52 +255,52 @@
                 outcome(
                     result,
                     data.verified
-                        ? "Archive matches the manifest."
-                        : "Verification differences detected.",
+                        ? fwText("Archive matches the manifest.")
+                        : fwText("Verification differences detected."),
                     data.verified
                 );
 
                 const counts = data.counts;
 
                 ui.summary(result, [
-                    ["Verified", counts.verified],
-                    ["Modified", counts.modified],
-                    ["Missing", counts.missing],
-                    ["Unexpected", counts.unexpected],
-                    ["Type changed", counts.type_changed],
-                    ["Size changed", counts.size_changed],
-                    ["Expected format", data.expected_format],
-                    ["Actual format", data.actual_format],
-                    ["Expected size", ui.bytes(data.expected_bytes)],
-                    ["Actual size", ui.bytes(data.actual_bytes)],
+                    [fwText("Verified"), counts.verified],
+                    [fwText("Modified"), counts.modified],
+                    [fwText("Missing"), counts.missing],
+                    [fwText("Unexpected"), counts.unexpected],
+                    [fwText("Type changed"), counts.type_changed],
+                    [fwText("Size changed"), counts.size_changed],
+                    [fwText("Expected format"), data.expected_format],
+                    [fwText("Actual format"), data.actual_format],
+                    [fwText("Expected size"), ui.bytes(data.expected_bytes)],
+                    [fwText("Actual size"), ui.bytes(data.actual_bytes)],
                     [
-                        "Format changed",
-                        data.format_changed ? "Yes" : "No"
+                        fwText("Format changed"),
+                        data.format_changed ? fwText("Yes") : fwText("No")
                     ]
                 ]);
 
                 filteredTable(
                     result,
-                    ["Path", "Status", "Expected size", "Actual size"],
+                    [fwText("Path"), fwText("Status"), fwText("Expected size"), fwText("Actual size")],
                     data.entries || [],
                     entry => [
                         entry.path,
-                        entry.kind,
+                        fwText(entry.kind),
                         ui.bytes(entry.expected_bytes),
                         ui.bytes(entry.actual_bytes)
                     ],
                     [
-                        ["all", "All entries", () => true],
+                        ["all", fwText("All entries"), () => true],
 
                         [
                             "differences",
-                            "Differences only",
+                            fwText("Differences only"),
                             entry => entry.kind !== "Verified"
                         ],
 
                         [
                             "verified",
-                            "Verified entries",
+                            fwText("Verified entries"),
                             entry => entry.kind === "Verified"
                         ]
                     ],
@@ -313,18 +314,18 @@
 
     // Extraction Simulator
     ui.registerPanel("simulate", root => {
-        const source = ui.pathField("Source archive", {
+        const source = ui.pathField(fwText("Source archive"), {
             picker: "open"
         });
 
-        const destination = ui.pathField("New destination path", {
+        const destination = ui.pathField(fwText("New destination path"), {
             picker: "destination"
         });
 
         note(
             root,
-            "Simulation is read-only. Disk space and destination " +
-            "availability may change before extraction."
+            fwText("Simulation is read-only. Disk space and destination ") +
+            fwText("availability may change before extraction.")
         );
 
         source.input.dataset.archiveHandoff = "source";
@@ -332,7 +333,7 @@
 
         ui.mountForm(root, {
             fields: [source, destination],
-            submit: "Simulate Extraction",
+            submit: fwText("Simulate Extraction"),
 
             request: () => ui.buildRequest("simulate", {
                 source: source.input.value,
@@ -343,45 +344,45 @@
                 outcome(
                     result,
                     data.can_attempt_extraction
-                        ? "Extraction can be attempted."
-                        : "Extraction is currently blocked.",
+                        ? fwText("Extraction can be attempted.")
+                        : fwText("Extraction is currently blocked."),
                     data.can_attempt_extraction
                 );
 
                 const space = data.space;
 
                 ui.summary(result, [
-                    ["Destination", data.destination],
-                    ["Destination status", data.destination_status],
-                    ["Files to create", data.planned_files],
-                    ["Directories to create", data.planned_directories],
-                    ["Required space", ui.bytes(space.required_bytes)],
-                    ["Available space", ui.bytes(space.available_bytes)],
-                    ["Reserved space", ui.bytes(space.reserved_bytes)],
-                    ["Usable space", ui.bytes(space.usable_bytes)],
-                    ["Missing space", ui.bytes(space.missing_bytes)],
-                    ["Integrity", data.archive.integrity],
+                    [fwText("Destination"), data.destination],
+                    [fwText("Destination status"), data.destination_status],
+                    [fwText("Files to create"), data.planned_files],
+                    [fwText("Directories to create"), data.planned_directories],
+                    [fwText("Required space"), ui.bytes(space.required_bytes)],
+                    [fwText("Available space"), ui.bytes(space.available_bytes)],
+                    [fwText("Reserved space"), ui.bytes(space.reserved_bytes)],
+                    [fwText("Usable space"), ui.bytes(space.usable_bytes)],
+                    [fwText("Missing space"), ui.bytes(space.missing_bytes)],
+                    [fwText("Integrity"), data.archive.integrity],
                     [
-                        "Format mismatch",
-                        data.format_mismatch ? "Detected" : "Not detected"
+                        fwText("Format mismatch"),
+                        data.format_mismatch ? fwText("Detected") : fwText("Not detected")
                     ]
                 ]);
 
                 ui.table(
                     result,
-                    ["Archive path", "Type", "Original size"],
+                    [fwText("Archive path"), fwText("Type"), fwText("Original size")],
                     data.archive.entries || [],
                     entry => [
                         entry.name,
-                        entry.directory ? "Directory" : "File",
+                        entry.directory ? fwText("Directory") : fwText("File"),
                         ui.bytes(entry.original_bytes)
                     ]
                 );
 
                 note(
                     result,
-                    "No output was created. The simulation does not " +
-                    "guarantee that extraction will succeed."
+                    fwText("No output was created. The simulation does not ") +
+                    fwText("guarantee that extraction will succeed.")
                 );
             }
         });
@@ -389,30 +390,30 @@
 
     // Compression Advisor
     ui.registerPanel("advise", root => {
-        const sources = ui.pathField("Source files and folders", {
+        const sources = ui.pathField(fwText("Source files and folders"), {
             picker: "open",
             multiple: true,
-            placeholder: "One absolute path per line"
+            placeholder: fwText("One absolute path per line")
         });
 
-        const goal = ui.selectField("Optimization goal", [
-            ["compatibility", "Maximum compatibility"],
-            ["speed", "Fast compression"],
-            ["smallest_size", "Smallest estimated size"],
-            ["unix_compatibility", "Unix compatibility"]
+        const goal = ui.selectField(fwText("Optimization goal"), [
+            ["compatibility", fwText("Maximum compatibility")],
+            ["speed", fwText("Fast compression")],
+            ["smallest_size", fwText("Smallest estimated size")],
+            ["unix_compatibility", fwText("Unix compatibility")]
         ], "compatibility");
 
         note(
             root,
-            "FileWorks samples source data to estimate compression. " +
-            "No archive is created during analysis."
+            fwText("FileWorks samples source data to estimate compression. ") +
+            fwText("No archive is created during analysis.")
         );
 
         sources.input.dataset.archiveHandoff = "sources";
 
         ui.mountForm(root, {
             fields: [sources, goal],
-            submit: "Analyze Compression",
+            submit: fwText("Analyze Compression"),
 
             request: () => ui.buildRequest("advise", {
                 sources: sources.input.value,
@@ -421,22 +422,22 @@
 
             render: (result, data) => {
                 ui.summary(result, [
-                    ["Recommended format", data.format.toUpperCase()],
-                    ["Compression", data.compression],
-                    ["Original size", ui.bytes(data.original_bytes)],
+                    [fwText("Recommended format"), data.format.toUpperCase()],
+                    [fwText("Compression"), data.compression],
+                    [fwText("Original size"), ui.bytes(data.original_bytes)],
                     [
-                        "Estimated payload size",
+                        fwText("Estimated payload size"),
                         ui.bytes(data.estimated_payload_bytes)
                     ],
                     [
-                        "Estimated saved space",
+                        fwText("Estimated saved space"),
                         ui.bytes(data.estimated_saved_bytes)
                     ],
-                    ["Files", data.files],
-                    ["Directories", data.directories],
-                    ["Sampled files", data.sampled_files],
-                    ["Sampled data", ui.bytes(data.sampled_bytes)],
-                    ["Represented data", ui.bytes(data.represented_bytes)]
+                    [fwText("Files"), data.files],
+                    [fwText("Directories"), data.directories],
+                    [fwText("Sampled files"), data.sampled_files],
+                    [fwText("Sampled data"), ui.bytes(data.sampled_bytes)],
+                    [fwText("Represented data"), ui.bytes(data.represented_bytes)]
                 ]);
 
                 const savings = data.estimated_savings_percent;
@@ -451,13 +452,13 @@
 
                     meter.setAttribute(
                         "aria-label",
-                        "Estimated space savings"
+                        fwText("Estimated space savings")
                     );
 
                     result.append(
                         ui.element(
                             "p", "",
-                            `Estimated savings: ${savings.toFixed(2)}%`
+                            fwText("Estimated savings: {}%", (savings.toFixed(2)))
                         ),
                         meter
                     );
@@ -466,24 +467,22 @@
                 if (Number.isFinite(data.sample_coverage_percent)) {
                     note(
                         result,
-                        `Sample coverage: ${
-                            data.sample_coverage_percent.toFixed(2)
-                        }% of original bytes.`
+                        fwText("Sample coverage: {}% of original bytes.", (data.sample_coverage_percent.toFixed(2)))
                     );
                 }
 
                 if (data.expansion_policy_fallback) {
                     outcome(
                         result,
-                        "Store recommended due to expansion safety policy.",
+                        fwText("Store recommended due to expansion safety policy."),
                         false
                     );
                 }
 
                 note(
                     result,
-                    "Estimates exclude archive headers and metadata. " +
-                    "Actual compression results may differ."
+                    fwText("Estimates exclude archive headers and metadata. ") +
+                    fwText("Actual compression results may differ.")
                 );
             }
         });

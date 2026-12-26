@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="storage_studio.css">
     <link rel="stylesheet" href="compare_studio.css">
     <link rel="stylesheet" href="fileflow.css">
+    <script src="tr.js" defer></script>
+    <script src="i18n.js" defer></script>
     <script src="icons.js" defer></script>
     <script src="fileflow.js" defer></script>
     <script src="delivery_guard.js" defer></script>
@@ -563,6 +565,14 @@
             </section>
 
             <section id="settings-view" hidden>
+                <div class="settings-card">
+                    <label for="app-language">Language</label>
+                    <select id="app-language">
+                        <option value="tr">Türkçe</option>
+                        <option value="en">English</option>
+                    </select>
+                    <p id="language-status" role="status"></p>
+                </div>
                 <div class="settings-card" id="membership">
                     <p id="license-plan" role="status"></p>
                     <div id="license-controls"></div>

@@ -34,11 +34,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (busy) return;
         busy = true;
         refresh();
-        status.textContent = "Working…";
+        status.textContent = fwText("Working…");
         try {
             await action();
         } catch (error) {
-            status.textContent = String(error);
+            status.textContent = fwText(String(error));
         } finally {
             busy = false;
             refresh();
@@ -48,28 +48,28 @@ document.addEventListener("DOMContentLoaded", () => {
     function showReview(next) {
         plan = next;
         preview.hidden = false;
-        get("delivery-output").textContent = `Output: ${plan.output}`;
+        get("delivery-output").textContent = fwText("Output: {}", (plan.output));
         const selected = plan.sender?.files ?? [];
         const unscanned = new Set(plan.sender?.unscanned ?? []);
         const byOutput = new Map(selected.map(file => [file.output, file]));
         list(get("delivery-files"), plan.receipt.files.map(file => {
             const matches = (byOutput.get(file.path)?.findings ?? []).map(finding =>
-                finding.dependency ? `${finding.kind}: ${finding.dependency}` : finding.kind);
-            if (unscanned.has(file.path)) matches.push("Incomplete scan coverage");
-            return `${file.path} (${file.bytes} bytes)${matches.length ? ` — ${matches.join(", ")}` : ""}`;
+                finding.dependency ? `${fwText(finding.kind)}: ${finding.dependency}` : fwText(finding.kind));
+            if (unscanned.has(file.path)) matches.push(fwText("Incomplete scan coverage"));
+            return fwText("{} ({} bytes){}", (file.path), (file.bytes), (matches.length ? ` — ${matches.join(", ")}` : ""));
         }));
         const excluded = plan.sender?.exclusions ?? [];
         get("delivery-exclusions").hidden = !excluded.length;
-        get("delivery-exclusions").textContent = excluded.length ? `Excluded: ${excluded.join(", ")}` : "";
+        get("delivery-exclusions").textContent = excluded.length ? fwText("Excluded: {}", (excluded.join(", "))) : "";
         const changes = plan.changes ?? [];
         list(get("delivery-changes"), changes.map(change =>
-            `${change.kind}: ${change.path} (${change.previous_bytes ?? "—"} → ${change.target_bytes ?? "—"} bytes)`));
+            fwText("{}: {} ({} → {} bytes)", fwText(change.kind), (change.path), (change.previous_bytes ?? "—"), (change.target_bytes ?? "—"))));
         get("delivery-changes").hidden = !changes.length;
         findings.checked = false;
         coverage.checked = false;
         get("delivery-findings-label").hidden = !plan.sender?.findings;
         get("delivery-coverage-label").hidden = !unscanned.size;
-        status.textContent = "Review the files and output before approving.";
+        status.textContent = fwText("Review the files and output before approving.");
     }
 
     for (const mode of ["full", "delta", "apply"]) {
@@ -97,10 +97,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 id,
                 acknowledgement: { findings: findings.checked, incomplete_scan: coverage.checked }
             });
-            status.textContent = `Created ${output.path}. Receipt ID: ${output.receipt_id}.`;
+            status.textContent = fwText("Created {}. Receipt ID: {}.", (output.path), (output.receipt_id));
             if (output.journal_error) {
                 get("delivery-recovery-id").value = output.operation_id;
-                status.textContent += ` Journal needs recovery: ${output.operation_id}.`;
+                status.textContent += fwText(" Journal needs recovery: {}.", (output.operation_id));
             }
         });
     });
@@ -112,9 +112,9 @@ document.addEventListener("DOMContentLoaded", () => {
         refresh();
         try {
             await invoke("delivery_cancel");
-            status.textContent = "Cancellation requested.";
+            status.textContent = fwText("Cancellation requested.");
         } catch (error) {
-            status.textContent = String(error);
+            status.textContent = fwText(String(error));
         }
     });
 
@@ -130,28 +130,28 @@ document.addEventListener("DOMContentLoaded", () => {
         const view = response.view;
         const entries = new Map(view.discrepancies.map(item => [item.path, item.issue]));
         const summary = document.createElement("p");
-        summary.textContent = `${entries.size ? "Delivery has discrepancies" : "Contents verified"}. Receipt ID: ${view.receipt_id}.` +
-            (response.sender_signature_verified ? " Sender signature verified." : "");
+        summary.textContent = fwText("{}. Receipt ID: {}.", (entries.size ? fwText("Delivery has discrepancies") : fwText("Contents verified")), (view.receipt_id)) +
+            (response.sender_signature_verified ? fwText(" Sender signature verified.") : "");
         container.append(summary, list(document.createElement("ul"), [
-            ...view.receipt.files.map(file => `${file.path} (${file.bytes} bytes) — ${entries.get(file.path) ?? "verified"}`),
-            ...view.discrepancies.filter(file => file.issue === "unexpected").map(file => `${file.path} — unexpected`)
+            ...view.receipt.files.map(file => fwText("{} ({} bytes) — {}", (file.path), (file.bytes), fwText(entries.get(file.path) ?? "verified"))),
+            ...view.discrepancies.filter(file => file.issue === "unexpected").map(file => fwText("{} — unexpected", (file.path)))
         ]));
-        status.textContent = "Verification finished.";
+        status.textContent = fwText("Verification finished.");
     }));
 
     get("delivery-find-recovery").addEventListener("click", () => work(async () => {
         const pending = await invoke("delivery_pending_recovery");
         list(get("delivery-recovery-list"), pending.map(item => `${item.id} — ${item.path ?? ""}`));
         if (pending.length === 1) get("delivery-recovery-id").value = pending[0].id;
-        status.textContent = pending.length ? "Choose the operation to reconcile." : "No interrupted exports.";
+        status.textContent = pending.length ? fwText("Choose the operation to reconcile.") : fwText("No interrupted exports.");
     }));
 
     get("delivery-recover").addEventListener("click", () => work(async () => {
         const id = get("delivery-recovery-id").value.trim();
         const recovered = await invoke("delivery_recover", { id });
         status.textContent = recovered ?
-            `Recovered ${recovered.path}. Receipt ID: ${recovered.receipt_id}.` :
-            "The expected ZIP is missing. This operation remains unresolved.";
+            fwText("Recovered {}. Receipt ID: {}.", (recovered.path), (recovered.receipt_id)) :
+            fwText("The expected ZIP is missing. This operation remains unresolved.");
     }));
 
     invoke("delivery_startup").then(location => {
@@ -160,7 +160,7 @@ document.addEventListener("DOMContentLoaded", () => {
         get("delivery-explorer").textContent = location.selected_name ?? location.directory;
         get("delivery-explorer").hidden = false;
         openWorkspacePage("delivery-guard");
-    }).catch(error => { status.textContent = String(error); });
+    }).catch(error => { status.textContent = fwText(String(error)); });
 
     const updateStatus = get("signed-update-status");
     const updateReview = get("signed-update-review");
@@ -194,7 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             await action();
         } catch (error) {
-            updateStatus.textContent = String(error);
+            updateStatus.textContent = fwText(String(error));
         } finally {
             progress.hidden = true;
             working = false;
@@ -206,16 +206,16 @@ document.addEventListener("DOMContentLoaded", () => {
     function checkNow() {
         return runUpdate(async () => {
             resetUpdate();
-            updateStatus.textContent = "Checking GitHub Releases…";
+            updateStatus.textContent = fwText("Checking GitHub Releases…");
             candidate = await invoke("signed_update_check", { channel: channel.value });
             if (!candidate) {
-                updateStatus.textContent = "No newer signed release found.";
+                updateStatus.textContent = fwText("No newer signed release found.");
                 return;
             }
             const { version, bytes } = candidate.manifest;
-            updateStatus.textContent = "FileWorks " + version + " available (" + Math.ceil(bytes / 1024) + " KiB).";
+            updateStatus.textContent = "FileWorks " + version + fwText(" available (") + Math.ceil(bytes / 1024) + " KiB).";
             notes.textContent = candidate.notes;
-            notice.textContent = "Update to " + version;
+            notice.textContent = fwText("Update to ") + version;
             download.hidden = later.hidden = notice.hidden = false;
         });
     }
@@ -223,7 +223,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function reviewed(result) {
         resetUpdate();
         update = result;
-        updateStatus.textContent = "Verified FileWorks " + result.manifest.version + " (" + result.manifest.channel + ").";
+        updateStatus.textContent = fwText("Verified FileWorks ") + result.manifest.version + " (" + fwText(result.manifest.channel) + ").";
         later.hidden = false;
     }
 
@@ -235,8 +235,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const version = await invoke("app_version");
             savePreference(prefix + "attempt", "");
             if (version === attempt) {
-                updateStatus.textContent = "The last installation did not change this version. Retry or choose signed files.";
-                notice.textContent = "Review last update";
+                updateStatus.textContent = fwText("The last installation did not change this version. Retry or choose signed files.");
+                notice.textContent = fwText("Review last update");
                 notice.hidden = false;
                 return;
             }
@@ -253,7 +253,7 @@ document.addEventListener("DOMContentLoaded", () => {
     later.addEventListener("click", () => {
         savePreference(prefix + "later", String(Date.now() + 86400000));
         resetUpdate();
-        updateStatus.textContent = "Startup checks paused for 24 hours.";
+        updateStatus.textContent = fwText("Startup checks paused for 24 hours.");
     });
     download.addEventListener("click", () => runUpdate(async () => {
         if (!candidate) return;
@@ -261,7 +261,7 @@ document.addEventListener("DOMContentLoaded", () => {
         progress.value = 0;
         progress.max = bytes;
         progress.hidden = false;
-        updateStatus.textContent = "Downloading and verifying…";
+        updateStatus.textContent = fwText("Downloading and verifying…");
         const reporter = new globalThis.__TAURI__.core.Channel();
         reporter.onmessage = count => { progress.value = count; };
         reviewed(await invoke("signed_update_download", {

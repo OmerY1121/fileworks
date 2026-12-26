@@ -1,3 +1,4 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
@@ -9,9 +10,9 @@
 
     // IPC byte counts are decimal strings, never rounded JavaScript numbers.
     function formatBytes(value) {
-        if (typeof value !== "string" || !/^\d{1,39}$/.test(value)) return "Unavailable";
+        if (typeof value !== "string" || !/^\d{1,39}$/.test(value)) return fwText("Unavailable");
         const bytes = BigInt(value);
-        if (bytes >= (1n << 128n)) return "Unavailable";
+        if (bytes >= (1n << 128n)) return fwText("Unavailable");
         const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB", "ZiB", "YiB"];
         let divisor = 1n;
         let unit = 0;
@@ -37,36 +38,36 @@
             let policy;
             try { policy = preferences(); }
             catch (error) {
-                publish({ ...state, message: `Scan preferences unavailable. Review Settings: ${error.message || error}` });
+                publish({ ...state, message: fwText("Scan preferences unavailable. Review Settings: {}", (error.message || error)) });
                 return false;
             }
             const id = nextId();
-            publish({ phase: "scanning", report: null, jobId: id, message: "Scanning directory…" });
+            publish({ phase: "scanning", report: null, jobId: id, message: fwText("Scanning directory…") });
             try {
                 const report = await invoke("storage_scan_directory", policy ? { jobId: id, root, preferences: policy } : { jobId: id, root });
-                if (report?.jobId !== id) throw new Error("Unexpected scan response");
+                if (report?.jobId !== id) throw new Error(fwText("Unexpected scan response"));
                 publish({ phase: "ready", report: Object.freeze(report), jobId: id,
-                    message: report.complete ? "Scan completed." : `Incomplete scan: ${report.completion}. Results are partial.${report.filteredEntries ? ` ${report.filteredEntries} entries filtered.` : ""}` });
+                    message: report.complete ? fwText("Scan completed.") : fwText("Incomplete scan: {}. Results are partial.{}", (report.completion), (report.filteredEntries ? fwText(" {} entries filtered.", (report.filteredEntries)) : "")) });
                 return true;
             } catch (error) {
-                publish({ phase: "idle", report: null, jobId: null, message: String(error.message || error) });
+                publish({ phase: "idle", report: null, jobId: null, message: fwText(String(error.message || error)) });
                 return false;
             }
         }
         async function cancel() {
             if (state.phase !== "scanning") return false;
             const id = state.jobId;
-            publish({ ...state, phase: "cancelling", message: "Requesting cancellation…" });
+            publish({ ...state, phase: "cancelling", message: fwText("Requesting cancellation…") });
             try {
                 const accepted = await invoke("storage_cancel_scan", { jobId: id });
                 if (state.jobId === id && state.phase === "cancelling") {
                     publish({ ...state, phase: accepted ? "cancelling" : "scanning",
-                        message: accepted ? "Cancellation requested; waiting for scan to stop." : "Cancellation not accepted; waiting for scan result." });
+                        message: accepted ? fwText("Cancellation requested; waiting for scan to stop.") : fwText("Cancellation not accepted; waiting for scan result.") });
                 }
                 return accepted;
             } catch (error) {
                 if (state.jobId === id && state.phase === "cancelling") {
-                    publish({ ...state, phase: "scanning", message: `Cancellation failed: ${error.message || error}` });
+                    publish({ ...state, phase: "scanning", message: fwText("Cancellation failed: {}", (error.message || error)) });
                 }
                 return false;
             }
@@ -74,24 +75,24 @@
         async function clear() {
             if (state.phase !== "ready") return false;
             const previous = state;
-            publish({ ...state, phase: "clearing", message: "Clearing scan…" });
+            publish({ ...state, phase: "clearing", message: fwText("Clearing scan…") });
             try {
-                if (!await invoke("storage_clear_scan", { jobId: previous.jobId })) throw new Error("Scan was not cleared");
-                publish({ phase: "idle", report: null, jobId: null, message: "Scan cleared." });
+                if (!await invoke("storage_clear_scan", { jobId: previous.jobId })) throw new Error(fwText("Scan was not cleared"));
+                publish({ phase: "idle", report: null, jobId: null, message: fwText("Scan cleared.") });
                 return true;
             } catch (error) {
-                publish({ ...previous, message: String(error.message || error) });
+                publish({ ...previous, message: fwText(String(error.message || error)) });
                 return false;
             }
         }
         function beginMutation() {
             if (!["idle", "ready"].includes(state.phase)) return null;
-            publish({ phase: "mutating", report: null, jobId: null, message: "Storage operation in progress. A new scan will be required." });
+            publish({ phase: "mutating", report: null, jobId: null, message: fwText("Storage operation in progress. A new scan will be required.") });
             let released = false;
             return () => {
                 if (released) return;
                 released = true;
-                publish({ phase: "idle", report: null, jobId: null, message: "Storage operation ended. Run a new scan." });
+                publish({ phase: "idle", report: null, jobId: null, message: fwText("Storage operation ended. Run a new scan.") });
             };
         }
         return Object.freeze({ scan, cancel, clear, beginMutation, snapshot: () => state,
@@ -143,7 +144,7 @@
         const node = el("dl", "fw-disk-metrics");
         for (const [name, value] of values) {
             const item = el("div");
-            item.append(el("dt", "", name), el("dd", "", String(value ?? "Unavailable")));
+            item.append(el("dt", "", name), el("dd", "", String(value ?? fwText("Unavailable"))));
             node.append(item);
         }
         return node;
@@ -151,7 +152,7 @@
 
     function render(body) {
         if (!window.__TAURI__?.core?.invoke) {
-            body.append(el("p", "fw-storage-notice", "Disk Analyzer requires the desktop application. No operation has been started."));
+            body.append(el("p", "fw-storage-notice", fwText("Disk Analyzer requires the desktop application. No operation has been started.")));
             return;
         }
         let disposed = false;
@@ -167,68 +168,68 @@
         let scopeBusy = false;
         let picking = false;
 
-        const volumes = block("Volumes");
+        const volumes = block(fwText("Volumes"));
         const volumeStatus = status();
         const volumeList = el("div", "fw-disk-list");
         const capacity = el("div");
         const volumeActions = el("div", "fw-disk-actions");
-        const refresh = button("Refresh volumes", () => loadVolumes(0));
-        const previousVolume = button("Previous volumes", () => loadVolumes(volumeOffset - PAGE_SIZE));
-        const nextVolume = button("Next volumes", () => loadVolumes(volumeOffset + PAGE_SIZE));
+        const refresh = button(fwText("Refresh volumes"), () => loadVolumes(0));
+        const previousVolume = button(fwText("Previous volumes"), () => loadVolumes(volumeOffset - PAGE_SIZE));
+        const nextVolume = button(fwText("Next volumes"), () => loadVolumes(volumeOffset + PAGE_SIZE));
         volumeActions.append(refresh, previousVolume, nextVolume);
         volumes.append(volumeActions, volumeStatus, volumeList, capacity);
 
-        const scanner = block("Directory scan");
-        const label = el("label", "", "Directory path");
+        const scanner = block(fwText("Directory scan"));
+        const label = el("label", "", fwText("Directory path"));
         const root = el("input", "path-input");
         root.type = "text";
         root.id = "fw-storage-directory-path";
         label.htmlFor = root.id;
-        root.placeholder = "Absolute directory path";
+        root.placeholder = fwText("Absolute directory path");
         const scanActions = el("div", "fw-disk-actions");
-        const browse = button("Browse directory", async () => {
+        const browse = button(fwText("Browse directory"), async () => {
             picking = true;
             syncScan(session.snapshot());
             try {
-                const selected = await window.__TAURI__.dialog.open({ directory: true, multiple: false, title: "Select directory to analyze" });
+                const selected = await window.__TAURI__.dialog.open({ directory: true, multiple: false, title: fwText("Select directory to analyze") });
                 if (!disposed && typeof selected === "string" && selected) root.value = selected;
             } catch (error) {
-                if (!disposed) scanStatus.textContent = String(error.message || error);
+                if (!disposed) scanStatus.textContent = fwText(String(error.message || error));
             } finally {
                 picking = false;
                 if (!disposed) syncControls(session.snapshot());
             }
         });
         browse.classList.add("path-picker");
-        const start = button("Start scan", () => {
-            if (!root.value.trim()) { scanStatus.textContent = "Enter an absolute directory path."; return; }
+        const start = button(fwText("Start scan"), () => {
+            if (!root.value.trim()) { scanStatus.textContent = fwText("Enter an absolute directory path."); return; }
             session.scan(root.value);
         });
-        const cancel = button("Cancel scan", () => session.cancel());
-        const clear = button("Clear scan", () => session.clear());
+        const cancel = button(fwText("Cancel scan"), () => session.cancel());
+        const clear = button(fwText("Clear scan"), () => session.clear());
         const source = el("div", "fw-picker-row");
         source.append(browse, root);
         scanActions.append(start, cancel, clear);
         const scanStatus = status();
         const scanSummary = el("div");
         scanner.append(label, source, scanActions, scanStatus, scanSummary,
-            el("p", "fw-disk-note", "Read-only snapshot. Folder sizes are logical bytes, not physical space reclaimed. Scans are limited to 100,000 visited entries."));
+            el("p", "fw-disk-note", fwText("Read-only snapshot. Folder sizes are logical bytes, not physical space reclaimed. Scans are limited to 100,000 visited entries.")));
 
-        const explorer = block("Scan contents");
+        const explorer = block(fwText("Scan contents"));
         explorer.hidden = true;
         const scopeTitle = el("p", "fw-disk-path");
         const scopeStatus = status();
         const scopeSummary = el("div");
         const scopeList = el("div", "fw-disk-list");
         const scopeActions = el("div", "fw-disk-actions");
-        const home = button("Scan root", () => navigate(null));
+        const home = button(fwText("Scan root"), () => navigate(null));
         let parentIndex = null;
-        const parent = button("Parent folder", () => navigate(parentIndex));
-        const folders = button("Folders", () => { directories = true; scopeOffset = 0; loadScope(); });
-        const files = button("Files", () => { directories = false; scopeOffset = 0; loadScope(); });
-        const prev = button("Previous page", () => { scopeOffset -= PAGE_SIZE; loadScope(); });
-        const next = button("Next page", () => { scopeOffset += PAGE_SIZE; loadScope(); });
-        const retry = button("Refresh contents", () => loadScope());
+        const parent = button(fwText("Parent folder"), () => navigate(parentIndex));
+        const folders = button(fwText("Folders"), () => { directories = true; scopeOffset = 0; loadScope(); });
+        const files = button(fwText("Files"), () => { directories = false; scopeOffset = 0; loadScope(); });
+        const prev = button(fwText("Previous page"), () => { scopeOffset -= PAGE_SIZE; loadScope(); });
+        const next = button(fwText("Next page"), () => { scopeOffset += PAGE_SIZE; loadScope(); });
+        const retry = button(fwText("Refresh contents"), () => loadScope());
         scopeActions.append(home, parent, folders, files, prev, next, retry);
         explorer.append(scopeTitle, scopeActions, scopeStatus, scopeSummary, scopeList);
         body.append(volumes, scanner, explorer);
@@ -245,14 +246,14 @@
                 const row = el("div", "fw-disk-row");
                 const description = el("div");
                 description.append(el("strong", "fw-disk-path", volume.displayRoot),
-                    el("small", "fw-disk-note", `${volume.kind} · ${volume.filesystem || "Unknown filesystem"}`));
+                    el("small", "fw-disk-note", `${volume.kind} · ${volume.filesystem || fwText("Unknown filesystem")}`));
                 const actions = el("div", "fw-disk-actions");
                 if (volume.probeSupported && typeof volume.root === "string") {
-                    const probe = button("Capacity", () => probeVolume(volume));
+                    const probe = button(fwText("Capacity"), () => probeVolume(volume));
                     probe.dataset.probe = "true";
-                    const use = button("Use path", () => { if (!root.disabled) root.value = volume.root; });
+                    const use = button(fwText("Use path"), () => { if (!root.disabled) root.value = volume.root; });
                     actions.append(probe, use);
-                } else actions.append(el("span", "fw-disk-note", "Probing unavailable"));
+                } else actions.append(el("span", "fw-disk-note", fwText("Probing unavailable")));
                 row.append(description, actions);
                 volumeList.append(row);
             }
@@ -262,7 +263,7 @@
             if (volumeBusy || offset < 0) return;
             volumeBusy = true;
             syncVolumeControls();
-            volumeStatus.textContent = "Loading volumes…";
+            volumeStatus.textContent = fwText("Loading volumes…");
             capacity.replaceChildren();
             try {
                 const result = await invoke("storage_volume_page", { offset, limit: PAGE_SIZE });
@@ -271,9 +272,9 @@
                 volumeOffset = result.offset;
                 volumeTotal = result.total;
                 drawVolumes();
-                volumeStatus.textContent = volumeTotal ? `${volumeOffset + 1}–${volumeOffset + volumeRows.length} of ${volumeTotal} volumes` : "No volumes found.";
+                volumeStatus.textContent = volumeTotal ? fwText("{}–{} of {} volumes", (volumeOffset + 1), (volumeOffset + volumeRows.length), (volumeTotal)) : fwText("No volumes found.");
             } catch (error) {
-                if (!disposed) volumeStatus.textContent = `Volume query failed: ${error.message || error}`;
+                if (!disposed) volumeStatus.textContent = fwText("Volume query failed: {}", (error.message || error));
             } finally {
                 volumeBusy = false;
                 if (!disposed) syncVolumeControls();
@@ -283,24 +284,24 @@
             if (volumeBusy) return;
             volumeBusy = true;
             syncVolumeControls();
-            capacity.replaceChildren(el("p", "", "Reading capacity…"));
+            capacity.replaceChildren(el("p", "", fwText("Reading capacity…")));
             try {
                 const info = await invoke("storage_probe_volume", { root: volume.root, mountId: volume.mountId ?? null });
                 if (disposed) return;
                 const space = info.space;
-                const title = el("h4", "fw-disk-path", `${info.label || "Volume"} — ${info.volume.displayRoot}`);
-                const nodes = [title, metrics([["Total", formatBytes(space.totalBytes)], ["Used", formatBytes(space.usedBytes)], ["Free", formatBytes(space.freeBytes)], ["Available to caller", formatBytes(space.availableBytes)]])];
+                const title = el("h4", "fw-disk-path", `${info.label || fwText("Volume")} — ${info.volume.displayRoot}`);
+                const nodes = [title, metrics([[fwText("Total"), formatBytes(space.totalBytes)], [fwText("Used"), formatBytes(space.usedBytes)], ["Free", formatBytes(space.freeBytes)], [fwText("Available to caller"), formatBytes(space.availableBytes)]])];
                 if (typeof space.usedPercent === "number" && Number.isFinite(space.usedPercent) && space.usedPercent >= 0 && space.usedPercent <= 100) {
                     const progress = el("progress", "fw-disk-capacity");
                     progress.max = 100;
                     progress.value = space.usedPercent;
-                    progress.setAttribute("aria-label", "Volume used percentage");
-                    nodes.push(progress, el("p", "fw-disk-note", `${space.usedPercent.toFixed(1)}% used`));
+                    progress.setAttribute("aria-label", fwText("Volume used percentage"));
+                    nodes.push(progress, el("p", "fw-disk-note", fwText("{}% used", (space.usedPercent.toFixed(1)))));
                 }
-                if (space.scope !== "Filesystem") nodes.push(el("p", "fw-disk-note", "Capacity may be limited by the caller's quota."));
+                if (space.scope !== "Filesystem") nodes.push(el("p", "fw-disk-note", fwText("Capacity may be limited by the caller's quota.")));
                 capacity.replaceChildren(...nodes);
             } catch (error) {
-                if (!disposed) capacity.replaceChildren(el("p", "", `Capacity unavailable: ${error.message || error}`));
+                if (!disposed) capacity.replaceChildren(el("p", "", fwText("Capacity unavailable: {}", (error.message || error))));
             } finally {
                 volumeBusy = false;
                 if (!disposed) syncVolumeControls();
@@ -320,7 +321,7 @@
             scanStatus.textContent = state.message;
             const report = state.report;
             if (report) {
-                scanSummary.replaceChildren(metrics([["Root", report.root ?? "Path not representable"], ["Logical size", formatBytes(report.logicalBytes)], ["Files", report.fileCount], ["Folders", report.directoryCount], ["Empty folders", report.emptyDirectoryCount]]));
+                scanSummary.replaceChildren(metrics([[fwText("Root"), report.root ?? fwText("Path not representable")], [fwText("Logical size"), formatBytes(report.logicalBytes)], [fwText("Files"), report.fileCount], [fwText("Folders"), report.directoryCount], [fwText("Empty folders"), report.emptyDirectoryCount]]));
             } else scanSummary.replaceChildren();
             explorer.hidden = state.phase !== "ready";
             if (state.phase !== "ready") {
@@ -365,7 +366,7 @@
             scopeList.replaceChildren();
             scopeSummary.replaceChildren();
             scopeTitle.textContent = "";
-            scopeStatus.textContent = "Loading contents…";
+            scopeStatus.textContent = fwText("Loading contents…");
             let total = 0;
             try {
                 const summary = await invoke("storage_scope_summary", { jobId: id, scope: selected });
@@ -375,7 +376,7 @@
                 total = Number(selectedDirectories ? summary.childDirectoryCount : summary.directFileCount);
                 parentIndex = summary.parentIndex ?? null;
                 scopeTitle.textContent = summary.displayPath;
-                scopeSummary.replaceChildren(metrics([["Logical size", formatBytes(summary.logicalBytes)], ["Files including descendants", summary.fileCount], ["Direct folders", summary.childDirectoryCount], ["Direct files", summary.directFileCount]]));
+                scopeSummary.replaceChildren(metrics([[fwText("Logical size"), formatBytes(summary.logicalBytes)], [fwText("Files including descendants"), summary.fileCount], [fwText("Direct folders"), summary.childDirectoryCount], [fwText("Direct files"), summary.directFileCount]]));
                 for (const entry of rows) {
                     const row = el("div", "fw-disk-row");
                     const name = entry.name ?? entry.displayPath;
@@ -384,9 +385,9 @@
                     row.append(nameNode, el("span", "", formatBytes(entry.logicalBytes)));
                     scopeList.append(row);
                 }
-                scopeStatus.textContent = total ? `${offset + 1}–${offset + rows.length} of ${total} ${selectedDirectories ? "folders" : "files"}${summary.complete ? "" : " (partial scan)"}` : "No entries in this view.";
+                scopeStatus.textContent = total ? fwText("{}–{} of {} {}{}", offset + 1, offset + rows.length, total, fwText(selectedDirectories ? "folders" : "files"), summary.complete ? "" : fwText(" (partial scan)")) : fwText("No entries in this view.");
             } catch (error) {
-                if (current()) scopeStatus.textContent = `Contents unavailable: ${error.message || error}`;
+                if (current()) scopeStatus.textContent = fwText("Contents unavailable: {}", (error.message || error));
             } finally {
                 if (current()) { scopeBusy = false; syncScopeControls(total); }
             }

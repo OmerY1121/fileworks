@@ -1,3 +1,4 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
@@ -31,17 +32,17 @@
     }
 
     const labels = {
-        create: "Create Archive",
-        extract: "Extract Archive",
-        inspect: "Inspect Archive",
-        verify: "Verify Archive",
-        hash: "Archive SHA-256",
-        diff: "Archive Diff",
-        xray: "Archive X-Ray",
-        manifest_create: "Create Manifest",
-        manifest_verify: "Verify Manifest",
-        simulate: "Extraction Simulator",
-        advise: "Compression Advisor"
+        create: fwText("Create Archive"),
+        extract: fwText("Extract Archive"),
+        inspect: fwText("Inspect Archive"),
+        verify: fwText("Verify Archive"),
+        hash: fwText("Archive SHA-256"),
+        diff: fwText("Archive Diff"),
+        xray: fwText("Archive X-Ray"),
+        manifest_create: fwText("Create Manifest"),
+        manifest_verify: fwText("Verify Manifest"),
+        simulate: fwText("Extraction Simulator"),
+        advise: fwText("Compression Advisor")
     };
 
     const writingOperations = new Set([
@@ -58,45 +59,45 @@
             request.right,
             request.manifest,
             request.destination
-                ? `Destination: ${request.destination}`
+                ? fwText("Destination: {}", (request.destination))
                 : null
         ].filter(Boolean).join("\n");
     }
 
     function resultMessage(response) {
         if (response.progress?.status === "cancelled") {
-            return "Operation cancelled.";
+            return fwText("Operation cancelled.");
         }
 
         if (!response.ok) {
-            return response.error || "Archive operation failed.";
+            return response.error || fwText("Archive operation failed.");
         }
 
         const data = response.data || {};
 
         if (data.operation === "manifest_verify"
             && data.verified === false) {
-            return "Completed — verification differences detected.";
+            return fwText("Completed — verification differences detected.");
         }
 
         if (data.operation === "diff") {
             return data.has_differences
-                ? "Completed — archive differences detected."
+                ? fwText("Completed — archive differences detected.")
                 : data.deep
-                    ? "Completed — compared contents match."
-                    : "Completed — no known differences; content unverified.";
+                    ? fwText("Completed — compared contents match.")
+                    : fwText("Completed — no known differences; content unverified.");
         }
 
         if (data.operation === "simulate"
             && data.can_attempt_extraction === false) {
-            return "Completed — extraction is currently blocked.";
+            return fwText("Completed — extraction is currently blocked.");
         }
 
         if (data.operation === "xray") {
-            return `Completed — ${data.finding_groups ?? 0} finding groups.`;
+            return fwText("Completed — {} finding groups.", (data.finding_groups ?? 0));
         }
 
-        return "Archive operation completed.";
+        return fwText("Archive operation completed.");
     }
 
     function settle(job, response) {
@@ -148,8 +149,8 @@
 
         job.cancelButton.textContent =
             job.cancelButton.disabled
-                ? "Cancelling..."
-                : "Cancel";
+                ? fwText("Cancelling...")
+                : fwText("Cancel");
 
         const lines = [job.message];
 
@@ -157,7 +158,7 @@
             const bytes = globalThis.FileWorksArchiveForms.bytes;
 
             if (Number.isFinite(percentage)) {
-                lines.push(`${percentage.toFixed(1)}% processed`);
+                lines.push(fwText("{}% processed", (percentage.toFixed(1))));
             }
 
             lines.push(
@@ -166,7 +167,7 @@
             );
 
             lines.push(
-                `Entries: ${progress.processed_entries ?? 0} / ` +
+                fwText("Entries: {} / ", (progress.processed_entries ?? 0)) +
                 `${progress.total_entries ?? "—"}`
             );
 
@@ -178,13 +179,13 @@
 
             if (Number.isFinite(progress.remaining_seconds)) {
                 lines.push(
-                    `Remaining: ${Math.ceil(progress.remaining_seconds)}s`
+                    fwText("Remaining: {}s", (Math.ceil(progress.remaining_seconds)))
                 );
             }
         }
 
         if (running && job.cancelRequested) {
-            lines.push("Cancellation requested");
+            lines.push(fwText("Cancellation requested"));
         }
 
         job.detail.textContent = lines.filter(Boolean).join("\n");
@@ -193,27 +194,27 @@
     function enqueue(id, request) {
         if (!explorerInvoke) {
             return Promise.reject(
-                new Error("Desktop backend is unavailable.")
+                new Error(fwText("Desktop backend is unavailable."))
             );
         }
 
         if (window.fileworksTrashRunning
             || window.fileworksRecoveryRunning) {
             return Promise.reject(new Error(
-                "Finish the current recovery or recycle operation first."
+                fwText("Finish the current recovery or recycle operation first.")
             ));
         }
 
         if (typeof request?.operation !== "string"
             || !Object.hasOwn(labels, request.operation)) {
             return Promise.reject(
-                new Error("Unknown archive operation.")
+                new Error(fwText("Unknown archive operation."))
             );
         }
 
         if (operationQueue.some(job => job.id === id)) {
             return Promise.reject(
-                new Error("Duplicate archive job ID.")
+                new Error(fwText("Duplicate archive job ID."))
             );
         }
 
@@ -227,7 +228,7 @@
                 source: describe(request),
                 destination: "",
                 state: "queued",
-                message: "Waiting for execution",
+                message: fwText("Waiting for execution"),
                 progress: null,
                 cancelRequested: false,
                 resolve
@@ -252,7 +253,7 @@
                 if (job.state !== "queued") return;
 
                 job.state = "incomplete";
-                job.message = String(error);
+                job.message = fwText(String(error));
 
                 settle(job, {
                     job_id: job.id,
@@ -272,7 +273,7 @@
         }
 
         job.state = "running";
-        job.message = "Preparing archive operation...";
+        job.message = fwText("Preparing archive operation...");
 
         let timer;
         let response;
@@ -294,7 +295,7 @@
 
                     if (progress && job.state === "running") {
                         job.progress = progress;
-                        job.message = "Processing archive...";
+                        job.message = fwText("Processing archive...");
                         updateJob(job);
                     }
                 } catch {
@@ -315,7 +316,7 @@
             if (!response || response.job_id !== job.id
                 || typeof response.ok !== "boolean"
                 || (response.ok && ["failed", "cancelled"].includes(response.progress?.status))) {
-                throw new Error("Invalid archive backend response.");
+                throw new Error(fwText("Invalid archive backend response."));
             }
 
             job.progress = response.progress || null;
@@ -329,15 +330,15 @@
             job.message = resultMessage(response);
 
             if (response.history_id) {
-                job.message += `\nOperation ID: ${response.history_id}`;
+                job.message += fwText("\nOperation ID: {}", (response.history_id));
             }
 
             if (response.history_warning) {
-                job.message += `\nHistory warning: ${response.history_warning}`;
+                job.message += fwText("\nHistory warning: {}", (response.history_warning));
             }
         } catch (error) {
             job.state = "incomplete";
-            job.message = String(error?.message || error);
+            job.message = fwText(String(error?.message || error));
 
             response = {
                 job_id: job.id,
@@ -382,7 +383,7 @@
     async function cancel(job) {
         if (job.state === "queued") {
             job.state = "cancelled";
-            job.message = "Cancelled before execution";
+            job.message = fwText("Cancelled before execution");
 
             job.progress = { status: "cancelled" };
 
@@ -417,14 +418,14 @@
 
             if (!accepted) {
                 job.cancelRequested = false;
-                job.message = "Cancellation unavailable. Retry if needed.";
+                job.message = fwText("Cancellation unavailable. Retry if needed.");
             }
 
             return accepted === true;
         } catch (error) {
             if (job.state === "running") {
                 job.cancelRequested = false;
-                job.message = String(error?.message || error);
+                job.message = fwText(String(error?.message || error));
             }
 
             return false;
@@ -461,7 +462,7 @@
             return cancel(job);
         }
 
-        throw new Error("Unknown archive queue command.");
+        throw new Error(fwText("Unknown archive queue command."));
     }
 
     globalThis.FileWorksArchiveQueue = Object.freeze({

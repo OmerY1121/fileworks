@@ -563,9 +563,10 @@ async fn run_reviewed_merge(
                 let Some(selected) = app
                     .dialog()
                     .file()
-                    .set_title(
+                    .set_title(crate::localize(
                         "Select private backup folder(s), one on each additional target volume",
-                    )
+                        "Her ek hedef birimde bir özel yedek klasörü seçin",
+                    ))
                     .blocking_pick_folders()
                 else {
                     return Ok("{\"cancelled\":true}".to_owned());
@@ -1090,9 +1091,9 @@ pub async fn compare_studio_recover_volume(
         require_idle_session()?;
         protect(&root,std::slice::from_ref(&destination))?;
         let central=checkpoint_path(&root,&checkpoint_id)?;
-        let retention=app.dialog().file().set_title("Select the private checkpoint directory on the destination volume").blocking_pick_folder().ok_or("Recovery cancelled")?.into_path().map_err(err)?;
-        let action=if created_output {"Retain the verified newly created file or empty directory"} else {"Restore the original, retaining any verified replacement"};
-        if !app.dialog().message(format!("{action}?\nCheckpoint: {checkpoint_id}\nOperation: {operation_index}\nDestination: {destination:?}\nStorage: {retention:?}")).title("Confirm checkpoint recovery").buttons(MessageDialogButtons::OkCancel).blocking_show(){return Err("Recovery cancelled".into());}
+        let retention=app.dialog().file().set_title(crate::localize("Select the private checkpoint directory on the destination volume", "Hedef birimdeki özel denetim noktası dizinini seçin")).blocking_pick_folder().ok_or("Recovery cancelled")?.into_path().map_err(err)?;
+        let action=if created_output {crate::localize("Retain the verified newly created file or empty directory", "Doğrulanmış yeni dosya veya boş dizin saklansın mı")} else {crate::localize("Restore the original, retaining any verified replacement", "Doğrulanmış yeni sürüm korunarak aslı geri yüklensin mi")};
+        if !app.dialog().message(if crate::turkish(){format!("{action}?\nDenetim noktası: {checkpoint_id}\nİşlem: {operation_index}\nHedef: {destination:?}\nDepolama: {retention:?}")}else{format!("{action}?\nCheckpoint: {checkpoint_id}\nOperation: {operation_index}\nDestination: {destination:?}\nStorage: {retention:?}")}).title(crate::localize("Confirm checkpoint recovery", "Denetim noktası kurtarmasını onaylayın")).buttons(MessageDialogButtons::OkCancel).blocking_show(){return Err("Recovery cancelled".into());}
         let _operation=crate::file_ops::OPERATION_LOCK.lock().map_err(|_|"Operation lock unavailable")?;
         let _process=crate::process_lock::acquire(&root.join("journal"))?;
         let mut ctx=context(&job);

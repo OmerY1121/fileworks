@@ -299,6 +299,17 @@ fn multi_action_reviews_keep_order_and_preserve_the_source_on_a_stale_final_move
     let mut ctx = CompareContext::new(CompareOptions::default(), ScanCancellation::new());
     let actions = ReviewedAction::sequence(report, &mut ctx).unwrap();
     assert_eq!(actions.len(), 3);
+    for action in &actions {
+        let tr = action.localized_description(true);
+        let en = action.description();
+        assert!(tr.contains("Kaynak: ") && tr.contains("Hedef: "));
+        assert!(en.contains("Source: ") && en.contains("Destination: "));
+        let (from, to) = action.paths();
+        for path in [from, to] {
+            let literal = format!("{path:?}");
+            assert!(tr.contains(&literal) && en.contains(&literal));
+        }
+    }
     let mut actions = actions.into_iter();
     for _ in 0..2 {
         actions

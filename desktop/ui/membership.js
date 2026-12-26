@@ -7,7 +7,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
     let info = { version: "0.10.0-draft.1", plan: "Free" }, timer;
-    let lang = readPreference("fileworks.legal.locale", navigator.language.startsWith("tr") ? "tr" : "en");
+    let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
     function add(parent, tag, text) {
@@ -52,13 +52,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         select.value = lang;
         select.onchange = () => {
             lang = select.value;
-            savePreference("fileworks.legal.locale", lang);
+            globalThis.setFileWorksLanguage(lang);
             redraw();
         };
     }
     function legal(required) {
         dialog.replaceChildren();
         dialog.lang = lang;
+        if (lang !== globalThis.fileWorksLocale) add(dialog,"p",t("Ana arayüz bir sonraki açılışta Türkçe olacak.","The workspace will use English on next launch."));
         language(dialog, () => legal(required));
         add(dialog,"h2",t("Koşullar ve gizlilik","Terms and privacy")).id = "terms-title";
         add(dialog,"small",info.version + " · " + t("Taslak", "Draft"));
@@ -211,6 +212,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
         }
     }
+    byId("app-language").onchange = event => {
+        lang = event.target.value;
+        globalThis.setFileWorksLanguage(lang);
+        render();
+    };
     link.onclick = () => {
         openWorkspacePage("settings");
         const plans = root.querySelector("#plan-options");

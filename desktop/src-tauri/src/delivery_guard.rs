@@ -92,10 +92,10 @@ fn protected(app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
 }
 
 fn pick(app: &tauri::AppHandle, title: &str) -> FileDialogBuilder<tauri::Wry> {
-    app.dialog()
-        .file()
-        .set_title(title)
-        .add_filter("Delivery ZIP", &["zip"])
+    app.dialog().file().set_title(title).add_filter(
+        crate::localize("Delivery ZIP", "Teslim ZIP dosyası"),
+        &["zip"],
+    )
 }
 
 fn package(app: &tauri::AppHandle, title: &str) -> Result<PathBuf, String> {
@@ -109,18 +109,27 @@ fn package(app: &tauri::AppHandle, title: &str) -> Result<PathBuf, String> {
 }
 
 fn destination(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
-    let path = pick(app, "Choose a new DeliveryGuard ZIP")
-        .set_file_name(name)
-        .blocking_save_file()
-        .ok_or("Destination selection cancelled")?
-        .into_path()
-        .map_err(message)?;
+    let path = pick(
+        app,
+        crate::localize(
+            "Choose a new DeliveryGuard ZIP",
+            "Yeni DeliveryGuard ZIP dosyası seçin",
+        ),
+    )
+    .set_file_name(name)
+    .blocking_save_file()
+    .ok_or("Destination selection cancelled")?
+    .into_path()
+    .map_err(message)?;
     protected(app, &path)?;
     Ok(path)
 }
 
 fn choose_sources(app: &tauri::AppHandle, use_explorer: bool) -> Result<Vec<PathBuf>, String> {
-    let mut dialog = app.dialog().file().set_title("Select files to deliver");
+    let mut dialog = app.dialog().file().set_title(crate::localize(
+        "Select files to deliver",
+        "Teslim edilecek dosyaları seçin",
+    ));
     if use_explorer {
         let initial =
             crate::startup::delivery_startup()?.ok_or("No Explorer selection available")?;
@@ -239,7 +248,13 @@ pub async fn delivery_prepare(
                     let plan = DeliveryExport::prepare(review, name).map_err(message)?;
                     (Plan::Full(plan), output, sender, Value::Null, receipt)
                 } else {
-                    let baseline = package(&app, "Choose the previous full delivery")?;
+                    let baseline = package(
+                        &app,
+                        crate::localize(
+                            "Choose the previous full delivery",
+                            "Önceki tam teslimi seçin",
+                        ),
+                    )?;
                     let plan = DeltaReview::prepare(review, name, &baseline, None, &job.0)
                         .map_err(message)?;
                     let changes = serde_json::to_value(plan.changes()).map_err(message)?;
@@ -247,8 +262,17 @@ pub async fn delivery_prepare(
                 }
             }
             "apply" => {
-                let base = package(&app, "Choose the previous full delivery")?;
-                let delta = package(&app, "Choose the delta package")?;
+                let base = package(
+                    &app,
+                    crate::localize(
+                        "Choose the previous full delivery",
+                        "Önceki tam teslimi seçin",
+                    ),
+                )?;
+                let delta = package(
+                    &app,
+                    crate::localize("Choose the delta package", "Fark paketini seçin"),
+                )?;
                 let output = destination(&app, "updated-delivery.zip")?;
                 let plan =
                     DeltaApplication::review(&base, &delta, &output, &job.0).map_err(message)?;
@@ -329,7 +353,13 @@ pub async fn delivery_verify(
         Job::start(&mut state)?
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let path = package(&app, "Choose a complete delivery ZIP")?;
+        let path = package(
+            &app,
+            crate::localize(
+                "Choose a complete delivery ZIP",
+                "Tam teslim ZIP dosyasını seçin",
+            ),
+        )?;
         let view = verify_delivery(&path, expected.as_deref(), &job.0).map_err(message)?;
         let signed = match (sender_key, signature) {
             (Some(key), Some(signature)) => {

@@ -176,8 +176,24 @@ impl ReviewedAction {
         }
     }
     pub fn description(&self) -> String {
+        self.localized_description(false)
+    }
+
+    pub fn localized_description(&self, turkish: bool) -> String {
+        let label = |en: &'static str, tr: &'static str| if turkish { tr } else { en };
         let (from, to) = self.paths();
         let action = match self {
+            Self::Copy { plan, .. } if turkish => {
+                format!("Yeni kopya oluştur ({} bayt)", plan.bytes)
+            }
+            Self::Move { fingerprint, .. } if turkish => format!(
+                "Dosyayı taşı veya yeniden adlandır ({} bayt, BLAKE3 {})",
+                fingerprint.bytes, fingerprint.hash
+            ),
+            Self::Zip { fingerprint, .. } if turkish => format!(
+                "Tek dosyalı ZIP oluştur ({} bayt, BLAKE3 {})",
+                fingerprint.bytes, fingerprint.hash
+            ),
             Self::Copy { plan, .. } => format!("Create new copy ({} bytes)", plan.bytes),
             Self::Move { fingerprint, .. } => format!(
                 "Move or rename one file ({} bytes, BLAKE3 {})",
@@ -188,10 +204,14 @@ impl ReviewedAction {
                 fingerprint.bytes, fingerprint.hash
             ),
             Self::Sync { draft, .. } => {
-                let mut description = format!(
-                    "Synchronize {} reviewed operations",
-                    draft.operations().len()
-                );
+                let mut description = if turkish {
+                    format!("İncelenen {} işlemi eşitle", draft.operations().len())
+                } else {
+                    format!(
+                        "Synchronize {} reviewed operations",
+                        draft.operations().len()
+                    )
+                };
                 for op in draft.operations() {
                     use std::fmt::Write;
                     match op {
@@ -201,28 +221,43 @@ impl ReviewedAction {
                             ..
                         } => {
                             let verb = if expected_destination.is_some() {
-                                "Replace"
+                                label("Replace", "Değiştir")
                             } else {
-                                "Create"
+                                label("Create", "Oluştur")
                             };
                             let _ = write!(description, "\n{verb} {destination:?}");
                         }
                         PlannedMergeOperation::CreateDirectory { destination } => {
-                            let _ = write!(description, "\nCreate directory {destination:?}");
+                            let _ = write!(
+                                description,
+                                "\n{} {destination:?}",
+                                label("Create directory", "Dizin oluştur")
+                            );
                         }
                         PlannedMergeOperation::DeleteFile { destination, .. } => {
-                            let _ =
-                                write!(description, "\nRetain original and remove {destination:?}");
+                            let _ = write!(
+                                description,
+                                "\n{} {destination:?}",
+                                label("Retain original and remove", "Aslı sakla ve kaldır")
+                            );
                         }
                         PlannedMergeOperation::WriteNewUtf8 { destination, .. } => {
-                            let _ = write!(description, "\nWrite new file {destination:?}");
+                            let _ = write!(
+                                description,
+                                "\n{} {destination:?}",
+                                label("Write new file", "Yeni dosya yaz")
+                            );
                         }
                     }
                 }
                 description
             }
         };
-        format!("{action}\nSource: {from:?}\nDestination: {to:?}")
+        format!(
+            "{action}\n{}: {from:?}\n{}: {to:?}",
+            label("Source", "Kaynak"),
+            label("Destination", "Hedef")
+        )
     }
     pub fn execute(
         self,

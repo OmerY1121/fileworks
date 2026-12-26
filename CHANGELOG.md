@@ -4,6 +4,8 @@
 
 Development. Add offline license verification, activation and plan checks for desktop and CLI.
 
+- Add English and Turkish desktop navigation, tools, feedback, accessibility labels, FileFlow approvals and installation language selection. Settings → Language takes effect throughout the workspace on next launch.
+- Prepare manual signed Windows beta distribution and the first 30 days of Early Supporter pricing in the sandbox. Public distribution and live sales remain closed.
 - Add Paddle Sandbox checkout, signed billing notifications, encrypted mail retries and upgrade/refund handling.
 - Add opt-in signed GitHub updates, channel selection, release notes, progress and retry.
 

@@ -1,7 +1,20 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+static TURKISH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn turkish() -> bool {
+    TURKISH.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+fn localize(en: &'static str, tr: &'static str) -> &'static str {
+    if turkish() { tr } else { en }
+}
+
 #[tauri::command]
-fn app_version() -> &'static str {
+fn app_version(locale: Option<String>) -> &'static str {
+    if let Some(language) = locale {
+        TURKISH.store(language == "tr", std::sync::atomic::Ordering::Relaxed);
+    }
     fileworks::CORE_VERSION
 }
 

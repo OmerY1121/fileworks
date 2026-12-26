@@ -60,7 +60,7 @@ byId("trash-form").addEventListener("submit", async event => {
     updateTrashButton();
 
     showOperationMessage(
-        "Waiting for Windows Recycle Bin...",
+        fwText("Waiting for Windows Recycle Bin..."),
         false
     );
 
@@ -70,9 +70,9 @@ byId("trash-form").addEventListener("submit", async event => {
             { source }
         );
 
-        showOperationMessage(message, true);
+        showOperationMessage(fwText.status(message), true);
     } catch (error) {
-        showOperationMessage(String(error), false);
+        showOperationMessage(fwText(String(error)), false);
     } finally {
         await refreshExplorerPanels();
 

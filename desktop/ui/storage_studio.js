@@ -1,21 +1,22 @@
+var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
 
     const groups = [
-        ["Analyze", [
-            ["disk", "Disk Analyzer", "storage", "Explore volumes, folders and file sizes."],
-            ["treemap", "Interactive Treemap", "columns", "Visualize how files and folders use space."],
-            ["health", "Storage Health", "storage", "Review capacity, known redundancy and recommendations."]
+        [fwText("Analyze"), [
+            ["disk", fwText("Disk Analyzer"), "storage", fwText("Explore volumes, folders and file sizes.")],
+            ["treemap", fwText("Interactive Treemap"), "columns", fwText("Visualize how files and folders use space.")],
+            ["health", fwText("Storage Health"), "storage", fwText("Review capacity, known redundancy and recommendations.")]
         ]],
-        ["Find and understand", [
-            ["duplicates", "Duplicate Manager", "copy", "Review independent copies of identical files."],
-            ["photos", "Similar Photos", "files", "Compare visually similar photos."],
-            ["passport", "File Passport", "history", "Track file identity and changes."],
-            ["family", "Family & Guardian", "files", "Explore file relationships and last-copy protection."]
+        [fwText("Find and understand"), [
+            ["duplicates", fwText("Duplicate Manager"), "copy", fwText("Review independent copies of identical files.")],
+            ["photos", fwText("Similar Photos"), "files", fwText("Compare visually similar photos.")],
+            ["passport", fwText("File Passport"), "history", fwText("Track file identity and changes.")],
+            ["family", fwText("Family & Guardian"), "files", fwText("Explore file relationships and last-copy protection.")]
         ]],
-        ["Clean up and recover", [
-            ["cleanup", "Cleanup Simulator", "queue", "Review a cleanup plan before moving any files."],
-            ["recovery", "Recovery Center", "recovery", "Restore files moved to the recovery vault."]
+        [fwText("Clean up and recover"), [
+            ["cleanup", fwText("Cleanup Simulator"), "queue", fwText("Review a cleanup plan before moving any files.")],
+            ["recovery", fwText("Recovery Center"), "recovery", fwText("Restore files moved to the recovery vault.")]
         ]]
     ];
     const features = groups.flatMap(([, items]) => items);
@@ -24,13 +25,13 @@
 
     function registerPanel(id, renderer) {
         if (!features.some(feature => feature[0] === id)) {
-            throw new Error("Unknown storage panel");
+            throw new Error(fwText("Unknown storage panel"));
         }
         if (typeof renderer !== "function") {
-            throw new TypeError("Invalid storage panel renderer");
+            throw new TypeError(fwText("Invalid storage panel renderer"));
         }
         if (renderers.has(id)) {
-            throw new Error("Storage panel already registered");
+            throw new Error(fwText("Storage panel already registered"));
         }
         renderers.set(id, renderer);
     }
@@ -51,14 +52,14 @@
 
     function mount(root) {
         if (!(root instanceof HTMLElement)) {
-            throw new TypeError("Invalid Storage Studio root");
+            throw new TypeError(fwText("Invalid Storage Studio root"));
         }
         const shell = element("div", "fw-storage-studio");
         const overview = element("div", "fw-storage-overview");
         const intro = element("header", "fw-storage-intro");
         intro.append(
-            element("h2", "", "Understand your storage"),
-            element("p", "", "Analyze local storage, review duplicate files and plan safe cleanup. Your files stay on your device.")
+            element("h2", "", fwText("Understand your storage")),
+            element("p", "", fwText("Analyze local storage, review duplicate files and plan safe cleanup. Your files stay on your device."))
         );
         overview.append(intro);
 
@@ -111,13 +112,13 @@
                     const result = renderer(body);
                     if (typeof result === "function") dispose = result;
                 } catch {
-                    body.replaceChildren(element("p", "fw-storage-notice", "This panel could not be opened."));
+                    body.replaceChildren(element("p", "fw-storage-notice", fwText("This panel could not be opened.")));
                 }
             } else {
                 const notice = element("div", "fw-storage-notice");
                 notice.append(
-                    element("strong", "", "Interface not connected yet"),
-                    element("p", "", feature[3] + " This panel will be connected in a later development step. No operation has been started.")
+                    element("strong", "", fwText("Interface not connected yet")),
+                    element("p", "", feature[3] + fwText(" This panel will be connected in a later development step. No operation has been started."))
                 );
                 body.append(notice);
             }
@@ -145,9 +146,9 @@
             section.append(grid);
             overview.append(section);
         }
-        panelHeader.append(button("fw-storage-back", "Back to overview", showHome), heading);
+        panelHeader.append(button("fw-storage-back", fwText("Back to overview"), showHome), heading);
         panel.append(panelHeader, body);
-        shell.append(overview, panel, element("footer", "fw-storage-footer", "Local processing · Review before cleanup · No automatic deletion"));
+        shell.append(overview, panel, element("footer", "fw-storage-footer", fwText("Local processing · Review before cleanup · No automatic deletion")));
         root.replaceChildren(shell);
         showHome();
         function suspend() {

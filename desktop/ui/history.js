@@ -6,12 +6,12 @@ let recoveryRunning = false;
 let historyPathFilter = null;
 
 const recoveryLabels = {
-    inspect: "Inspect operation",
-    "acknowledge-archive": "Acknowledge unresolved record",
-    "undo-copy": "Undo copy",
-    "undo-move": "Undo move",
-    "undo-overwrite": "Undo overwrite",
-    "finalize-move": "Finalize cross-volume move"
+    inspect: fwText("Inspect operation"),
+    "acknowledge-archive": fwText("Acknowledge unresolved record"),
+    "undo-copy": fwText("Undo copy"),
+    "undo-move": fwText("Undo move"),
+    "undo-overwrite": fwText("Undo overwrite"),
+    "finalize-move": fwText("Finalize cross-volume move")
 };
 
 function updateRecoveryForm() {
@@ -44,15 +44,15 @@ function selectHistoryEntry(entry) {
     byId("recovery-id").value = entry.id;
 
     byId("recovery-context").textContent = [
-        `Operation: ${entry.kind}`,
-        `Status: ${entry.outcome}`,
+        fwText("Operation: {}", fwText(entry.kind)),
+        fwText("Status: {}", fwText(entry.outcome)),
         ...(entry.archive_inputs?.length
-            ? entry.archive_inputs.map(path => `Input: ${path}`)
-            : [`Source: ${entry.source}`]),
+            ? entry.archive_inputs.map(path => fwText("Input: {}", (path)))
+            : [fwText("Source: {}", (entry.source))]),
         entry.destination
-            ? `Destination: ${entry.destination}` : "",
+            ? fwText("Destination: {}", (entry.destination)) : "",
         entry.backup
-            ? `Backup: ${entry.backup}` : ""
+            ? fwText("Backup: {}", (entry.backup)) : ""
     ].filter(Boolean).join("\n");
 
     const select = byId("recovery-action");
@@ -70,7 +70,7 @@ function selectHistoryEntry(entry) {
     byId("recovery-confirm").checked = false;
 
     byId("recovery-result").textContent =
-        "No action performed.";
+        fwText("No action performed.");
 
     openWorkspacePage("recovery");
     updateRecoveryForm();
@@ -117,18 +117,18 @@ function renderHistory(offset = 0) {
         :
         [
             entry.id,
-            entry.kind,
-            entry.outcome,
+            entry.kind, fwText(entry.kind),
+            entry.outcome, fwText(entry.outcome),
             entry.source,
             ...(entry.archive_inputs || []),
-            entry.message || "",
+            fwText.status(entry.message || ""),
             entry.destination || "",
             entry.backup || ""
         ].join(" ").toLowerCase().includes(query);
     });
 
     byId("history-status").textContent =
-        `${entries.length} of ${historyEntries.length} records`;
+        fwText("{} of {} records", (entries.length), (historyEntries.length));
 
     historyOffset = offset < entries.length ? Math.max(0, offset) : 0;
     const end = Math.min(historyOffset + historyPageSize, entries.length);
@@ -147,12 +147,12 @@ function renderHistory(offset = 0) {
         header.className = "tool-result-header";
 
         const title = document.createElement("strong");
-        title.textContent = `${entry.kind} · ${entry.outcome}`;
+        title.textContent = `${fwText(entry.kind)} · ${fwText(entry.outcome)}`;
 
         const button = document.createElement("button");
 
         button.textContent =
-            entry.actions.length > 1 ? "Inspect / Recover" : "Inspect";
+            entry.actions.length > 1 ? fwText("Inspect / Recover") : fwText("Inspect");
 
         button.addEventListener("click", () => {
             selectHistoryEntry(entry);
@@ -166,10 +166,10 @@ function renderHistory(offset = 0) {
                 ? entry.archive_inputs
                 : [entry.source]),
             entry.destination ? `→ ${entry.destination}` : "",
-            entry.backup ? `Backup: ${entry.backup}` : "",
-            new Date(entry.started_at * 1000).toLocaleString(),
+            entry.backup ? fwText("Backup: {}", (entry.backup)) : "",
+            new Date(entry.started_at * 1000).toLocaleString(globalThis.fileWorksLocale),
             entry.id,
-            entry.message || ""
+            fwText.status(entry.message || "")
         ]) {
             if (!line) continue;
 
@@ -186,7 +186,7 @@ function renderHistory(offset = 0) {
 async function loadHistory() {
     if (!explorerInvoke) {
         byId("history-status").textContent =
-            "History is available in the desktop application.";
+            fwText("History is available in the desktop application.");
         return;
     }
 
@@ -208,7 +208,7 @@ async function loadHistory() {
     } catch (error) {
         historyEntries = [];
         renderHistory();
-        byId("history-status").textContent = `Error: ${error}`;
+        byId("history-status").textContent = fwText("Error: {}", fwText(String(error)));
     } finally {
         historyLoading = false;
         byId("refresh-history").disabled = false;
@@ -231,14 +231,14 @@ byId("recovery-form").addEventListener("submit", async event => {
 
         if (action === "acknowledge-archive"
             && !window.confirm(
-                "Close this unresolved record without verifying the original operation? No user files will be changed."
+                fwText("Close this unresolved record without verifying the original operation? No user files will be changed.")
             )) {
             return;
         }
 
         if (queueRunning) {
             result.textContent =
-                "Finish the operation queue before starting recovery.";
+                fwText("Finish the operation queue before starting recovery.");
             return;
         }
     }
@@ -259,7 +259,7 @@ byId("recovery-form").addEventListener("submit", async event => {
 
     controls.forEach(control => control.disabled = true);
 
-    result.textContent = "Processing...";
+    result.textContent = fwText("Processing...");
 
     try {
         const response = await explorerInvoke(
@@ -270,9 +270,9 @@ byId("recovery-form").addEventListener("submit", async event => {
         result.textContent =
             `${response.completed
                 ? action === "acknowledge-archive"
-                    ? "Record acknowledged"
-                    : "Completed"
-                : "Incomplete"}\n\n` +
+                    ? fwText("Record acknowledged")
+                    : fwText("Completed")
+                : fwText("Incomplete")}\n\n` +
             response.message;
 
         if (action !== "inspect"
@@ -282,7 +282,7 @@ byId("recovery-form").addEventListener("submit", async event => {
 
         await loadHistory();
     } catch (error) {
-        result.textContent = `Error: ${error}`;
+        result.textContent = fwText("Error: {}", fwText(String(error)));
     } finally {
         controls.forEach(control => control.disabled = false);
 

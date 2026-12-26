@@ -24,7 +24,7 @@ function formatFileDate(timestamp) {
     if (timestamp === null) return "—";
 
     return new Date(timestamp * 1000)
-        .toLocaleDateString();
+        .toLocaleDateString(globalThis.fileWorksLocale);
 }
 
 class ExplorerPanel {
@@ -106,8 +106,8 @@ class ExplorerPanel {
 
         byId("workspace-status").textContent =
             this.current
-                ? `${this.entries.length} items${this.selected ? " · 1 selected" : ""}`
-                : "No directory selected";
+                ? fwText("{} items{}", (this.entries.length), (this.selected ? fwText(" · 1 selected") : ""))
+                : fwText("No directory selected");
     }
 
     updateControls() {
@@ -142,7 +142,7 @@ class ExplorerPanel {
         if (!explorerInvoke || this.busy) return false;
 
         this.busy = true;
-        this.status.textContent = "Loading directory...";
+        this.status.textContent = fwText("Loading directory...");
         this.updateControls();
 
         try {
@@ -169,16 +169,16 @@ class ExplorerPanel {
             this.render();
 
             this.status.textContent =
-                `${this.entries.length} items` +
+                fwText("{} items", (this.entries.length)) +
                 (listing.skipped
-                    ? ` · ${listing.skipped} inaccessible entries`
+                    ? fwText(" · {} inaccessible entries", (listing.skipped))
                     : "");
 
             this.refreshWorkspaceStatus();
 
             return true;
         } catch (error) {
-            this.status.textContent = `Error: ${error}`;
+            this.status.textContent = fwText("Error: {}", fwText(String(error)));
             return false;
         } finally {
             this.busy = false;
@@ -229,7 +229,7 @@ class ExplorerPanel {
         this.list.replaceChildren();
 
         if (!this.entries.length) {
-            this.showMessage("This directory is empty.");
+            this.showMessage(fwText("This directory is empty."));
             return;
         }
 
@@ -360,9 +360,9 @@ async function initializeExplorer() {
     if (!explorerInvoke) {
         Object.values(explorerPanels).forEach(panel => {
             panel.showMessage(
-                "File browsing is available in the desktop application."
+                fwText("File browsing is available in the desktop application.")
             );
-            panel.status.textContent = "Browser preview";
+            panel.status.textContent = fwText("Browser preview");
         });
 
         return;
@@ -378,7 +378,7 @@ async function initializeExplorer() {
         try {
             startup = await explorerInvoke("startup_location");
         } catch (error) {
-            startupError = String(error);
+            startupError = fwText(String(error));
         }
 
         if (startup) {
@@ -410,7 +410,7 @@ async function initializeExplorer() {
 
         if (startupError) {
             primary.status.textContent =
-                `Startup path unavailable: ${startupError}`;
+                fwText("Startup path unavailable: {}", (startupError));
         }
 
         if (!explorerPanels.secondary.element.hidden) {
@@ -418,7 +418,7 @@ async function initializeExplorer() {
         }
     } catch (error) {
         explorerPanels.primary.status.textContent =
-            `Initialization failed: ${error}`;
+            fwText("Initialization failed: {}", (error));
     }
 }
 
