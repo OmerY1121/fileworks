@@ -1184,3 +1184,46 @@ p {
     .nav-button { min-height: 28px; padding-block: 3px; }
 }
 .fw-explorer-archive-menu { max-height: calc(100vh - 12px); overflow-y: auto; }
+
+/* The cursor is scoped to the WebView. Preserve I-beams, busy and resize cues. */
+@media (pointer: fine) and (forced-colors: none) {
+    body, button:enabled, a, select:enabled, summary, .file-row, dialog {
+        cursor: url("ginger.svg") 1 1, auto;
+    }
+    input, textarea, [contenteditable="true"] { cursor: text; }
+    button:disabled { cursor: not-allowed; }
+}
+.navigation-buttons input[type="search"] {
+    flex: 1 1 95px;
+    min-width: 75px;
+    width: 110px;
+    padding: 4px 7px;
+}
+.folder-tabs:not([hidden]) {
+    display: flex;
+    overflow-x: auto;
+    gap: 2px;
+    padding: 3px;
+    background: var(--bar-bottom);
+}
+.folder-tabs button { padding: 4px 9px; max-width: 170px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; flex: none; }
+.folder-tabs button[aria-pressed=true] { box-shadow: inset 0 -3px #9cbd30; }
+.file-heading button {
+    padding: 0; border: 0; background: none; box-shadow: none; color: inherit;
+    font: inherit; text-align: left; min-height: 0;
+}
+.file-heading [data-order]::after { content: attr(data-order); margin-left: 4px; }
+.file-panel.drop-target { outline: 3px solid #9cbd30; outline-offset: -4px; }
+.workspace-dialog {
+    width: min(510px, 92vw); max-height: 86vh; padding: 16px;
+    border: 1px solid var(--button-edge); background: var(--surface); color: var(--text);
+}
+.workspace-dialog[open] { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.workspace-dialog > * { flex: none; min-width: 0; overflow-wrap: anywhere; }
+.workspace-dialog h2 { margin: 0; font-size: 17px; border-bottom: 2px solid #97b92c; padding-bottom: 8px; }
+.workspace-dialog label { display: grid; gap: 4px; }
+.workspace-dialog :is(input,select) { min-width: 0; width: 100%; padding: 7px; }
+.workspace-dialog pre, #trash-source { max-height: 32vh; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; }
+.workspace-dialog img { max-width:100%; max-height:60vh; object-fit:contain; }
+.workspace-dialog p:empty { display:none; }
+.workspace-dialog::backdrop { background: #0008; }

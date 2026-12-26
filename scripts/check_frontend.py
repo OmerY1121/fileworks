@@ -43,6 +43,7 @@ SCRIPT_ORDER = [
     "history.js",
     "recycle.js",
     "path_pickers.js",
+    "workspace_actions.js",
 ]
 
 

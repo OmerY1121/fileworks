@@ -65,8 +65,7 @@ Archive processing is local.
 
 ## Limitations
 
-- Encrypted archives are unsupported.
-- Additional archive formats are unsupported.
+- The formats and limits above describe the original Studio and CLI paths. See below for Explorer's additional commands.
 - External filesystem changes cannot be fully prevented.
 - Native Windows runtime testing remains necessary.
 
@@ -76,4 +75,10 @@ Select one or more entries with Ctrl, Shift or Ctrl+A, then choose ZIP and revie
 
 Windows setup registers single-selection ZIP, extract and inspect verbs separately from DeliveryGuard. Check Show more options on Windows 11. Verify install and removal on Windows in both languages before distribution.
 
-Optional Windows integration uses an existing 7-Zip installation under C:\Program Files\7-Zip. Open RAR, 7Z or .001 files with 7-Zip File Manager, or choose the external command in Archive actions for individual entries, extraction into an existing directory, passwords and split volumes. A separate dialog requests approval. FileWorks receives no password and cannot verify, journal or undo operations performed in 7-Zip. Native format limits above still apply. No external software is installed by FileWorks.
+### Built-in archives in Explorer
+
+Select files or folders, then use File actions → Create ZIP or 7Z. The optional password must be entered twice. FileWorks uses AES for these protected archives. ZIP names remain visible. Keep passwords separately, as FileWorks cannot recover them. Select a protected ZIP and use Extract with password. Opening or dropping a RAR or 7Z file prepares a new sibling directory for extraction.
+
+This path supports up to 4,096 entries and 128 MiB of uncompressed data. Input archives are also capped at 128 MiB. Files are staged beside the destination. Existing targets are rejected. Links, split RAR sets, unsupported compression methods and non-UTF-8 RAR names may require an external tool. FileWorks does not create RAR files.
+
+Windows can optionally open an existing 7-Zip installation for split volumes and compatibility. A separate dialog requests approval. FileWorks cannot verify, journal or undo operations performed in that application.

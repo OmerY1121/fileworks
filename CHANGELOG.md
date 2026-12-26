@@ -4,7 +4,9 @@
 
 Development. Improve Explorer layout, ZIP shortcuts, Windows context menus, folder selection and archive previews.
 
-- Enable single-file Windows Recycle Bin testing with a native confirmation, fixed-drive checks and Delete shortcut.
+- Support Windows Recycle Bin for selected files with per-file confirmation and fixed-drive checks.
+- Add Explorer tabs, session locations, filtering, sorting, clipboard shortcuts, folder creation, previews, drag between panes, bulk rename, conflict review and undo review.
+- Add an application-only Gingerbread pointer and built-in bounded RAR extraction, ZIP and 7Z creation and extraction with optional passwords.
 
 ## 0.10.0
 

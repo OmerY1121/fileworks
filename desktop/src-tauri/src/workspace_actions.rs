@@ -1,0 +1,254 @@
+use std::{
+    fs,
+    io::{self, Read},
+    path::{Path, PathBuf},
+};
+use tauri::Manager;
+
+pub(super) fn checked(root: &Path, path: &Path) -> io::Result<fs::Metadata> {
+    if !path.is_absolute()
+        || path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(io::Error::other("Invalid path"));
+    }
+    #[cfg(windows)]
+    if !matches!(path.components().next(),Some(std::path::Component::Prefix(p)) if matches!(p.kind(),std::path::Prefix::Disk(_)))
+        || path
+            .to_string_lossy()
+            .chars()
+            .skip(2)
+            .any(|c| c == ':' || c.is_control())
+    {
+        return Err(io::Error::other("Invalid local path"));
+    }
+    for part in path.ancestors() {
+        if crate::explorer::is_link(&part.symlink_metadata()?) {
+            return Err(io::Error::other("Links are unsupported"));
+        }
+    }
+    crate::protected_data::protect(root, path)?;
+    path.symlink_metadata()
+}
+
+fn new_folder(root: &Path, parent: &Path, name: &str) -> io::Result<PathBuf> {
+    if !checked(root, parent)?.is_dir() || name.contains(['/', '\\']) || name.trim() != name {
+        return Err(io::Error::other("Invalid folder name"));
+    }
+    let path = parent.join(fileworks::core::archive::validate_entry_path(name, false)?);
+    crate::protected_data::protect(root, &path)?;
+    fs::create_dir(&path)?;
+    Ok(path)
+}
+
+fn preview(root: &Path, path: &Path) -> io::Result<Vec<u8>> {
+    let m = checked(root, path)?;
+    let ext = path
+        .extension()
+        .and_then(|x| x.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let limit = match ext.as_str() {
+        "jpg" | "jpeg" | "png" | "gif" | "webp" => 8 * 1024 * 1024,
+        "txt" | "md" | "log" | "csv" | "json" | "xml" | "ini" | "rs" | "js" | "css" | "html"
+        | "toml" | "yaml" | "yml" => 512 * 1024,
+        _ => return Err(io::Error::other("Unsupported preview format")),
+    };
+    if !m.is_file() || m.len() > limit {
+        return Err(io::Error::other("Preview size limit exceeded"));
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(limit + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
+        return Err(io::Error::other("Preview size limit exceeded"));
+    }
+    Ok(bytes)
+}
+
+#[tauri::command]
+pub async fn preview_bytes(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<tauri::ipc::Response, String> {
+    let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || preview(&root, Path::new(&path)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(tauri::ipc::Response::new)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+fn known(name: &str) -> Result<PathBuf, String> {
+    use windows::Win32::{System::Com::CoTaskMemFree, UI::Shell::*};
+    let id = match name {
+        "desktop" => FOLDERID_Desktop,
+        "downloads" => FOLDERID_Downloads,
+        "documents" => FOLDERID_Documents,
+        _ => return Err("Unknown folder".into()),
+    };
+    unsafe {
+        let raw = SHGetKnownFolderPath(&id, KF_FLAG_DEFAULT, None).map_err(|e| e.to_string())?;
+        let path = raw.to_string();
+        CoTaskMemFree(Some(raw.0.cast()));
+        path.map(PathBuf::from).map_err(|e| e.to_string())
+    }
+}
+#[cfg(not(windows))]
+fn known(name: &str) -> Result<PathBuf, String> {
+    let folder = match name {
+        "desktop" => "Desktop",
+        "downloads" => "Downloads",
+        "documents" => "Documents",
+        _ => return Err("Unknown folder".into()),
+    };
+    Ok(PathBuf::from(crate::explorer::home_directory()?).join(folder))
+}
+
+#[cfg(windows)]
+fn launch(path: &Path, reveal: bool) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::{
+        Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+        core::{PCWSTR, w},
+    };
+    if reveal {
+        let mut child = std::process::Command::new(
+            Path::new(&std::env::var_os("SystemRoot").ok_or("Windows missing")?)
+                .join("explorer.exe"),
+        )
+        .arg("/select,")
+        .arg(path)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+    } else {
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        let status = unsafe {
+            ShellExecuteW(
+                None,
+                w!("open"),
+                PCWSTR(wide.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if status.0 as isize <= 32 {
+            return Err("No associated application".into());
+        }
+    }
+    Ok(())
+}
+#[cfg(not(windows))]
+fn launch(_: &Path, _: bool) -> Result<(), String> {
+    Err("Windows only".into())
+}
+
+#[tauri::command]
+pub async fn workspace_action(
+    app: tauri::AppHandle,
+    action: String,
+    path: String,
+    name: String,
+) -> Result<String, String> {
+    let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let path = PathBuf::from(path);
+    tauri::async_runtime::spawn_blocking(move || {
+        let msg = |e: io::Error| e.to_string();
+        match action.as_str() {
+            "known" => Ok(known(&name)?.to_string_lossy().into_owned()),
+            "mkdir" => {
+                let _guard = crate::file_ops::OPERATION_LOCK
+                    .try_lock()
+                    .map_err(|_| "Operation engine is busy")?;
+                let _lock = crate::process_lock::acquire(&root.join("journal"))?;
+                Ok(new_folder(&root, &path, &name)
+                    .map_err(msg)?
+                    .to_string_lossy()
+                    .into_owned())
+            }
+            "open" | "reveal" => {
+                let m = checked(&root, &path).map_err(msg)?;
+                if action == "open" {
+                    let ext = path
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    if !m.is_file()
+                        || !matches!(
+                            ext.as_str(),
+                            "jpg"
+                                | "jpeg"
+                                | "png"
+                                | "gif"
+                                | "webp"
+                                | "txt"
+                                | "md"
+                                | "pdf"
+                                | "docx"
+                                | "pptx"
+                                | "xlsx"
+                                | "csv"
+                                | "mp3"
+                                | "mp4"
+                                | "wav"
+                                | "mkv"
+                                | "mov"
+                                | "avi"
+                                | "odt"
+                                | "rtf"
+                        )
+                    {
+                        return Err("Use Show in Explorer for this file type".into());
+                    }
+                }
+                launch(&path, action == "reveal")?;
+                Ok(String::new())
+            }
+            _ => Err("Unknown action".to_owned()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn creates_only_new_child_folders() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().join("private");
+        for name in ["..", "C:bad", "a/b", "a\\b", "CON", ""] {
+            assert!(new_folder(&root, p, name).is_err(), "{name}");
+        }
+        assert!(new_folder(&root, p, "Örnek").unwrap().is_dir());
+        assert!(new_folder(&root, p, "Örnek").is_err());
+    }
+    #[test]
+    fn preview_limits_and_protection() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().join("private");
+        fs::create_dir(&root).unwrap();
+        let file = p.join("a.txt");
+        fs::write(&file, b"text").unwrap();
+        assert_eq!(preview(&root, &file).unwrap(), b"text");
+        fs::write(&file, vec![0; 524289]).unwrap();
+        assert!(preview(&root, &file).is_err());
+        for x in [root.join("secret.txt"), p.join("a.exe")] {
+            fs::write(&x, b"hidden").unwrap();
+            assert!(preview(&root, &x).is_err());
+        }
+    }
+}

@@ -87,6 +87,9 @@ fn main() {
             recycle::recycle_file,
             startup::startup_location,
             archive_helper::archive_helper,
+            workspace_actions::workspace_action,
+            workspace_actions::preview_bytes,
+            native_archive::native_archive,
             tools::calculate_file_hash,
             tools::compare_file_contents,
             tools::scan_duplicates,
@@ -161,8 +164,10 @@ mod history;
 mod recycle;
 
 mod archive_helper;
+mod native_archive;
 mod signed_update;
 mod startup;
+mod workspace_actions;
 
 mod process_lock;
 

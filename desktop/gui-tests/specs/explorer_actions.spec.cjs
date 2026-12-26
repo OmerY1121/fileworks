@@ -1,0 +1,134 @@
+"use strict";
+const {test,expect}=require("../fixtures.cjs");
+const {installWorkspaceMock}=require("../workspace-mock.cjs");
+const primary="#primary-panel";
+const row=page=>page.locator(primary+" .file-row");
+const dialog=page=>page.locator("dialog.workspace-dialog[open]");
+const btn=(root,name)=>root.getByRole("button",{name,exact:true});
+const calls=(page,command)=>page.evaluate(cmd=>window.__fwWorkspaceMock.calls.filter(c=>c.command===cmd).map(c=>c.args),command);
+test.beforeEach(async({page})=>{
+    await installWorkspaceMock(page);
+    await page.goto("/");
+    await page.evaluate(()=>{
+        window.__fwWorkspaceMock.handlers={
+            list_directory:({path})=>({path,parent:null,skipped:0,entries:["b.txt","a.txt","photos"].map((name,i)=>({
+                name,path:path+"\\"+name,kind:i===2?"directory":"file",bytes:3-i,modified:100+i
+            }))}),
+            capture_source_identity:({source})=>"snapshot:"+source,
+            execute_file_operation:()=>({completed:true,message:"ok"}),
+            workspace_action:({action,name})=> action==="known" ? "C:\\"+name : "",
+            preview_bytes:()=>new TextEncoder().encode("<b>safe</b>").buffer,
+            native_archive:()=>null
+        };
+    });
+    await page.locator('#primary-panel [data-action="refresh"]').click();
+    await expect(row(page)).toHaveCount(3);
+});
+test("sort, filter, preview and file association preserve the displayed target",async({page})=>{
+    const panel=page.locator(primary);
+    await btn(panel,"Name").click();
+    await expect(row(page).first()).toContainText("a.txt");
+    await btn(panel,"Size").click();
+    await expect(row(page).first()).toContainText("photos");
+    await btn(panel,"Modified").click();
+    await expect(row(page).first()).toContainText("b.txt");
+    await panel.getByRole("searchbox").fill("A.TXT");
+    await expect(row(page)).toHaveCount(1);
+    await row(page).dblclick();
+    expect((await calls(page,"workspace_action")).at(-1)).toMatchObject({action:"open",path:"C:\\Documents\\a.txt"});
+    await row(page).press("Space");
+    await expect(dialog(page).locator("pre")).toHaveText("<b>safe</b>");
+    await expect(dialog(page).locator("b")).toHaveCount(0);
+    await expect(panel.locator(".file-row")).toHaveCSS("cursor",/ginger\.svg/);
+});
+test("quick access, tabs, new folder and show in Explorer",async({page})=>{
+    const panel=page.locator(primary);
+    await btn(panel,"New tab").click();
+    await btn(panel,"Quick access").click();
+    await btn(dialog(page),"Downloads").click();
+    await expect(panel.locator(".path-input")).toHaveValue("C:\\downloads");
+    await btn(panel,"Close tab").click();
+    await expect(panel.locator(".path-input")).toHaveValue("C:\\Documents");
+    await row(page).first().click({button:"right"});
+    await btn(page,"Show in Explorer").click();
+    expect((await calls(page,"workspace_action")).at(-1).action).toBe("reveal");
+    await row(page).first().press("Control+Shift+n");
+    await dialog(page).locator("input").fill("New");
+    await btn(dialog(page),"Create folder").click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect((await calls(page,"workspace_action")).at(-1)).toEqual({action:"mkdir",path:"C:\\Documents",name:"New"});
+});
+for(const [shortcut,action] of [["c","copy"],["x","move"]]){
+    test("review and queue "+action+" with conflicts",async({page})=>{
+        await row(page).first().click();
+        await row(page).nth(1).click({modifiers:["Control"]});
+        await row(page).nth(1).press("Control+"+shortcut);
+        await expect(page.locator("#operation-message")).toContainText("Ready to paste");
+        await row(page).nth(1).press("Control+v");
+        const d=dialog(page);
+        await d.getByLabel("Destination",{exact:true}).fill("D:\\Backup");
+        await btn(d,"Preview changes").click();
+        await expect(d.locator("pre")).toContainText("b (2).txt");
+        expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+        await btn(d,"Add to queue").click();
+        await expect.poll(async()=> (await calls(page,"execute_file_operation")).length).toBe(2);
+        const result=await calls(page,"execute_file_operation");
+        expect(result[0].request).toMatchObject({action,policy:"reject",destination:"D:\\Backup\\b (2).txt"});
+    });
+}
+test("batch rename is previewed and undo requires confirmation",async({page})=>{
+    await row(page).first().click();
+    await row(page).nth(1).click({modifiers:["Control"]});
+    await page.locator('[data-file-operation="rename"]').click();
+    const d=dialog(page);
+    await d.locator("input").fill("Trip-");
+    await btn(d,"Preview changes").click();
+    await expect(d.locator("pre")).toContainText("Trip-002.txt");
+    await btn(d,"Cancel").click();
+    await row(page).first().press("Control+z");
+    await expect(page.locator("#recovery-action")).toHaveValue("undo-copy");
+    await expect(page.locator("#execute-recovery")).toBeDisabled();
+    expect(await calls(page,"run_history_action")).toHaveLength(0);
+});
+test("dragging between panes opens a review without executing",async({page})=>{
+    await page.locator("#dual-toggle").click();
+    await expect(page.locator("#secondary-panel .file-row")).toHaveCount(3);
+    await row(page).first().dragTo(page.locator("#secondary-panel .file-list"));
+    await expect(dialog(page).getByLabel("Destination",{exact:true})).toHaveValue("C:\\Documents");
+    expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+});
+test("native archive password confirmation blocks mismatches",async({page})=>{
+    await row(page).first().click({button:"right"});
+    await btn(page,"Create ZIP or 7Z").click();
+    const d=dialog(page);
+    await d.locator("select").selectOption("7z");
+    await d.locator("input[type=password]").first().fill("fixture");
+    await btn(d,"Create Archive").click();
+    await expect(d.getByRole("alert")).toHaveText("Passwords do not match.");
+    expect(await calls(page,"native_archive")).toHaveLength(0);
+    await d.locator("input[type=password]").last().fill("fixture");
+    await btn(d,"Create Archive").click();
+    await expect(d).toHaveCount(0);
+    expect((await calls(page,"native_archive"))[0].destination).toMatch(/\.7z$/);
+});
+
+test("folder merge only queues missing or renamed children",async({page})=>{
+    await page.evaluate(()=>{
+        const old=window.__fwWorkspaceMock.handlers.list_directory;
+        window.__fwWorkspaceMock.handlers.list_directory=({path})=>path.endsWith("photos")
+            ? {path,skipped:0,entries:[{name:"img.jpg",path:path+"\\img.jpg",kind:"file"}]}
+            : old({path});
+    });
+    const src=row(page).last();
+    await src.click();
+    await src.press("Control+c");
+    await src.press("Control+v");
+    const d=dialog(page);
+    await d.getByLabel("Destination",{exact:true}).fill("D:\\Backup");
+    await d.locator("select").selectOption("merge");
+    await btn(d,"Preview changes").click();
+    await expect(d.locator("pre")).toContainText("D:\\Backup\\photos\\img (2).jpg");
+    await d.locator("select").selectOption("skip");
+    await expect(btn(d,"Add to queue")).toBeDisabled();
+    expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+});

@@ -136,7 +136,7 @@ class ExplorerPanel {
 
         this.button("open").disabled =
             unavailable ||
-            (this.selected?.kind !== "directory" && !globalThis.FileWorksArchiveExplorer?.isArchive(this.selected) && !globalThis.FileWorksArchiveExplorer?.external(this.selected)) ||
+            !["directory","file"].includes(this.selected?.kind) ||
             !this.selected?.path;
     }
 
@@ -164,6 +164,9 @@ class ExplorerPanel {
             this.current = listing.path;
             this.parent = listing.parent;
             this.entries = listing.entries;
+            this.allEntries = listing.entries;
+            this.skipped = listing.skipped;
+            this.onDirectory?.();
             this.marked.clear();
             this.anchor = null;
             this.selected = null;
@@ -202,6 +205,10 @@ class ExplorerPanel {
     }
 
     openSelected() {
+        if (this.selected?.kind === "file" && /\.(rar|7z)$/i.test(this.selected.path)) {
+            globalThis.fwWorkspace.native(this, false);
+            return;
+        }
         if (globalThis.FileWorksArchiveExplorer?.external(this.selected)) {
             globalThis.FileWorksArchiveExplorer.helper(this, false);
             return;
@@ -215,6 +222,8 @@ class ExplorerPanel {
             this.selected.path
         ) {
             this.navigate(this.selected.path);
+        } else if (this.selected?.kind === "file") {
+            globalThis.fwWorkspace.open(this, "open");
         }
     }
 
@@ -314,7 +323,11 @@ class ExplorerPanel {
 
                 event.preventDefault();
 
-                this.select(entry, row);
+                if (!this.marked.has(entry)) this.select(entry, row);
+                if (this.marked.size > 1) {
+                    globalThis.fwWorkspace.menu(this);
+                    return;
+                }
 
                 integration.openMenu(
                     this,

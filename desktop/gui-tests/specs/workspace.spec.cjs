@@ -481,7 +481,7 @@ test("Turkish explorer keeps the last row and item count inside the window", asy
     await expect(page.locator("#primary-panel .panel-status")).toContainText("28 öğe · 1 seçili");
 });
 
-test("ZIP shortcut prepares multiple sources, preserves both and disables single actions", async ({page}) => {
+test("ZIP shortcut prepares multiple sources and preserves both", async ({page}) => {
     await setup(page);
     await page.evaluate(() => {
         window.__fwWorkspaceMock.handlers = {list_directory: ({path}) => ({
@@ -496,7 +496,7 @@ test("ZIP shortcut prepares multiple sources, preserves both and disables single
     await panel.locator(".file-row").first().click();
     await panel.locator(".file-row").nth(1).click({modifiers:["Control"]});
     await expect(panel.locator(".file-row.selected")).toHaveCount(2);
-    await expect(page.locator('[data-file-operation="rename"]')).toBeDisabled();
+    await expect(page.locator('[data-file-operation="rename"]')).toBeEnabled();
     await panel.getByRole("button", {name:"ZIP",exact:true}).click();
     await expect(page.locator('[data-archive-handoff="sources"]')).toHaveValue(/a.jpg\n.*b.mp4/);
     await expect(page.locator('[data-archive-handoff="destination"]')).toHaveValue(/Archive \(2\).zip$/);
@@ -558,7 +558,7 @@ test("Delete requires a selected file and confirmation, never Shift+Delete", asy
     expect(await calls()).toEqual([source]);
 });
 
-test("trash stays unavailable for folders, links and groups", async ({page}) => {
+test("trash rejects folders and links and confirms the complete file group", async ({page}) => {
     await installWorkspaceMock(page, [], {recycle:true});
     await page.goto("/");
     await page.evaluate(() => {
@@ -581,5 +581,10 @@ test("trash stays unavailable for folders, links and groups", async ({page}) => 
     await rows.nth(2).click();
     await expect(trash).toBeEnabled();
     await rows.nth(3).click({modifiers:["Control"]});
-    await expect(trash).toBeDisabled();
+    await expect(trash).toBeEnabled();
+    await trash.click();
+    await expect(page.locator("#trash-source")).toContainText("sample2");
+    await expect(page.locator("#trash-source")).toContainText("sample3");
+    await page.locator("#trash-cancel").click();
+    expect(await page.evaluate(() => window.__fwWorkspaceMock.calls.some(c => c.command==="recycle_file"))).toBe(false);
 });

@@ -1,4 +1,5 @@
 adler2 2.0.1   https://crates.io/crates/adler2/2.0.1
+aes 0.9.4   https://crates.io/crates/aes/0.9.4
 ahash 0.8.15   https://crates.io/crates/ahash/0.8.15
 aho-corasick 1.1.5   https://crates.io/crates/aho-corasick/1.1.5
 alloc-no-stdlib 3.0.0   https://crates.io/crates/alloc-no-stdlib/3.0.0
@@ -13,15 +14,17 @@ autocfg 1.5.1   https://crates.io/crates/autocfg/1.5.1
 base64 0.21.7   https://crates.io/crates/base64/0.21.7
 base64 0.23.1   https://crates.io/crates/base64/0.23.1
 base64ct 1.8.3   https://crates.io/crates/base64ct/1.8.3
-bit-set 0.8.0   https://crates.io/crates/bit-set/0.8.0
 bit-set 0.11.1   https://crates.io/crates/bit-set/0.11.1
-bit-vec 0.8.0   https://crates.io/crates/bit-vec/0.8.0
+bit-set 0.8.0   https://crates.io/crates/bit-set/0.8.0
 bit-vec 0.10.2   https://crates.io/crates/bit-vec/0.10.2
+bit-vec 0.8.0   https://crates.io/crates/bit-vec/0.8.0
 bitflags 1.3.2   https://crates.io/crates/bitflags/1.3.2
 bitflags 2.13.2   https://crates.io/crates/bitflags/2.13.2
+blake2s_simd 1.0.5   https://crates.io/crates/blake2s_simd/1.0.5
 blake3 1.8.7   https://crates.io/crates/blake3/1.8.7
 block-buffer 0.10.4   https://crates.io/crates/block-buffer/0.10.4
 block-buffer 0.12.1   https://crates.io/crates/block-buffer/0.12.1
+block-padding 0.4.2   https://crates.io/crates/block-padding/0.4.2
 block2 0.6.2   https://crates.io/crates/block2/0.6.2
 brotli 9.1.3   https://crates.io/crates/brotli/9.1.3
 brotli-decompressor 6.4.0   https://crates.io/crates/brotli-decompressor/6.4.0
@@ -37,6 +40,7 @@ camino 1.2.6   https://crates.io/crates/camino/1.2.6
 cargo-platform 0.1.9   https://crates.io/crates/cargo-platform/0.1.9
 cargo_metadata 0.19.2   https://crates.io/crates/cargo_metadata/0.19.2
 cargo_toml 1.0.1   https://crates.io/crates/cargo_toml/1.0.1
+cbc 0.2.1   https://crates.io/crates/cbc/0.2.1
 cc 1.11.3   https://crates.io/crates/cc/1.11.3
 cesu8 1.1.0   https://crates.io/crates/cesu8/1.1.0
 cfb 0.14.0   https://crates.io/crates/cfb/0.14.0
@@ -44,9 +48,11 @@ cfg-expr 0.15.8   https://crates.io/crates/cfg-expr/0.15.8
 cfg-if 1.0.5   https://crates.io/crates/cfg-if/1.0.5
 cfg_aliases 0.2.2   https://crates.io/crates/cfg_aliases/0.2.2
 chrono 0.4.45   https://crates.io/crates/chrono/0.4.45
+cipher 0.5.3   https://crates.io/crates/cipher/0.5.3
+cmov 0.5.4   https://crates.io/crates/cmov/0.5.4
 combine 4.6.9   https://crates.io/crates/combine/4.6.9
-const-oid 0.9.6   https://crates.io/crates/const-oid/0.9.6
 const-oid 0.10.3   https://crates.io/crates/const-oid/0.10.3
+const-oid 0.9.6   https://crates.io/crates/const-oid/0.9.6
 constant_time_eq 0.4.2   https://crates.io/crates/constant_time_eq/0.4.2
 constant_time_eq 0.6.2   https://crates.io/crates/constant_time_eq/0.6.2
 cookie 0.18.3   https://crates.io/crates/cookie/0.18.3
@@ -54,6 +60,7 @@ core-foundation 0.10.1   https://crates.io/crates/core-foundation/0.10.1
 core-foundation-sys 0.8.7   https://crates.io/crates/core-foundation-sys/0.8.7
 core-graphics 0.25.0   https://crates.io/crates/core-graphics/0.25.0
 core-graphics-types 0.2.0   https://crates.io/crates/core-graphics-types/0.2.0
+cpubits 0.1.1   https://crates.io/crates/cpubits/0.1.1
 cpufeatures 0.2.17   https://crates.io/crates/cpufeatures/0.2.17
 cpufeatures 0.3.1   https://crates.io/crates/cpufeatures/0.3.1
 crc32fast 1.5.6   https://crates.io/crates/crc32fast/1.5.6
@@ -65,6 +72,7 @@ cssparser 0.37.0   https://crates.io/crates/cssparser/0.37.0
 cssparser 0.38.0   https://crates.io/crates/cssparser/0.38.0
 cssparser-macros 0.7.1   https://crates.io/crates/cssparser-macros/0.7.1
 ctor 1.0.14   https://crates.io/crates/ctor/1.0.14
+ctutils 0.4.9   https://crates.io/crates/ctutils/0.4.9
 curve25519-dalek 4.1.3   https://crates.io/crates/curve25519-dalek/4.1.3
 curve25519-dalek-derive 0.1.1   https://crates.io/crates/curve25519-dalek-derive/0.1.1
 darling 0.24.1   https://crates.io/crates/darling/0.24.1
@@ -149,6 +157,7 @@ hashlink 0.9.1   https://crates.io/crates/hashlink/0.9.1
 heck 0.4.1   https://crates.io/crates/heck/0.4.1
 heck 0.5.0   https://crates.io/crates/heck/0.5.0
 hex 0.4.3   https://crates.io/crates/hex/0.4.3
+hmac 0.13.0   https://crates.io/crates/hmac/0.13.0
 html5ever 0.39.0   https://crates.io/crates/html5ever/0.39.0
 html5ever 0.40.1   https://crates.io/crates/html5ever/0.40.1
 http 1.5.0   https://crates.io/crates/http/1.5.0
@@ -176,6 +185,7 @@ image-webp 0.2.5   https://crates.io/crates/image-webp/0.2.5
 indexmap 1.9.3   https://crates.io/crates/indexmap/1.9.3
 indexmap 2.14.2   https://crates.io/crates/indexmap/2.14.2
 infer 0.22.0   https://crates.io/crates/infer/0.22.0
+inout 0.2.6   https://crates.io/crates/inout/0.2.6
 ipnet 2.12.2   https://crates.io/crates/ipnet/2.12.2
 itoa 1.0.19   https://crates.io/crates/itoa/1.0.19
 javascriptcore-rs 1.1.2   https://crates.io/crates/javascriptcore-rs/1.1.2
@@ -210,9 +220,11 @@ linux-raw-sys 0.12.1   https://crates.io/crates/linux-raw-sys/0.12.1
 litemap 0.8.3   https://crates.io/crates/litemap/0.8.3
 lock_api 0.4.14   https://crates.io/crates/lock_api/0.4.14
 log 0.4.35   https://crates.io/crates/log/0.4.35
+lzma-rust2 0.27.0   https://crates.io/crates/lzma-rust2/0.27.0
 markup5ever 0.39.0   https://crates.io/crates/markup5ever/0.39.0
 markup5ever 0.40.0   https://crates.io/crates/markup5ever/0.40.0
 memchr 2.8.3   https://crates.io/crates/memchr/2.8.3
+memmap2 0.9.12   https://crates.io/crates/memmap2/0.9.12
 memoffset 0.9.1   https://crates.io/crates/memoffset/0.9.1
 mime 0.3.18   https://crates.io/crates/mime/0.3.18
 miniz_oxide 0.8.9   https://crates.io/crates/miniz_oxide/0.8.9
@@ -252,6 +264,7 @@ pango 0.18.3   https://crates.io/crates/pango/0.18.3
 pango-sys 0.18.0   https://crates.io/crates/pango-sys/0.18.0
 parking_lot 0.12.5   https://crates.io/crates/parking_lot/0.12.5
 parking_lot_core 0.9.12   https://crates.io/crates/parking_lot_core/0.9.12
+pbkdf2 0.13.0   https://crates.io/crates/pbkdf2/0.13.0
 percent-encoding 2.3.2   https://crates.io/crates/percent-encoding/2.3.2
 phf 0.13.1   https://crates.io/crates/phf/0.13.1
 phf 0.14.0   https://crates.io/crates/phf/0.14.0
@@ -285,6 +298,7 @@ quote 1.0.47   https://crates.io/crates/quote/1.0.47
 r-efi 5.3.0   https://crates.io/crates/r-efi/5.3.0
 r-efi 6.0.0   https://crates.io/crates/r-efi/6.0.0
 rand_core 0.6.4   https://crates.io/crates/rand_core/0.6.4
+rars 0.13.6   https://crates.io/crates/rars/0.13.6
 raw-window-handle 0.6.2   https://crates.io/crates/raw-window-handle/0.6.2
 redox_syscall 0.5.18   https://crates.io/crates/redox_syscall/0.5.18
 redox_users 0.5.3   https://crates.io/crates/redox_users/0.5.3
@@ -324,6 +338,8 @@ serialize-to-javascript 0.1.2   https://crates.io/crates/serialize-to-javascript
 serialize-to-javascript-impl 0.1.2   https://crates.io/crates/serialize-to-javascript-impl/0.1.2
 servo_arc 0.4.3   https://crates.io/crates/servo_arc/0.4.3
 servo_arc 0.5.0   https://crates.io/crates/servo_arc/0.5.0
+sevenz-rust2 0.30.0   https://crates.io/crates/sevenz-rust2/0.30.0
+sha1 0.11.0   https://crates.io/crates/sha1/0.11.0
 sha2 0.10.9   https://crates.io/crates/sha2/0.10.9
 sha2 0.11.1   https://crates.io/crates/sha2/0.11.1
 shlex 2.0.1   https://crates.io/crates/shlex/2.0.1
@@ -339,10 +355,10 @@ soup3-sys 0.5.0   https://crates.io/crates/soup3-sys/0.5.0
 spki 0.7.3   https://crates.io/crates/spki/0.7.3
 stable_deref_trait 1.2.1   https://crates.io/crates/stable_deref_trait/1.2.1
 static_vcruntime 3.0.0   https://crates.io/crates/static_vcruntime/3.0.0
-string_cache 0.9.0   https://crates.io/crates/string_cache/0.9.0
 string_cache 0.11.0   https://crates.io/crates/string_cache/0.11.0
-string_cache_codegen 0.6.1   https://crates.io/crates/string_cache_codegen/0.6.1
+string_cache 0.9.0   https://crates.io/crates/string_cache/0.9.0
 string_cache_codegen 0.11.2   https://crates.io/crates/string_cache_codegen/0.11.2
+string_cache_codegen 0.6.1   https://crates.io/crates/string_cache_codegen/0.6.1
 strsim 0.11.1   https://crates.io/crates/strsim/0.11.1
 subtle 2.6.1   https://crates.io/crates/subtle/2.6.1
 swift-rs 1.0.9   https://crates.io/crates/swift-rs/1.0.9

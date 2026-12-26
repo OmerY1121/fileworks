@@ -208,6 +208,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         );
 
         if (!actions.length) return false;
+        actions.unshift(...(globalThis.fwWorkspace?.commands(panel) || []));
         if (navigator.platform.startsWith("Win")) {
             if (external(panel.selected) || /\.zip$/i.test(panel.selected.path)) {
                 actions.unshift({ label: fwText("Browse or extract with 7-Zip"), helper: false });
@@ -232,7 +233,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
                 closeMenu();
 
                 try {
-                    if (Object.hasOwn(action, "helper")) helper(panel, action.helper);
+                    if (action.run) action.run();
+                    else if (Object.hasOwn(action, "helper")) helper(panel, action.helper);
                     else if (!transfer(action)) anchor.focus();
                 } catch (error) {
                     panel.status.textContent =
@@ -273,7 +275,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         const gzip = !creating && !/\.tar\.gz$/i.test(name) && /\.(gz|gzip)$/i.test(name);
         const base = creating
             ? (paths.length > 1 ? fwText("Archive") : name.replace(/\.[^.]+$/, "") || name)
-            : name.replace(/\.(tar\.gz|tgz|tar|zip|gz|gzip)$/i, "");
+            : name.replace(/\.(tar\.gz|tgz|tar|zip|rar|7z|gz|gzip)$/i, "");
         const stem = !base || /^\.+$/.test(base) ? fwText("Archive") : base;
         const dot = gzip ? stem.lastIndexOf(".") : -1;
         const suffix = creating ? ".zip" : dot > 0 ? stem.slice(dot) : "";
@@ -331,7 +333,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         };
         const zip = button("ZIP", () => quick(panel, "create"));
         zip.title = fwText("Create ZIP");
-        const extract = button(fwText("Extract"), () => quick(panel, "extract"));
+        const extract = button(fwText("Extract"), () => /\.(7z|rar)$/i.test(panel.selected?.path)
+            ? globalThis.fwWorkspace.native(panel,false) : quick(panel, "extract"));
         const star = button("☆", () => {
             const paths = favorites().filter(path => path !== panel.current);
             if (!favorites().includes(panel.current)) paths.unshift(panel.current);
@@ -357,7 +360,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         function refresh() {
             zip.disabled = !explorerInvoke || panel.busy || !panel.marked.size ||
                 ![...panel.marked].every(validEntry);
-            extract.hidden = !isArchive(panel.selected);
+            extract.hidden = !isArchive(panel.selected) && !/\.(7z|rar)$/i.test(panel.selected?.path);
             extract.disabled = panel.busy;
             star.disabled = panel.busy || !panel.current;
             const paths = favorites();
@@ -393,6 +396,10 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
                 document.querySelector("dialog[open]") || byId("explorer-view").hidden) return;
             try {
                 const paths = payload.paths;
+                if (paths.length === 1 && /\.(7z|rar)$/i.test(paths[0])) {
+                    globalThis.fwWorkspace.native(activeExplorerPanel,false,[{path:paths[0]}]);
+                    return;
+                }
                 prepare(paths, paths.length === 1 && archivePattern.test(paths[0]) ? "extract" : "create");
             } catch (error) {
                 activeExplorerPanel.status.textContent = String(error.message || error);

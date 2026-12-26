@@ -17,8 +17,9 @@ function updateTrashButton() {
         !recoveryRunning &&
         !window.fileworksTrashRunning &&
         !activeExplorerPanel?.busy &&
-        selected?.path &&
-        selected.kind === "file"
+        ((selected?.path && selected.kind === "file") ||
+            (activeExplorerPanel?.marked.size > 1 && [...activeExplorerPanel.marked].every(item =>
+                item.kind === "file" && item.path)))
     );
 }
 
@@ -40,9 +41,9 @@ trashButton.addEventListener("click", () => {
 
     if (trashButton.disabled) return;
 
-    trashSource = activeExplorerPanel.selected.path;
+    trashSource = [...activeExplorerPanel.marked].map(item => item.path);
 
-    byId("trash-source").textContent = trashSource;
+    byId("trash-source").textContent = trashSource.join("\n");
     trashDialog.showModal();
     byId("trash-cancel").focus();
 });
@@ -57,14 +58,15 @@ byId("trash-form").addEventListener("submit", async event => {
 
     if (
         !trashSource || !trashDialog.open || activeExplorerPanel?.busy ||
-        activeExplorerPanel?.selected?.path !== trashSource ||
+        activeExplorerPanel?.marked.size !== trashSource.length ||
+        [...activeExplorerPanel.marked].some((item,i) => item.path !== trashSource[i]) ||
         !recycleSupported ||
         queueRunning ||
         recoveryRunning ||
         window.fileworksTrashRunning
     ) return;
 
-    const source = trashSource;
+    const sources = trashSource;
 
     window.fileworksTrashRunning = true;
 
@@ -79,15 +81,16 @@ byId("trash-form").addEventListener("submit", async event => {
         false
     );
 
+    let done = 0;
     try {
-        const message = await explorerInvoke(
-            "recycle_file",
-            { source }
-        );
-
-        showOperationMessage(fwText.status(message), true);
+        for (const source of sources) {
+            const message = await explorerInvoke("recycle_file", { source });
+            done++;
+            showOperationMessage(sources.length === 1 ? fwText.status(message)
+                : fwText("Moved to Recycle Bin: {} / {}", done, sources.length), true);
+        }
     } catch (error) {
-        showOperationMessage(fwText.status(String(error)), false);
+        showOperationMessage((sources.length > 1 ? fwText("Moved to Recycle Bin: {} / {}", done, sources.length) + " · " : "") + fwText.status(String(error)), false);
     } finally {
         await refreshExplorerPanels();
 

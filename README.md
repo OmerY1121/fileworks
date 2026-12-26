@@ -133,7 +133,7 @@ Run `fileworks ops --help` for available commands.
 
 ## Current limitations
 
-- Windows Recycle Bin is available for one regular file on a local fixed drive.
+- Windows Recycle Bin is available for regular files on local fixed drives, with native confirmation for each file.
 - Cross-volume directory moves are not supported.
 - Cross-volume file moves require separate finalization.
 - Recovery backups are not automatically removed.
@@ -174,6 +174,14 @@ Run `python3 scripts/check_all.py --ci --gui` for full validation, including the
 - Windows GUI runtime validation remains pending.
 - Desktop operations sharing the same journal are protected by a process lock. External applications and CLI operations are not covered.
 - Windows executables are unsigned.
+
+## Explorer shortcuts
+
+- Use Ctrl+F to filter the current list. Click Name, Size or Modified to reverse the ordering.
+- Ctrl+T opens another folder tab. Ctrl+W closes the current tab when there are at least two. Quick access shows Windows known folders and recent locations from this session.
+- Ctrl+C, Ctrl+X and Ctrl+V work inside FileWorks. Review the destination and preview changes before adding the group to the queue. Drag to the opposite pane to copy, or hold Shift while dropping to move.
+- Select multiple items and press F2 to number their names with a common prefix. Ctrl+Shift+N creates a folder. Ctrl+Z opens the latest eligible history action for review.
+- Press Space on a selected file for a bounded local preview. Open common documents and media with the default Windows application. Use Show in Explorer for other types.
 
 ## Archive Studio
 

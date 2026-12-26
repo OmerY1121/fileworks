@@ -57,7 +57,9 @@ function updateOperationButtons() {
     );
 
     operationButtons.forEach(button => {
-        button.disabled = !enabled;
+        button.disabled = !enabled && !(panel?.marked.size > 1 && !panel.busy &&
+            !window.fileworksTrashRunning && !window.fileworksRecoveryRunning &&
+            [...panel.marked].every(item => item.path && ["file","directory"].includes(item.kind)));
     });
 
     document.dispatchEvent(
@@ -498,7 +500,9 @@ async function submitFileOperation(event) {
 
 operationButtons.forEach(button => {
     button.addEventListener("click", () => {
-        beginFileOperation(button.dataset.fileOperation);
+        if (activeExplorerPanel?.marked.size > 1) {
+            globalThis.fwWorkspace.batch(activeExplorerPanel, button.dataset.fileOperation);
+        } else beginFileOperation(button.dataset.fileOperation);
     });
 });
 
