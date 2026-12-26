@@ -33,13 +33,16 @@
     let busy = false;
     let activePreview;
     let copyReviewId;
+    let actionReviewId;
     let lastId = 0;
 
     const message = text => { get("status").textContent = text; };
     function clearReview() {
         get("review").replaceChildren();
-        get("copy").hidden = true;
+        get("queue-copy").hidden = get("copy").hidden = true;
         copyReviewId = undefined;
+        actionReviewId = undefined;
+        get("action").hidden = true;
     }
     function invoke(command, args) {
         const core = globalThis.__TAURI__?.core;
@@ -170,6 +173,7 @@
         const manual = draft.trigger.kind === "manual";
         get("wait").hidden = manual;
         get("monitor").hidden = manual;
+        get("continuous-option").hidden = get("arm-option").hidden = manual;
     }
     function shape(object, keys) {
         if (!object || typeof object !== "object" || Array.isArray(object)
@@ -317,7 +321,15 @@
                 if (request.cancelled) return;
                 if (result.copy_review === true) {
                     copyReviewId = request.id;
-                    get("copy").hidden = false;
+                    get("queue-copy").textContent="Queue copy for approval";
+                    get("queue-copy").hidden = get("copy").hidden = false;
+                }
+                if (result.action_review) {
+                    actionReviewId = request.id;
+                    get("queue-copy").textContent="Queue actions for approval";
+                    get("queue-copy").hidden=false;
+                    get("action").hidden = false;
+                    get("review").append(element("li", result.action_review));
                 }
                 const reviewLabels = {
                     read_only: "Read only",
@@ -359,37 +371,80 @@
         get("cancel").hidden = false;
         get("cancel").textContent = "Stop monitoring";
         try {
-            const entries = await invoke("fileflow_monitor", { id: request.id, document, source });
+            const args = { id: request.id, document, source };
+            if (get("continuous").checked) args.continuous = true;
+            if (get("arm").checked) { text(source); args.runReviewed = true; }
+            const entries = await invoke("fileflow_monitor", args);
             for (const entry of entries) {
                 const row = `${entry.source} · ${entry.outcome}`;
                 get("review").append(element("li", row));
                 history(row);
             }
-            message(`Monitoring ended. ${entries.length} trigger previews recorded.`);
+            message(args.runReviewed ? `Monitoring ended. ${entries.length} recent results shown.` : `Monitoring ended. ${entries.length} trigger previews recorded.`);
         } finally {
             activePreview = undefined;
             get("cancel").hidden = true;
             get("cancel").textContent = "Cancel preview";
         }
     }, "Choose folders to start monitoring."));
-    get("copy").addEventListener("click", () => task(async () => {
-        if (copyReviewId === undefined) return;
-        const id = copyReviewId;
+    function confirmAction(id, row) {
+        return task(async () => {
+            if (id === undefined) return;
+            if (row) row.remove();
+            else clearReview();
+            const request = { id, action: true };
+            activePreview = request;
+            get("cancel").hidden=false;
+            get("cancel").textContent="Stop workflow";
+            try {
+                const result = await invoke("fileflow_confirm_action", { id });
+                message(result);
+                history(result);
+            } finally {
+                activePreview=undefined;
+                get("cancel").hidden=true;
+                get("cancel").textContent="Cancel preview";
+            }
+        }, "Review the action in the desktop dialog.");
+    }
+    get("action").addEventListener("click", () => confirmAction(actionReviewId));
+    get("queue-copy").addEventListener("click", () => task(async () => {
+        const action = actionReviewId !== undefined;
+        const id = action ? actionReviewId : copyReviewId;
+        if (id === undefined) return;
+        await invoke("fileflow_queue_copy", { id });
+        const row = element("li", `${draft.name} · ${get("source").value} `);
+        row.append(button(action ? "Review queued actions" : "Review queued copy", () => action ? confirmAction(id, row) : confirmCopy(id, row)),
+            button("Discard", () => task(async () => {
+                await invoke("fileflow_discard_queued", { id });
+                row.remove();
+                message("Queued review discarded.");
+            }, "Discarding queued review…")));
+        get("inbox").append(row);
         clearReview();
-        const request = { id, cancelled: false, copy: true };
-        activePreview = request;
-        get("cancel").hidden = false;
-        get("cancel").textContent = "Cancel copy";
-        try {
-            const result = await invoke("fileflow_confirm_copy", { id });
-            message(result);
-            history(result);
-        } finally {
-            activePreview = undefined;
-            get("cancel").hidden = true;
-            get("cancel").textContent = "Cancel preview";
-        }
-    }, "Review the copy in the desktop dialog."));
+        message(action ? "Actions queued for review." : "Copy queued for review.");
+    }, "Queuing review…"));
+    get("copy").addEventListener("click", () => confirmCopy(copyReviewId));
+    function confirmCopy(id, row) {
+        return task(async () => {
+            if (id === undefined) return;
+            if (row) row.remove();
+            else clearReview();
+            const request = { id, cancelled: false, copy: true };
+            activePreview = request;
+            get("cancel").hidden = false;
+            get("cancel").textContent = "Cancel copy";
+            try {
+                const result = await invoke("fileflow_confirm_copy", { id });
+                message(result);
+                history(result);
+            } finally {
+                activePreview = undefined;
+                get("cancel").hidden = true;
+                get("cancel").textContent = "Cancel preview";
+            }
+        }, "Review the copy in the desktop dialog.");
+    }
     get("cancel").addEventListener("click", async () => {
         const request = activePreview;
         if (!request || request.cancelled) return;
@@ -397,7 +452,7 @@
         message("Stopping FileFlow. Close any open desktop dialog.");
         try {
             await invoke("fileflow_cancel_preview", { id: request.id });
-            if (!request.monitor && !request.copy && (!activePreview || activePreview === request)) message("Preview cancelled.");
+            if (!request.monitor && !request.copy && !request.action && (!activePreview || activePreview === request)) message("Preview cancelled.");
         } catch (error) {
             if (!activePreview || activePreview === request) message(errorText(error));
         }

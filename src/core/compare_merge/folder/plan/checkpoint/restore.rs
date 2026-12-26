@@ -1,5 +1,6 @@
 //! Explicit, single-file crash recovery. Never removes or overwrites a destination.
 mod batch;
+mod created;
 mod volume;
 use super::super::super::state_io::read_state;
 use super::super::{
@@ -39,6 +40,7 @@ struct Entry {
     destination: PathBuf,
     expected_destination: Option<FileFingerprint>,
     expected_source: Option<FileFingerprint>,
+    new_utf8_hash: Option<String>,
     expected_parent: Option<FileIdentity>,
     backup: Option<String>,
     retention_volume: Option<usize>,
@@ -48,6 +50,7 @@ struct Event {
     event: String,
     path: Option<PathBuf>,
     retained: Option<PathBuf>,
+    directory_identity: Option<FileIdentity>,
     expected: Option<FileFingerprint>,
     expected_parent: Option<FileIdentity>,
 }
@@ -255,6 +258,7 @@ fn restore_checked(
             | "intent"
             | "created"
             | "publish_intent"
+            | "recovery_retain_output_intent"
             | "recovery_retain_replacement_intent"
             | "incomplete"
             | "completed"
@@ -348,21 +352,8 @@ fn restore_checked(
         return Err(CompareError::SnapshotChanged);
     }
     // Confirm the checkpoint journal has not changed since inspection.
-    let mut options = OpenOptions::new();
-    options.read(true).append(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        options.custom_flags(0x0020_0000);
-    }
     check_storage(ctx)?;
-    let mut journal_file = options.open(&journal_path)?;
-    journal_snapshot.verify_handle(&journal_file, &journal_file.metadata()?)?;
+    let mut journal_file = open_journal(&journal_path, &journal_snapshot)?;
     if pass == Pass::Preflight {
         return Ok(None);
     }
@@ -411,4 +402,22 @@ fn restore_checked(
     }
     append(&mut journal_file, "undone", destination)?;
     Ok(Some(OriginalRecoveryOutcome::Restored))
+}
+
+fn open_journal(journal_path: &Path, journal_snapshot: &FileSnapshot) -> CompareResult<File> {
+    let mut options = OpenOptions::new();
+    options.read(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x0020_0000);
+    }
+    let journal_file = options.open(journal_path)?;
+    journal_snapshot.verify_handle(&journal_file, &journal_file.metadata()?)?;
+    Ok(journal_file)
 }

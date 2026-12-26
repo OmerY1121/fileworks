@@ -206,3 +206,117 @@ fn approved_copy_does_not_write_into_a_replaced_destination_folder() {
     assert!(!destination.join("result.txt").exists());
     assert!(!root.join("old-destination/result.txt").exists());
 }
+
+#[test]
+fn reviewed_zip_move_rename_and_sync_revalidate_then_execute() {
+    use fileworks::core::compare_merge::{CompareContext, CompareOptions};
+    use fileworks::modules::fileflow::reviewed_action::ReviewedAction;
+    for action in [
+        Action::Move {
+            destination: "moved.txt".into(),
+        },
+        Action::Rename {
+            destination: "renamed.txt".into(),
+        },
+        Action::Zip {
+            destination: "archive.zip".into(),
+        },
+        Action::Sync {
+            destination: "right".into(),
+        },
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let left = root.join("left");
+        let right = root.join("right");
+        fs::create_dir(&left).unwrap();
+        fs::create_dir(&right).unwrap();
+        fs::write(left.join("source.txt"), "data").unwrap();
+        let journal = Journal::open(root.join("journal")).unwrap();
+        let checkpoints = root.join("checkpoints");
+        fs::create_dir(&checkpoints).unwrap();
+        let mut workflow = definition();
+        workflow.actions = vec![action.clone()];
+        let mut ctx = CompareContext::new(CompareOptions::default(), ScanCancellation::new());
+        let (base, src, dest) = match &action {
+            Action::Sync { .. } => (root, "left", root),
+            Action::Rename { .. } => (left.as_path(), "source.txt", left.as_path()),
+            _ => (left.as_path(), "source.txt", right.as_path()),
+        };
+        let review =
+            || preview_workflow(&workflow, base, src, dest, ScanCancellation::new()).unwrap();
+        let pending = ReviewedAction::prepare(&review(), &mut ctx)
+            .unwrap()
+            .unwrap();
+        fs::write(left.join("source.txt"), "edit").unwrap();
+        assert!(pending.execute(&journal, &checkpoints, &mut ctx).is_err());
+        assert!(right.read_dir().unwrap().next().is_none());
+        assert!(left.join("source.txt").exists());
+        let pending = ReviewedAction::prepare(&review(), &mut ctx)
+            .unwrap()
+            .unwrap();
+        pending.execute(&journal, &checkpoints, &mut ctx).unwrap();
+        match action {
+            Action::Move { .. } => assert_eq!(fs::read(right.join("moved.txt")).unwrap(), b"edit"),
+            Action::Rename { .. } => {
+                assert_eq!(fs::read(left.join("renamed.txt")).unwrap(), b"edit")
+            }
+            Action::Sync { .. } => assert_eq!(fs::read(right.join("source.txt")).unwrap(), b"edit"),
+            Action::Zip { .. } => {
+                let mut archive =
+                    zip::ZipArchive::new(fs::File::open(right.join("archive.zip")).unwrap())
+                        .unwrap();
+                let mut data = String::new();
+                std::io::Read::read_to_string(&mut archive.by_index(0).unwrap(), &mut data)
+                    .unwrap();
+                assert_eq!(data, "edit");
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+
+#[test]
+fn multi_action_reviews_keep_order_and_preserve_the_source_on_a_stale_final_move() {
+    use fileworks::core::compare_merge::{CompareContext, CompareOptions};
+    use fileworks::modules::fileflow::reviewed_action::ReviewedAction;
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path();
+    let (journal, _) = setup(root);
+    let mut workflow = definition();
+    workflow.actions = vec![
+        copy("copy.txt"),
+        Action::Hash {},
+        Action::Zip {
+            destination: "out.zip".into(),
+        },
+        Action::Rename {
+            destination: "renamed.txt".into(),
+        },
+    ];
+    let report =
+        preview_workflow(&workflow, root, "source.txt", root, ScanCancellation::new()).unwrap();
+    let mut ctx = CompareContext::new(CompareOptions::default(), ScanCancellation::new());
+    let actions = ReviewedAction::sequence(report, &mut ctx).unwrap();
+    assert_eq!(actions.len(), 3);
+    let mut actions = actions.into_iter();
+    for _ in 0..2 {
+        actions
+            .next()
+            .unwrap()
+            .execute(&journal, root, &mut ctx)
+            .unwrap();
+    }
+    fs::write(root.join("source.txt"), "edit").unwrap();
+    assert!(
+        actions
+            .next()
+            .unwrap()
+            .execute(&journal, root, &mut ctx)
+            .is_err()
+    );
+    assert_eq!(fs::read(root.join("copy.txt")).unwrap(), b"data");
+    assert!(root.join("out.zip").exists());
+    assert!(!root.join("renamed.txt").exists());
+    assert_eq!(fs::read(root.join("source.txt")).unwrap(), b"edit");
+}

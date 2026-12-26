@@ -5,6 +5,7 @@ pub mod inputs;
 pub mod preview;
 pub mod records;
 pub mod safety;
+pub mod reviewed_action;
 
 use crate::core::{
     archive::validate_entry_path,

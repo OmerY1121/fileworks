@@ -173,6 +173,7 @@ impl Progress {
             "undo_intent"
             | "restore_original_intent"
             | "undone"
+            | "recovery_retain_output_intent"
             | "recovery_retain_replacement_intent" => {}
             _ if self.run != Run::Active => return Err(invalid()),
             _ => {}

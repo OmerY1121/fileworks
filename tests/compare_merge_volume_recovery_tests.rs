@@ -173,6 +173,18 @@ fn inspection_is_read_only_and_legacy_inspection_stays_separate() {
             .status,
         RecoveryStatus::PreparedOnly
     );
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_fileworks"))
+        .args(["compare-studio", "inspect-volumes"])
+        .arg(&f.central)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["status"], "PreparedOnly");
     assert!(inspect_merge_checkpoint(&f.central, &mut context()).is_err());
     assert!(!f.journal().exists());
     assert!(f.recover().is_err());
@@ -443,4 +455,67 @@ fn original_returned_before_final_journal_record_is_detected() {
     );
     assert_eq!(fs::read(f.journal()).unwrap(), log);
     assert_eq!(fs::read(f.saved()).unwrap(), b"new version");
+}
+
+#[test]
+fn interrupted_new_output_recovery_retains_the_exact_object_and_can_retry() {
+    for directory in [false, true] {
+        let t = tempfile::tempdir().unwrap();
+        let base = t.path().canonicalize().unwrap();
+        let left = base.join("left");
+        let right = base.join("right");
+        let state = base.join("state");
+        for p in [&left, &right, &state] {
+            fs::create_dir(p).unwrap();
+        }
+        if directory {
+            fs::create_dir(left.join("new")).unwrap();
+        } else {
+            fs::write(left.join("new"), b"new").unwrap();
+        }
+        let preview =
+            preview_folder_sync(&left, &right, None, SyncOptions::default(), &mut context())
+                .unwrap();
+        let plan = prepare_sync_plan(&preview, None, &mut context())
+            .unwrap()
+            .approve();
+        let cp = prepare_multi_volume_checkpoint(plan, &state, &[], &mut context()).unwrap();
+        let central = cp.directory().to_owned();
+        let receipt = cp
+            .execute_multi_volume_preserving_originals(&mut context())
+            .unwrap();
+        assert!(receipt.completed());
+        drop(receipt);
+        let target = right.join("new");
+        let recover = || {
+            MergeCheckpoint::retain_interrupted_output(
+                &central,
+                &central,
+                0,
+                &target,
+                &mut context(),
+            )
+        };
+        assert!(recover().is_err());
+        let journal = central.join("execution.jsonl");
+        let lines = fs::read_to_string(&journal).unwrap();
+        let prefix: String = lines
+            .split_inclusive('\n')
+            .filter(|line| !line.contains("\"event\":\"completed\""))
+            .collect();
+        fs::write(journal, prefix).unwrap();
+        if directory {
+            fs::write(target.join("added"), b"new user data").unwrap();
+            assert!(recover().is_err());
+            fs::remove_file(target.join("added")).unwrap();
+        } else {
+            fs::write(&target, b"bad").unwrap();
+            assert!(recover().is_err());
+            fs::write(&target, b"new").unwrap();
+        }
+        let saved = recover().unwrap();
+        assert!(!target.exists());
+        assert!(saved.exists());
+        assert_eq!(recover().unwrap(), saved);
+    }
 }

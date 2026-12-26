@@ -27,7 +27,7 @@ async function open(page) {
                 if (window.fileflowMock.hold) {
                     return new Promise((resolve, reject) => { rejectPreview = reject; });
                 }
-                return { skipped: false, copy_review: window.fileflowMock.copyReview, steps: JSON.parse(args.document).workflow.actions.map(action => ({
+                return { skipped: false, action_review: window.fileflowMock.actionReview, copy_review: window.fileflowMock.copyReview, steps: JSON.parse(args.document).workflow.actions.map(action => ({
                     review: action.kind === "hash" ? "read_only" : "new_output",
                     destination_payload_bytes: action.kind === "hash" ? 0 : 4,
                     detail: action.kind === "hash" ? "BLAKE3 sample" : null
@@ -35,6 +35,10 @@ async function open(page) {
             } else if (command === "fileflow_cancel_preview") {
                 rejectPreview(new Error("FileFlow preview cancelled"));
                 return true;
+            } else if (command === "fileflow_queue_copy" || command === "fileflow_discard_queued") {
+                return;
+            } else if (command === "fileflow_confirm_action") {
+                return "ZIP created. Operation mock";
             } else if (command === "fileflow_confirm_copy") {
                 return "Copy completed. Operation ID: mock-copy";
             } else if (command === "fileflow_monitor") {
@@ -174,4 +178,56 @@ test("monitor shows discovered events without presenting copy approval controls"
     await expect(view.locator("#fileflow-review")).toContainText("incoming/report.csv");
     await expect(view.getByRole("button", { name: "Review and copy" })).toBeHidden();
     expect(await page.evaluate(() => window.fileflowMock.calls.map(call => call.command))).toEqual(["fileflow_monitor"]);
+});
+
+test("continuous monitoring is opt-in and queued copies retain their preview IDs", async ({ page }) => {
+    const view = await open(page);
+    await page.evaluate(() => { window.fileflowMock.copyReview = true; });
+    await addAction(view, "copy");
+    await view.getByLabel("Relative destination", { exact: true }).fill("backup.csv");
+    await view.getByLabel("Preview input relative to the source folder").fill("report.csv");
+    await view.getByRole("button", { name: "Preview workflow" }).click();
+    await view.getByRole("button", { name: "Queue copy for approval" }).click();
+    await view.getByLabel("Trigger", { exact: true }).selectOption("file_created");
+    await view.getByLabel("Watch folder").fill("incoming");
+    await view.getByLabel("Monitor until stopped").check();
+    await view.getByRole("button", { name: "Monitor triggers" }).click();
+    await view.getByRole("button", { name: "Review queued copy" }).click();
+    await expect(view.getByRole("status")).toContainText("Copy completed");
+    const calls = await page.evaluate(() => window.fileflowMock.calls);
+    expect(calls.map(call => call.command)).toEqual(["fileflow_preview", "fileflow_queue_copy", "fileflow_monitor", "fileflow_confirm_copy"]);
+    expect(calls[2].args.continuous).toBe(true);
+    expect(calls[3].args.id).toEqual(calls[0].args.id);
+});
+
+test("a reviewed ZIP requires a separate action confirmation", async ({ page }) => {
+    const view=await open(page);
+    await page.evaluate(()=>{window.fileflowMock.actionReview="Create ZIP";});
+    await addAction(view,"zip");
+    await view.getByLabel("Relative .zip destination",{exact:true}).fill("out.zip");
+    await view.getByLabel("Preview input relative to the source folder").fill("report.csv");
+    await view.getByRole("button",{name:"Preview workflow"}).click();
+    const run=view.getByRole("button",{name:"Review and run action"});
+    await expect(run).toBeVisible();
+    await run.click();
+    await expect(view.getByRole("status")).toHaveText("ZIP created. Operation mock");
+    const calls=await page.evaluate(()=>window.fileflowMock.calls);
+    expect(calls.map(call=>call.command)).toEqual(["fileflow_preview","fileflow_confirm_action"]);
+    expect(calls[1].args.id).toBe(calls[0].args.id);
+});
+
+
+test("arming a monitor sends the selected input and explicit trigger approval request", async ({page}) => {
+    const view=await open(page);
+    await view.getByLabel("Trigger",{exact:true}).selectOption("interval");
+    await addAction(view,"zip");
+    await view.getByLabel("Relative .zip destination").fill("report.zip");
+    await view.getByLabel("Preview input relative to the source folder").fill("report.csv");
+    const arm=view.getByLabel(/Preapprove this input once/);
+    await expect(arm).not.toBeChecked();
+    await arm.check();
+    await view.getByRole("button",{name:"Monitor triggers"}).click();
+    await expect(view.getByRole("status")).toContainText("recent results");
+    const calls=await page.evaluate(()=>window.fileflowMock.calls);
+    expect(calls[0].args).toMatchObject({source:"report.csv",runReviewed:true});
 });

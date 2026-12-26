@@ -134,6 +134,10 @@ impl CompareContext {
         }
     }
 
+    pub(crate) fn cancellation(&self) -> &ScanCancellation {
+        &self.cancellation
+    }
+
     pub fn options(&self) -> CompareOptions {
         self.options
     }

@@ -6,7 +6,9 @@ Development candidate. Public beta approval and release validation are pending.
 
 - Add DeliveryGuard review, local ZIP exports, offline receipt verification, interrupted publication recovery and baseline-checked delta packages.
 - Add a Windows Explorer review verb and an offline updater for verified Windows x64 installers.
-- Integrate bounded FileFlow monitoring and native confirmation for a single journaled, no-clobber copy.
+- Run reviewed FileFlow file actions in order, queue approvals and opt in to continuous monitoring or one-time execution on a matching trigger.
+- Select additional checkpoint volumes for merge and sync, inspect interrupted sessions, and retain verified new outputs.
+- Inspect nested ZIPs, binary credential markers and OBJ material library references within explicit local scan limits.
 - Present bilingual beta terms and privacy drafts before the disabled installer control.
 
 ## 0.8.0

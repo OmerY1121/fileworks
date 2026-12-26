@@ -30,6 +30,7 @@ const ANALYSIS_BYTES: u64 = 64 * 1024 * 1024;
 pub enum StepPreview {
     File(FileActionPlan),
     Zip {
+        source: PathBuf,
         destination: PathBuf,
         advice: CompressionAdvice,
     },
@@ -242,6 +243,7 @@ impl StepHandler for PreviewHandler {
                     ));
                 }
                 StepPreview::Zip {
+                    source: self.source.clone(),
                     destination,
                     advice,
                 }

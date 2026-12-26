@@ -1,4 +1,6 @@
 //! Main-window FileFlow preview and native approval for a single no-clobber copy.
+use fileworks::core::compare_merge::{CompareContext, CompareLimits, CompareOptions};
+use fileworks::modules::fileflow::reviewed_action::ReviewedAction;
 use fileworks::{
     core::{directory_move::directory_identity, journal::Journal, storage::ScanCancellation},
     modules::fileflow::{
@@ -23,12 +25,20 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 #[derive(Default)]
 struct Registry {
     last_id: u64,
+    active_id: u64,
+    action: Option<Vec<ReviewedAction>>,
+    queued: std::collections::BTreeMap<u64, (ApprovalInbox, u64)>,
+    queued_actions: std::collections::BTreeMap<u64, Vec<ReviewedAction>>,
     active: Option<ScanCancellation>,
     review: Option<(ApprovalInbox, u64)>,
 }
 
 static REGISTRY: Mutex<Registry> = Mutex::new(Registry {
     last_id: 0,
+    active_id: 0,
+    action: None,
+    queued: std::collections::BTreeMap::new(),
+    queued_actions: std::collections::BTreeMap::new(),
     active: None,
     review: None,
 });
@@ -45,8 +55,10 @@ impl Job {
         }
         let cancellation = ScanCancellation::new();
         state.last_id = id;
+        state.active_id = id;
         state.active = Some(cancellation.clone());
         state.review = None;
+        state.action = None;
         Ok(Self(cancellation))
     }
 
@@ -54,14 +66,17 @@ impl Job {
         let mut state = REGISTRY
             .lock()
             .map_err(|_| "FileFlow session unavailable")?;
-        if state.active.is_some() || id != state.last_id {
+        if state.active.is_some() {
             return Err("FileFlow copy review is busy or stale".into());
         }
-        let (inbox, copy_id) = state
-            .review
-            .take()
-            .ok_or("FileFlow copy review is unavailable")?;
+        let (inbox, copy_id) = if id == state.last_id && state.review.is_some() {
+            state.review.take()
+        } else {
+            state.queued.remove(&id)
+        }
+        .ok_or("FileFlow copy review is unavailable")?;
         let cancellation = ScanCancellation::new();
+        state.active_id = id;
         state.active = Some(cancellation.clone());
         Ok((Self(cancellation), inbox, copy_id))
     }
@@ -154,6 +169,7 @@ pub struct Response {
     skipped: bool,
     steps: Vec<Step>,
     copy_review: bool,
+    action_review: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -349,14 +365,144 @@ pub async fn fileflow_preview(
             }
             state.review = Some((inbox, copy_id));
         }
+        let skipped=preview.state==RunState::Skipped;
+        let mut action_review=None;
+        if !copy_review && !wait_for_trigger.unwrap_or(false) {
+            let actions=ReviewedAction::sequence(preview,&mut action_context(&job.0)?).map_err(|e|e.to_string())?;
+            if !actions.is_empty() && (cfg!(not(windows)) || cfg!(feature="beta-native-validation") || !actions.iter().any(ReviewedAction::changes_existing_files)) {
+                action_review=Some(actions.iter().map(ReviewedAction::description).collect::<Vec<_>>().join("\n"));
+                REGISTRY.lock().map_err(|_|"FileFlow session unavailable")?.action=Some(actions);
+            }
+        }
         Ok(Response {
-            skipped: preview.state == RunState::Skipped,
+            action_review,
+            skipped,
             steps,
             copy_review,
         })
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+fn action_context(cancel: &ScanCancellation) -> Result<CompareContext, String> {
+    let limits =
+        CompareLimits::new(4096, 4096, MAX_APPROVED_COPY_BYTES).map_err(|e| e.to_string())?;
+    Ok(CompareContext::new(
+        CompareOptions {
+            limits,
+            ..CompareOptions::default()
+        },
+        cancel.clone(),
+    ))
+}
+
+#[tauri::command]
+pub async fn fileflow_confirm_action(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    id: u64,
+) -> Result<String, String> {
+    authorize(&window)?;
+    let (job, action) = {
+        let mut state = REGISTRY
+            .lock()
+            .map_err(|_| "FileFlow session unavailable")?;
+        if state.active.is_some() {
+            return Err("Stale or busy FileFlow action".into());
+        }
+        let action = if id == state.last_id && state.action.is_some() {
+            state.action.take()
+        } else {
+            state.queued_actions.remove(&id)
+        }
+        .ok_or("Review the action first")?;
+        let cancel = ScanCancellation::new();
+        state.active_id = id;
+        state.active = Some(cancel.clone());
+        (Job(cancel), action)
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = data_root(&app)?;
+        let mut completed = Vec::new();
+        let mut ctx = action_context(&job.0)?;
+        for (index, step) in action.into_iter().enumerate() {
+            if job.0.is_cancelled()
+                || !app
+                    .dialog()
+                    .message(step.description())
+                    .title("Confirm FileFlow action")
+                    .buttons(MessageDialogButtons::OkCancel)
+                    .blocking_show()
+            {
+                completed.push("Stopped before the next action.".into());
+                break;
+            }
+            let result = execute_step(step, &root, &mut ctx);
+            match result {
+                Ok(message) => completed.push(message),
+                Err(error) => {
+                    completed.push(format!("Action {} stopped: {error}", index + 1));
+                    return Err(completed.join("\n"));
+                }
+            }
+        }
+        Ok(completed.join("\n"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn execute_step(
+    action: ReviewedAction,
+    root: &Path,
+    ctx: &mut CompareContext,
+) -> Result<String, String> {
+    let journal_path = root.join("journal");
+    let _operation = crate::file_ops::OPERATION_LOCK
+        .lock()
+        .map_err(|_| "Operation lock unavailable")?;
+    let (source, destination) = action.paths();
+    for path in [source, destination] {
+        crate::protected_data::protect(root, path).map_err(|e| e.to_string())?;
+    }
+    let _process = crate::process_lock::acquire(&journal_path)?;
+    let journal = Journal::open(&journal_path).map_err(|e| e.to_string())?;
+    action.execute(&journal, root, ctx)
+}
+
+#[tauri::command]
+pub fn fileflow_queue_copy(window: tauri::WebviewWindow, id: u64) -> Result<(), String> {
+    authorize(&window)?;
+    let mut state = REGISTRY
+        .lock()
+        .map_err(|_| "FileFlow session unavailable")?;
+    if state.last_id != id
+        || state.active.is_some()
+        || state.queued.len() + state.queued_actions.len() >= 16
+    {
+        return Err("Cannot queue this review: stale, busy or queue full".into());
+    }
+    if let Some(review) = state.review.take() {
+        state.queued.insert(id, review);
+    } else if let Some(actions) = state.action.take() {
+        state.queued_actions.insert(id, actions);
+    } else {
+        return Err("Review unavailable".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn fileflow_discard_queued(window: tauri::WebviewWindow, id: u64) -> Result<(), String> {
+    authorize(&window)?;
+    let mut state = REGISTRY
+        .lock()
+        .map_err(|_| "FileFlow session unavailable")?;
+    if state.queued.remove(&id).is_none() && state.queued_actions.remove(&id).is_none() {
+        return Err("Queued review unavailable".into());
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -404,6 +550,18 @@ pub struct MonitorEntry {
     outcome: String,
 }
 
+fn take_triggered_actions<T>(
+    armed: &mut Option<T>,
+    input: &str,
+    approved_input: &str,
+) -> Option<T> {
+    if input == approved_input {
+        armed.take()
+    } else {
+        None
+    }
+}
+
 #[tauri::command]
 pub async fn fileflow_monitor(
     window: tauri::WebviewWindow,
@@ -411,6 +569,8 @@ pub async fn fileflow_monitor(
     id: u64,
     document: String,
     source: String,
+    continuous: Option<bool>,
+    run_reviewed: Option<bool>,
 ) -> Result<Vec<MonitorEntry>, String> {
     authorize(&window)?;
     let workflow = Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
@@ -426,12 +586,58 @@ pub async fn fileflow_monitor(
         let source_id = directory_identity(&source_root).map_err(|error| error.to_string())?;
         let destination_id =
             directory_identity(&destination_root).map_err(|error| error.to_string())?;
+        let app_root = data_root(&app)?;
+        let mut armed = None;
+        if run_reviewed.unwrap_or(false) {
+            let preview = preview_workflow(
+                &workflow,
+                &source_root,
+                &source,
+                &destination_root,
+                job.0.clone(),
+            )
+            .map_err(|e| e.to_string())?;
+            let actions = ReviewedAction::sequence(preview, &mut action_context(&job.0)?)
+                .map_err(|e| e.to_string())?;
+            if actions.is_empty() {
+                return Err("No executable actions for this source.".into());
+            }
+            if cfg!(windows)
+                && !cfg!(feature = "beta-native-validation")
+                && actions.iter().any(ReviewedAction::changes_existing_files)
+            {
+                return Err("This action requires the Windows validation build.".into());
+            }
+            for action in &actions {
+                if job.0.is_cancelled()
+                    || !app
+                        .dialog()
+                        .message(format!(
+                            "Run once on the next matching {:?} trigger for {:?}?\n{}",
+                            workflow.trigger,
+                            source,
+                            action.description()
+                        ))
+                        .title("Authorize triggered FileFlow action")
+                        .buttons(MessageDialogButtons::OkCancel)
+                        .blocking_show()
+                {
+                    return Ok(Vec::new());
+                }
+            }
+            armed = Some(actions);
+        }
         let start = Instant::now();
-        let mut watcher = Observer::new(&workflow.trigger, &source_root, start, LIMIT)?;
-        let mut entries = Vec::new();
-        while !job.0.is_cancelled() && start.elapsed() < LIMIT && entries.len() < MAX_EVENTS {
+        let continuous = continuous.unwrap_or(false);
+        let limit = if continuous { Duration::MAX } else { LIMIT };
+        let mut watcher = Observer::new(&workflow.trigger, &source_root, start, limit)?;
+        let mut entries = std::collections::VecDeque::with_capacity(MAX_EVENTS);
+        let running = |count| {
+            !job.0.is_cancelled() && start.elapsed() < limit && (continuous || count < MAX_EVENTS)
+        };
+        'monitor: while running(entries.len()) {
             for event in watcher.poll()? {
-                if job.0.is_cancelled() || start.elapsed() >= LIMIT || entries.len() == MAX_EVENTS {
+                if !running(entries.len()) {
                     break;
                 }
                 let Some(input) = event_source(&workflow, event, &source)? else {
@@ -453,9 +659,28 @@ pub async fn fileflow_monitor(
                 if job.0.is_cancelled() {
                     break;
                 }
+                let mut dispatched = false;
                 let outcome = match result {
                     Ok(preview) if preview.state == RunState::Skipped => {
                         "Conditions did not match.".into()
+                    }
+                    Ok(_)
+                        if let Some(actions) =
+                            take_triggered_actions(&mut armed, &input, &source) =>
+                    {
+                        dispatched = true;
+                        let mut messages = Vec::new();
+                        let mut ctx = action_context(&job.0)?;
+                        for action in actions {
+                            match execute_step(action, &app_root, &mut ctx) {
+                                Ok(summary) => messages.push(summary),
+                                Err(error) => {
+                                    messages.push(format!("Workflow stopped: {error}"));
+                                    break;
+                                }
+                            }
+                        }
+                        messages.join("\n")
                     }
                     Ok(preview) => format!(
                         "{} steps previewed. {} destination payload bytes.",
@@ -464,16 +689,22 @@ pub async fn fileflow_monitor(
                     ),
                     Err(error) => format!("Preview failed: {error}"),
                 };
-                entries.push(MonitorEntry {
+                if entries.len() == MAX_EVENTS {
+                    entries.pop_front();
+                }
+                entries.push_back(MonitorEntry {
                     source: input,
                     outcome,
                 });
+                if dispatched && !continuous {
+                    break 'monitor;
+                }
             }
-            if !job.0.is_cancelled() && entries.len() < MAX_EVENTS && start.elapsed() < LIMIT {
+            if running(entries.len()) {
                 std::thread::sleep(Duration::from_secs(1));
             }
         }
-        Ok(entries)
+        Ok(entries.into())
     })
     .await
     .map_err(|error| error.to_string())?
@@ -485,7 +716,7 @@ pub fn fileflow_cancel_preview(window: tauri::WebviewWindow, id: u64) -> Result<
     let state = REGISTRY
         .lock()
         .map_err(|_| "FileFlow session unavailable")?;
-    if id == state.last_id
+    if id == state.active_id
         && let Some(active) = &state.active
     {
         active.cancel();
@@ -505,6 +736,23 @@ mod tests {
             conditions: Vec::new(),
             actions: vec![fileworks::modules::fileflow::Action::Hash {}],
         }
+    }
+
+    #[test]
+    fn trigger_authorization_is_bound_to_one_input_and_consumed_once() {
+        let mut approval = Some(17);
+        assert_eq!(
+            take_triggered_actions(&mut approval, "other", "input"),
+            None
+        );
+        assert_eq!(
+            take_triggered_actions(&mut approval, "input", "input"),
+            Some(17)
+        );
+        assert_eq!(
+            take_triggered_actions(&mut approval, "input", "input"),
+            None
+        );
     }
 
     #[test]

@@ -83,6 +83,7 @@ impl MergeCheckpoint {
                 | "undo_intent"
                 | "restore_original_intent"
                 | "undone"
+                | "recovery_retain_output_intent"
                 | "recovery_retain_replacement_intent" => {}
                 _ => return Err(invalid()),
             }

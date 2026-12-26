@@ -496,6 +496,23 @@ pub async fn compare_studio_merge_execute(
     retain_originals: Option<bool>,
 ) -> Result<String, String> {
     primary(&window)?;
+    run_reviewed_merge(app,job_id,session_id,plan_id,confirmed,retain_originals.unwrap_or(false),false).await
+}
+#[tauri::command]
+pub async fn compare_studio_merge_execute_volumes(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    job_id: u64,
+    session_id: u64,
+    plan_id: u64,
+    confirmed: bool,
+    retain_originals: Option<bool>,
+) -> Result<String, String> {
+    primary(&window)?;
+    run_reviewed_merge(app,job_id,session_id,plan_id,confirmed,retain_originals.unwrap_or(false),true).await
+}
+
+async fn run_reviewed_merge(app:tauri::AppHandle, job_id:u64, session_id:u64, plan_id:u64, confirmed:bool, retain_originals:bool, multi_volume:bool)->Result<String,String>{
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -504,17 +521,57 @@ pub async fn compare_studio_merge_execute(
                 &session.phase,
                 plan_id,
                 confirmed,
-                retain_originals.unwrap_or(false),
+                retain_originals,
             )?;
             protect(&root, &session.paths)?;
             // Checkpoints are owned by the app, never a caller-selected path.
             // Reject linked/reparse-point ancestors before creating checkpoint storage.
             ensure_state_root(&root)?;
+            let volumes = if multi_volume {
+                use tauri_plugin_dialog::DialogExt;
+                if cfg!(windows) && !cfg!(feature = "beta-native-validation") {
+                    return Err(
+                        "Multi-volume execution requires the Windows validation build".into(),
+                    );
+                }
+                let Some(selected) = app
+                    .dialog()
+                    .file()
+                    .set_title(
+                        "Select private backup folder(s), one on each additional target volume",
+                    )
+                    .blocking_pick_folders()
+                else {
+                    return Ok("{\"cancelled\":true}".to_owned());
+                };
+                if selected.is_empty() || selected.len() > 31 {
+                    return Err("Select 1 to 31 backup folders".into());
+                }
+                let paths: Vec<PathBuf> = selected
+                    .into_iter()
+                    .map(|file| file.into_path().map_err(err))
+                    .collect::<Result<_, _>>()?;
+                protect(&root, &paths)?;
+                Some(paths)
+            } else {
+                None
+            };
             let Phase::Draft { value, .. } = std::mem::replace(&mut session.phase, Phase::Consumed)
             else {
                 return Err("Missing reviewed draft".into());
             };
-            let receipt = execute_reviewed(value, &root, &mut context(&job))?;
+            let mut ctx = context(&job);
+            let receipt = if let Some(volumes) = volumes {
+                let checkpoint =
+                    prepare_multi_volume_checkpoint(value.approve(), &root, &volumes, &mut ctx)
+                        .map_err(err)?;
+                let location = checkpoint.directory().to_owned();
+                checkpoint
+                    .execute_multi_volume_preserving_originals(&mut ctx)
+                    .map_err(|e| format!("{e}; checkpoint: {location:?}"))?
+            } else {
+                execute_reviewed(value, &root, &mut ctx)?
+            };
             let response = receipt_view(&receipt, None);
             session.phase = Phase::Receipt(receipt);
             response
@@ -966,16 +1023,54 @@ pub async fn compare_studio_inspect_checkpoint(
     app: tauri::AppHandle,
     job_id: u64,
     checkpoint_id: String,
+    multi_volume: Option<bool>,
 ) -> Result<String, String> {
     primary(&window)?;
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
     tauri::async_runtime::spawn_blocking(move || {
         require_idle_session()?;
-        inspect_record(&root, &checkpoint_id, &mut context(&job))
+        let mut ctx = context(&job);
+        if multi_volume.unwrap_or(false) {
+            let directory = checkpoint_path(&root, &checkpoint_id)?;
+            encode(&MergeCheckpoint::inspect_multi_volume(&directory, &mut ctx).map_err(err)?)
+        } else {
+            inspect_record(&root, &checkpoint_id, &mut ctx)
+        }
     })
     .await
     .map_err(err)?
+}
+#[tauri::command]
+pub async fn compare_studio_recover_volume(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    job_id: u64,
+    checkpoint_id: String,
+    operation_index: usize,
+    destination: PathBuf,
+    created_output: bool,
+) -> Result<String, String> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    primary(&window)?;
+    if cfg!(windows) && !cfg!(feature = "beta-native-validation") {
+        return Err("Multi-volume recovery requires the Windows validation build".into());
+    }
+    let root = root(&app)?;
+    let job = Job::begin(job_id)?;
+    tauri::async_runtime::spawn_blocking(move||{
+        require_idle_session()?;
+        protect(&root,std::slice::from_ref(&destination))?;
+        let central=checkpoint_path(&root,&checkpoint_id)?;
+        let retention=app.dialog().file().set_title("Select the private checkpoint directory on the destination volume").blocking_pick_folder().ok_or("Recovery cancelled")?.into_path().map_err(err)?;
+        let action=if created_output {"Retain the verified newly created file or empty directory"} else {"Restore the original, retaining any verified replacement"};
+        if !app.dialog().message(format!("{action}?\nCheckpoint: {checkpoint_id}\nOperation: {operation_index}\nDestination: {destination:?}\nStorage: {retention:?}")).title("Confirm checkpoint recovery").buttons(MessageDialogButtons::OkCancel).blocking_show(){return Err("Recovery cancelled".into());}
+        let _operation=crate::file_ops::OPERATION_LOCK.lock().map_err(|_|"Operation lock unavailable")?;
+        let _process=crate::process_lock::acquire(&root.join("journal"))?;
+        let mut ctx=context(&job);
+        if created_output { encode(&MergeCheckpoint::retain_interrupted_output(&central,&retention,operation_index,&destination,&mut ctx).map_err(err)?) }
+        else {encode(&MergeCheckpoint::restore_multi_volume_preserving_replacement(&central,&retention,operation_index,&destination,&mut ctx).map_err(err)?)}
+    }).await.map_err(err)?
 }
 #[tauri::command]
 pub async fn compare_studio_restore_original(

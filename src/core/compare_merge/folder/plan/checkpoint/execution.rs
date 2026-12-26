@@ -47,7 +47,7 @@ impl Retention<'_> {
 impl MergeCheckpoint {
     /// Explicit validation API for trusted, idle local filesystems only.
     /// Full rollback requires the live receipt. Restart recovery is per original.
-    /// Do not expose this through desktop or CLI commands.
+    /// Callers must bind every backup volume to explicit user selection and keep the live receipt for rollback.
     pub fn execute_multi_volume_preserving_originals(
         self,
         ctx: &mut CompareContext,
@@ -256,7 +256,7 @@ fn parent(path: &Path) -> CompareResult<&Path> {
     path.parent()
         .ok_or(CompareError::InvalidInput("Missing execution parent"))
 }
-fn sync_directory(path: &Path) -> CompareResult<()> {
+pub(super) fn sync_directory(path: &Path) -> CompareResult<()> {
     #[cfg(unix)]
     File::open(path)?.sync_all()?;
     #[cfg(not(unix))]
@@ -687,13 +687,23 @@ fn run_checkpoint(
                     Created::File(destination.clone(), fingerprint)
                 }
             };
+            let directory_identity = match &action {
+                Created::Directory(_, identity) => Some(identity.clone()),
+                _ => None,
+            };
             created.push(Receipt {
                 action,
-                parent: operation_parent,
+                parent: operation_parent.clone(),
                 operation: i,
             });
             sync_directory(parent(destination)?)?;
-            log(&mut journal, "created", Some(destination))?;
+            if let Some(identity) = directory_identity {
+                serde_json::to_writer(&mut journal, &serde_json::json!({"event":"created","path":destination,"directory_identity":identity,"expected_parent":operation_parent})).map_err(std::io::Error::other)?;
+                journal.write_all(b"\n")?;
+                journal.sync_all()?;
+            } else {
+                log(&mut journal, "created", Some(destination))?;
+            }
         }
         ctx.check_cancelled()?;
         log(&mut journal, "completed", None)

@@ -34,12 +34,14 @@ async function open(page, options={}) {
                 return JSON.stringify({session_id:args.jobId,kind:r.kind,preview});
             }
             case "compare_studio_merge_prepare":return JSON.stringify({session_id:args.sessionId,plan_id:args.jobId,executable:!options.blocked,requires_original_retention:Boolean(options.retain),operations:options.retain?[{DeleteFile:{destination:"/right/old.txt",expected_destination:{}}}]:[{WriteNewUtf8:{destination:"/new.txt",contents:"local"}}]});
+            case "compare_studio_merge_execute_volumes":
             case "compare_studio_merge_execute":return JSON.stringify({completed:true,created_count:1,checkpoint_directory:"/data/fileworks-checkpoint-1",failure:null});
             case "compare_studio_merge_rollback":return JSON.stringify({completed:true,created_count:0,rollback_error:null});
             case "compare_studio_merge_close":return null;
             case "compare_studio_capture_baseline":case "compare_studio_load_baseline":return 2;
             case "compare_studio_save_baseline":return null;
             case "compare_studio_inspect_checkpoint":return JSON.stringify({status:"NeedsManualReview"});
+            case "compare_studio_recover_volume":return JSON.stringify("Retained");
             case "compare_studio_restore_original":return JSON.stringify({status:"Restored"});
             case "compare_studio_restore_preserving_replacement":return JSON.stringify("Restored");
             default:return null;
@@ -119,4 +121,29 @@ test("baseline capture decline does not replace the common baseline",async({page
     await v.getByRole("button",{name:"Capture baseline"}).click();
     await expect(v.getByRole("status")).toHaveText("Baseline capture not approved.");
     expect(await calls(page,"compare_studio_capture_baseline")).toHaveLength(0);
+});
+
+test("multi-volume inspection uses the selected checkpoint without enabling legacy restore", async ({ page }) => {
+    const view = await open(page);
+    await view.getByLabel("Studio tool").selectOption("recovery");
+    await view.getByLabel("Checkpoint ID").fill("fileworks-checkpoint-1");
+    await view.getByLabel("Inspect multi-volume checkpoint").check();
+    await view.getByRole("button", { name: "Inspect checkpoint" }).click();
+    await expect(view.getByText("Inspection complete. No files changed.")).toBeVisible();
+    expect((await calls(page, "compare_studio_inspect_checkpoint"))[0].args.multiVolume).toBe(true);
+    await expect(view.getByRole("button", { name: "Restore original to empty target" })).toBeDisabled();
+});
+
+test("choosing additional volumes executes the reviewed sync through the volume command",async({page})=>{
+    const view=await open(page);
+    await pair(view,"sync");
+    await view.getByLabel("Choose backup folders on additional volumes at execution").check();
+    await view.getByRole("button",{name:"Preview merge / sync"}).click();
+    await view.getByRole("button",{name:"Prepare operation plan"}).click();
+    await view.getByLabel(/I reviewed the complete operation plan/).check();
+    page.once("dialog", d=>d.accept());
+    await view.getByRole("button",{name:"Execute approved plan"}).click();
+    await expect(view.getByText("Execution receipt",{exact:true})).toBeVisible();
+    expect(await calls(page,"compare_studio_merge_execute_volumes")).toHaveLength(1);
+    expect(await calls(page,"compare_studio_merge_execute")).toHaveLength(0);
 });

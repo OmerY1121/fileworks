@@ -185,6 +185,37 @@ pub fn create_zip(
     compression: CompressionLevel,
     limits: ArchiveLimits,
 ) -> io::Result<ArchiveResult> {
+    create_zip_inner(sources, destination, compression, limits, None)
+}
+
+/// Create a one-file ZIP from an independently reviewed content fingerprint.
+pub(crate) fn create_reviewed_zip(
+    source: &Path,
+    destination: &Path,
+    fingerprint: &crate::core::identity::FileFingerprint,
+    parent: &FileIdentity,
+) -> io::Result<ArchiveResult> {
+    let limits = ArchiveLimits {
+        max_entries: 1,
+        max_file_bytes: fingerprint.bytes.max(1),
+        max_total_bytes: fingerprint.bytes.max(1),
+    };
+    create_zip_inner(
+        &[source.to_owned()],
+        destination,
+        CompressionLevel::Balanced,
+        limits,
+        Some((fingerprint, parent)),
+    )
+}
+
+fn create_zip_inner(
+    sources: &[PathBuf],
+    destination: &Path,
+    compression: CompressionLevel,
+    limits: ArchiveLimits,
+    expected: Option<(&crate::core::identity::FileFingerprint, &FileIdentity)>,
+) -> io::Result<ArchiveResult> {
     if sources.is_empty() {
         return Err(invalid("No archive sources selected"));
     }
@@ -209,6 +240,12 @@ pub fn create_zip(
 
     let plan = plan_sources(sources, Some(&parent), limits)?;
 
+    if let Some((expected, directory)) = expected
+        && (&parent_identity != directory
+            || !matches!(plan.entries.as_slice(), [entry] if !entry.directory && entry.identity == expected.identity && entry.bytes == expected.bytes))
+    {
+        return Err(invalid("Reviewed ZIP source or destination changed"));
+    }
     super::progress::set_totals(plan.budget.bytes(), plan.entries.len() as u64);
 
     let (method, level) = match compression {
@@ -284,6 +321,15 @@ pub fn create_zip(
 
     super::zip_extract::validate_created_zip(temporary.as_file_mut(), limits)?;
 
+    if let Some((expected, _)) = expected {
+        use crate::core::hashing::{HashAlgorithm, hash_snapshot};
+        let mut archive =
+            zip::ZipArchive::new(temporary.as_file_mut()).map_err(io::Error::other)?;
+        let member = archive.by_index(0).map_err(io::Error::other)?;
+        if hash_snapshot(member, expected.bytes, HashAlgorithm::Blake3)? != expected.hash {
+            return Err(invalid("Reviewed ZIP content changed"));
+        }
+    }
     let archive_bytes = temporary.as_file().metadata()?.len();
 
     if directory_identity(&parent)? != parent_identity {

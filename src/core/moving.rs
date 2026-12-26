@@ -10,7 +10,7 @@ pub struct MovePlan {
 }
 
 impl MovePlan {
-    pub(super) fn identity(&self) -> &super::identity::FileIdentity {
+    pub(crate) fn identity(&self) -> &super::identity::FileIdentity {
         &self.identity
     }
 

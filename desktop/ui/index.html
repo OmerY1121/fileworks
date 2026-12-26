@@ -367,6 +367,8 @@
             <button type="button" class="primary-button" id="fileflow-preview">Preview workflow</button>
             <button type="button" id="fileflow-wait" hidden>Wait for trigger</button>
             <button type="button" id="fileflow-monitor" hidden>Monitor triggers</button>
+            <label id="fileflow-continuous-option" hidden><input type="checkbox" id="fileflow-continuous"> Monitor until stopped</label>
+            <label id="fileflow-arm-option" hidden><input type="checkbox" id="fileflow-arm"> Preapprove this input once for the next matching trigger</label>
         </div>
     </fieldset>
     <fieldset id="fileflow-library" class="tool-card fileflow-panel">
@@ -386,9 +388,12 @@
     <button type="button" id="fileflow-cancel" hidden>Cancel preview</button>
     <section class="tool-card fileflow-panel">
         <h2>Preview review</h2>
-        <p>Monitor runs up to eight read-only previews in five minutes. USB monitoring requires Windows. A single copy can be confirmed after a manual preview.</p>
+        <p>Monitor runs up to eight previews in five minutes by default. Continuous monitoring runs while the app is open and shows the last eight results when stopped. USB monitoring requires Windows. Manual previews can queue a copy or run reviewed file actions in order. Each write opens its own confirmation.</p>
         <ol id="fileflow-review"></ol>
+        <button type="button" id="fileflow-action" hidden>Review and run action</button>
         <button type="button" id="fileflow-copy" hidden>Review and copy</button>
+        <button type="button" id="fileflow-queue-copy" hidden>Queue copy for approval</button>
+        <ul id="fileflow-inbox" aria-label="Pending workflow approvals"></ul>
         <details>
             <summary>Preview history for this session</summary>
             <ul id="fileflow-history"></ul>
