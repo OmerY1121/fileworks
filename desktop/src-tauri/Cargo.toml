@@ -24,4 +24,4 @@ rars = { version = "=0.13.6", default-features = false, features = ["encryption"
 zip = { version = "=9.8.2", default-features = false, features = ["aes-crypto","deflate"] }
 
 [target."cfg(windows)".dependencies]
-windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Power", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }

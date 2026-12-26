@@ -32,6 +32,43 @@ pub(super) fn checked(root: &Path, path: &Path) -> io::Result<fs::Metadata> {
     path.symlink_metadata()
 }
 
+use fileworks::core::identity::fingerprint_file;
+use fileworks::core::{directory_move::directory_identity, identity::FileIdentity};
+use std::collections::BTreeMap;
+
+pub(crate) type Tree = BTreeMap<PathBuf, (FileIdentity, u64, Option<String>)>;
+
+pub(crate) fn snapshot(root: &Path, path: &Path) -> io::Result<Tree> {
+    if path.file_name().is_none() || !crate::workspace_actions::checked(root, path)?.is_dir() {
+        return Err(io::Error::other("Select a regular folder"));
+    }
+    let mut tree = Tree::new();
+    let mut todo = vec![path.to_owned()];
+    while let Some(current) = todo.pop() {
+        let relative = current
+            .strip_prefix(path)
+            .map_err(io::Error::other)?
+            .to_owned();
+        let meta = crate::workspace_actions::checked(root, &current)?;
+        let value = if meta.is_dir() {
+            for item in fs::read_dir(&current)? {
+                if tree.len() + todo.len() >= 100_000 {
+                    return Err(io::Error::other("Too many entries"));
+                }
+                todo.push(item?.path());
+            }
+            (directory_identity(&current)?, 0, None)
+        } else if meta.is_file() {
+            let file = fingerprint_file(&current)?;
+            (file.identity, file.bytes, Some(file.hash))
+        } else {
+            return Err(io::Error::other("Unsupported file type"));
+        };
+        tree.insert(relative, value);
+    }
+    Ok(tree)
+}
+
 pub(super) fn folder_size(root: &Path, source: &Path) -> io::Result<u64> {
     if !checked(root, source)?.is_dir() {
         return Err(io::Error::other("Invalid folder"));
@@ -230,6 +267,93 @@ fn drag_out(path: &Path) -> Result<String, String> {
         .map_err(|e| e.to_string())
 }
 
+fn portable(data: &str) -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe.parent().ok_or("No executable folder")?;
+    let file = dir.join("FileWorks.preferences.json");
+    if file.try_exists().map_err(|e| e.to_string())? {
+        let m = file.symlink_metadata().map_err(|e| e.to_string())?;
+        if !m.is_file() || crate::explorer::is_link(&m) || m.len() > 262144 {
+            return Err("Invalid preferences".into());
+        }
+    }
+    if data.is_empty() {
+        return if file.exists() {
+            fs::read_to_string(file).map_err(|e| e.to_string())
+        } else {
+            Ok(String::new())
+        };
+    }
+    if data.len() > 262144 {
+        return Err("Invalid preferences".into());
+    }
+    let values: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(data).map_err(|e| e.to_string())?;
+    if values.keys().any(|k| {
+        !matches!(
+            k.as_str(),
+            "fw.folders"
+                | "fw.tags"
+                | "fw.profiles"
+                | "fw.archive.fast"
+                | "fw.archive.format"
+                | "fileworks.theme"
+                | "fw.thumbs"
+                | "fw.targets"
+        ) && !k.starts_with("fw.key.")
+    }) {
+        return Err("Invalid preferences".into());
+    }
+    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+    std::io::Write::write_all(&mut tmp, data.as_bytes()).map_err(|e| e.to_string())?;
+    tmp.as_file().sync_all().map_err(|e| e.to_string())?;
+    tmp.persist(file).map_err(|e| e.to_string())?;
+    Ok(String::new())
+}
+
+#[cfg(windows)]
+fn power(app: &tauri::AppHandle, action: &str) -> Result<String, String> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    let _guard = crate::file_ops::OPERATION_LOCK
+        .try_lock()
+        .map_err(|_| "Operation engine is busy")?;
+    let prompt = if action == "sleep" {
+        crate::localize(
+            "Put this computer to sleep now?",
+            "Bilgisayar uykuya alınsın mı?",
+        )
+    } else {
+        crate::localize(
+            "Shut down now? Save your work first.",
+            "Bilgisayar kapatılsın mı? Önce çalışmalarınızı kaydedin.",
+        )
+    };
+    if !app
+        .dialog()
+        .message(prompt)
+        .buttons(MessageDialogButtons::OkCancel)
+        .blocking_show()
+    {
+        return Ok(String::new());
+    }
+    let ok = if action == "sleep" {
+        // Request ordinary sleep without forcing suspension or disabling wake events.
+        unsafe { windows::Win32::System::Power::SetSuspendState(false, false, false) }
+    } else {
+        let dir = std::env::var_os("SystemRoot").ok_or("Missing Windows directory")?;
+        std::process::Command::new(PathBuf::from(dir).join("System32/shutdown.exe"))
+            .args(["/s", "/t", "0"])
+            .status()
+            .map_err(|e| e.to_string())?
+            .success()
+    };
+    if ok {
+        Ok(String::new())
+    } else {
+        Err("Windows power request failed".into())
+    }
+}
+
 #[tauri::command]
 pub async fn workspace_action(
     app: tauri::AppHandle,
@@ -242,6 +366,9 @@ pub async fn workspace_action(
     tauri::async_runtime::spawn_blocking(move || {
         let msg = |e: io::Error| e.to_string();
         match action.as_str() {
+            "portable" => portable(&name),
+            #[cfg(windows)]
+            "sleep" | "shutdown" => power(&app, &action),
             "kind" | "drag" => {
                 let m = checked(&root, &path).map_err(msg)?;
                 let kind = if m.is_dir() {

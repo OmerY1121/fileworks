@@ -1,4 +1,5 @@
 pub mod tools;
+mod volumes;
 // Native, bounded archive reader. Never use archive names as absolute paths.
 use crate::workspace_actions::checked;
 use fileworks::core::{
@@ -121,17 +122,23 @@ fn unpack_selected(
                 Password::new(password),
                 (CODEC_MEMORY / 1024) as usize,
             )?;
-            reader.for_each_entries(|e, r| {
+            use sevenz_rust2::EntryDecision;
+            let mut found = false;
+            reader.for_each_entries_with_decision(|e, r| {
+                if found {
+                    return Ok(EntryDecision::Stop);
+                }
                 if e.windows_attributes() & 0x400 != 0 {
                     return Err(io::Error::other("Links are unsupported").into());
                 }
                 let relative = validate_entry_path(&e.name().replace('\\', "/"), e.is_directory())?;
                 if selected.is_none_or(|s| s == relative) {
                     output.item(e.name(), e.is_directory(), e.size(), r)?;
+                    found = selected.is_some();
                 } else {
                     output.budget.reserve_entry(e.size())?;
                 }
-                Ok(true)
+                Ok(EntryDecision::Continue)
             })?;
         }
         "rar" => {
@@ -144,13 +151,17 @@ fn unpack_selected(
                 .with_max_total_output_bytes(limits.max_total_bytes);
             let archive = rars::ArchiveReader::read_reader_with_options(file, options)?;
             // Approve every member before accepting any data from the decoder.
+            let mut selected_index = None;
             let mut sizes = std::collections::HashMap::new();
-            for item in archive.members() {
+            for (index, item) in archive.members().enumerate() {
                 let m = item.meta;
                 if m.is_redirection || m.is_split_before || m.is_split_after {
                     return Err("Unsupported link or split archive".into());
                 }
                 let relative = rar_name(&m.name, m.is_directory)?;
+                if selected == Some(relative.as_path()) {
+                    selected_index = Some(index);
+                }
                 output.budget.reserve_entry(m.unpacked_size)?;
                 if sizes
                     .insert(relative, (m.is_directory, m.unpacked_size))
@@ -160,7 +171,25 @@ fn unpack_selected(
                 }
             }
             if let Some(name) = selected {
-                space(folder, sizes.get(name).ok_or("Unknown member")?.1)?;
+                let size = sizes.get(name).ok_or("Unknown member")?.1;
+                space(folder, size)?;
+                if size <= 32 * 1024 * 1024 {
+                    let data = archive
+                        .read_member_at_with_options(
+                            selected_index.ok_or("Unknown member")?,
+                            options.with_max_member_output_bytes(32 * 1024 * 1024),
+                        )?
+                        .ok_or("Missing RAR payload")?;
+                    if data.len() as u64 != size {
+                        return Err("Invalid RAR member".into());
+                    }
+                    let target = folder.join(name);
+                    fs::create_dir_all(target.parent().ok_or("Invalid target")?)?;
+                    let mut f = fs::File::create_new(target)?;
+                    f.write_all(&data)?;
+                    f.sync_all()?;
+                    return Ok(());
+                }
             } else {
                 space(folder, output.budget.bytes())?;
             }
@@ -332,7 +361,7 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, fast: bool)
 
 #[cfg(test)]
 fn run(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, create: bool) -> Result<()> {
-    run_profile(root, paths, dest, password, create, false)
+    run_profile(root, paths, dest, password, create, false, false)
 }
 fn run_profile(
     root: &Path,
@@ -341,6 +370,7 @@ fn run_profile(
     password: &str,
     create: bool,
     fast: bool,
+    here: bool,
 ) -> Result<()> {
     if paths.is_empty()
         || paths.len() > ArchiveLimits::default().max_entries as usize
@@ -348,17 +378,18 @@ fn run_profile(
     {
         return Err("Invalid selection".into());
     }
-    let parent = dest.parent().ok_or("Invalid destination")?;
-    if !checked(root, parent)?.is_dir() || dest.try_exists()? {
+    if here && (create || paths[0].parent() != Some(dest)) {
+        return Err("Invalid extraction directory".into());
+    }
+    let parent = if here {
+        dest
+    } else {
+        tools::destination(root, dest)?
+    };
+    if !checked(root, parent)?.is_dir() {
         return Err("Choose a new destination".into());
     }
-    validate_entry_path(
-        dest.file_name()
-            .and_then(|x| x.to_str())
-            .ok_or("Invalid name")?,
-        false,
-    )?;
-    crate::protected_data::protect(root, dest)?;
+
     if create {
         return pack(root, paths, dest, password, fast);
     }
@@ -368,9 +399,36 @@ fn run_profile(
     }
     let identity = fileworks::core::identity::file_identity(src)?;
     let tmp = tempfile::tempdir_in(parent)?;
-    unpack(src, tmp.path(), password)?;
+    if ext(src) == "rar"
+        && src.file_stem().and_then(|s| s.to_str()).is_some_and(|s| {
+            s.to_ascii_lowercase()
+                .rsplit_once(".part")
+                .is_some_and(|(_, n)| n.parse::<usize>().is_ok())
+        })
+    {
+        volumes::rar(root, src, tmp.path(), password)?;
+    } else {
+        unpack(src, tmp.path(), password)?;
+    }
     if identity != fileworks::core::identity::file_identity(src)? {
         return Err("Source changed".into());
+    }
+    if here {
+        let mut outputs = Vec::new();
+        for entry in fs::read_dir(tmp.path())? {
+            let entry = entry?;
+            let target = dest.join(entry.file_name());
+            tools::destination(root, &target)?;
+            outputs.push((entry.path(), target));
+        }
+        for (entry, target) in outputs {
+            if checked(root, &entry)?.is_dir() {
+                tools::publish(root, &entry, &target)?;
+            } else {
+                tempfile::TempPath::try_from_path(entry)?.persist_noclobber(target)?;
+            }
+        }
+        return Ok(());
     }
     let plan = directory_move::plan_directory_move(tmp.path(), dest)?;
     let journal = Journal::open(root.join("journal"))?;
@@ -383,6 +441,33 @@ fn run_profile(
 }
 
 #[tauri::command]
+pub async fn archive_estimate(
+    app: tauri::AppHandle,
+    paths: Vec<PathBuf>,
+    fast: bool,
+) -> std::result::Result<u64, String> {
+    use fileworks::core::archive::advisor::{CompressionGoal, advise_compression};
+    let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        for p in &paths {
+            checked(&root, p).map_err(|e| e.to_string())?;
+        }
+        advise_compression(
+            &paths,
+            if fast {
+                CompressionGoal::Speed
+            } else {
+                CompressionGoal::Compatibility
+            },
+            ArchiveLimits::default(),
+        )
+        .map(|a| a.estimated_payload_bytes)
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 pub async fn native_archive(
     app: tauri::AppHandle,
     paths: Vec<PathBuf>,
@@ -390,6 +475,7 @@ pub async fn native_archive(
     password: String,
     create: bool,
     fast: Option<bool>,
+    here: Option<bool>,
 ) -> std::result::Result<(), String> {
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -404,6 +490,7 @@ pub async fn native_archive(
             &password,
             create,
             fast.unwrap_or(false),
+            here.unwrap_or(false),
         )
         .map_err(|e| e.to_string())
     })
@@ -414,6 +501,33 @@ pub async fn native_archive(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn here_checks_conflicts_before_publishing() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path().to_owned();
+        let src = dir.path().join("sample");
+        let zip = dir.path().join("a.zip");
+        fs::write(&src, b"original").unwrap();
+        run(&root, std::slice::from_ref(&src), &zip, "", true).unwrap();
+        let extract = || {
+            run_profile(
+                &root,
+                std::slice::from_ref(&zip),
+                dir.path(),
+                "",
+                false,
+                false,
+                true,
+            )
+        };
+        fs::write(&src, b"existing").unwrap();
+        assert!(extract().is_err());
+        assert_eq!(fs::read(&src).unwrap(), b"existing");
+        fs::remove_file(&src).unwrap();
+        extract().unwrap();
+        assert_eq!(fs::read(&src).unwrap(), b"original");
+    }
     #[test]
     fn stream_refuses_partial_reads_or_changes() {
         let tmp = tempfile::tempdir().unwrap();

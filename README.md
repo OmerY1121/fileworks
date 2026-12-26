@@ -135,15 +135,20 @@ Run `fileworks ops --help` for available commands.
 
 - Open ZIP, 7Z and RAR files to navigate their folders. Select an entry to extract it into a new output folder. The Windows installer registers FileWorks under Open with and preserves the current default app.
 - Use **Split into parts** on a file or archive. Choose the destination and part size. Repeat the same choices to resume a transfer using its .fwpartial directory. Select the completed .parts folder and use **Join parts**. Keep the manifest and every numbered part together. Joining checks the result before publishing it.
-- Use **File actions** for optional thumbnails, completion notifications and keyboard shortcuts. Space previews a file, Ctrl+F filters the current directory, Ctrl+P opens properties and Ctrl+Shift+T reopens a closed tab. Ctrl+Shift+N creates a folder. Folder labels last for the session.
-- Drop ordinary files into Explorer to review a copy, move or archive. On Windows, hold Alt while dragging an item out to offer a copy to another app. Drag between panes without Alt to review an internal copy.
-- The verified portable CI artifact includes the standalone executable and its SHA-256 checksum. WebView2 must be present. Settings, journals and licenses still use the Windows profile.
+- Use **File actions** for optional thumbnails, completion notifications and keyboard shortcuts. Space previews a file, Ctrl+F filters the current directory, Ctrl+P opens properties and Ctrl+Shift+T reopens a closed tab. Ctrl+Shift+N creates a folder. Folder labels persist. **Search subfolders** filters by name, extension, size and dates and shows the first 500 results.
+- Drop ordinary files into Explorer to review a copy, move or archive. On Windows, drag an item to the window edge or hold Alt and drag to offer a copy to another app. Drag between panes without Alt to review an internal copy.
+- The verified portable CI artifact includes the standalone executable and its SHA-256 checksum. WebView2 must be present. Use **Portable preferences** to explicitly export or import favorites, labels, profiles, paths and selected settings beside the executable. Journals and licenses stay in the Windows profile. Keep the portable drive private.
+- Use **Pause transfer** for copies to new destinations with the reject policy. After closing FileWorks, choose the same source and target again. Preserve the hidden .fileworks-resume- staging data and the app profile. Verification can take time before copying resumes. Free space on both drives after a disk-full error. Retry or skip unavailable queue items. Skipping a folder skips that job.
+- Select a one-time action in the queue to reveal a result, sleep or shut down. Windows asks for confirmation before a power action.
+- Use **Check archive** for a read-through check. Preview text or images up to 8 MiB. Use **Compression profiles** to save settings and sample the estimated payload. The estimate excludes headers and can differ from the final size.
+- Select .001 for raw parts, .z01 for classic split ZIP with a final .zip, or .part1.rar for multipart RAR extraction. Keep every volume together. Standard numbered parts have no manifest, so a missing final part can go undetected. ZIP64 spans and encrypted split ZIP are unsupported. Selective recovery needs readable metadata and any earlier solid data required by the decoder.
+- Windows Explorer offers **Extract here** and **Extract to folder** for ZIP, 7Z and RAR. Review first. Existing entries block extraction. Publishing several top-level items in place can leave partial results if interrupted.
 
 ## Current limitations
 
 - Windows Recycle Bin is available for regular files on local fixed drives, with native confirmation for each file.
 - In Windows Explorer view, right-click one folder and choose **Recycle folder**. Delete remains file-only. Recycle support requires a fixed local drive and native approval.
-- Moving a directory to another drive letter starts with a tracked copy. Compare the two trees and confirm separately before recycling the original. Cancel to keep both. Permissions, timestamps and alternate streams are outside the content check. The CLI directory move remains same-volume only.
+- Moving a file or directory to another drive letter on Windows with recycling available starts with a tracked copy. Compare the two trees and confirm separately before recycling the original. Cancel to keep both. Permissions, timestamps and alternate streams are outside the content check. The CLI directory move remains same-volume only.
 - Cross-volume file moves require separate finalization.
 - Recovery backups are not automatically removed.
 - Batch operations can retain partial results.

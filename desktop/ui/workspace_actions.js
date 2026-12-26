@@ -133,7 +133,121 @@ globalThis.fwWorkspace = (() => {
         await load(0, 0);
     }
     const open = guard((panel, action) => api(action, panel.selected.path));
-    function native(panel, create, entries = [...panel.marked]) {
+    function storedList(key){
+        try{
+            const value=JSON.parse(readPreference(key,"[]"));
+            return Array.isArray(value)?value:[];
+        }catch{return [];}
+    }
+    function rememberTarget(path){
+        const folder=parent(path);
+        savePreference("fw.targets",JSON.stringify([folder,...storedList("fw.targets").filter(p=>p!==folder)].slice(0,6)));
+    }
+    function targets(d,dest){
+        const recent=storedList("fw.targets").filter(p=>typeof p==="string");
+        if(!recent.length)return;
+        const group=node("details");
+        group.append(node("summary",fwText("Recent destinations")));
+        for(const folder of recent)group.append(button(folder,()=>{dest.value=joinedPath(folder,basename(dest.value));}));
+        d.append(group);
+    }
+    function advancedSearch(panel){
+        const d=dialog(fwText("Search subfolders"));
+        const query=field(fwText("Filter by name"));
+        const extension=field(fwText("Extensions"));
+        const min=field(fwText("Minimum MiB"),"","number"),max=field(fwText("Maximum MiB"),"","number");
+        const from=field(fwText("Modified from"),"","date"),to=field(fwText("Modified through"),"","date");
+        for(const el of [query,extension,min,max,from,to])labelInput(d,el.placeholder,el);
+        const result=node("div"),status=node("p");
+        result.className="fw-members";
+        let generation=0;
+        d.append(button(fwText("Search"),async()=>{
+            const token=++generation;
+            const pending=[panel.current],seen=new Set();
+            const suffixes=extension.value.toLowerCase().split(/[,; ]+/).map(v=>v.replace(/^[.]/,"")).filter(Boolean);
+            const phrase=query.value.toLocaleLowerCase(fileWorksLocale);
+            const low=Number(min.value)*1048576,high=max.value?Number(max.value)*1048576:Infinity;
+            const since=from.value?new Date(from.value+"T00:00:00").getTime():-Infinity;
+            const until=to.value?new Date(to.value+"T23:59:59.999").getTime():Infinity;
+            let matches=0,skipped=0;
+            result.replaceChildren();
+            while(pending.length && d.open && token===generation){
+                const path=pending.pop();
+                if(seen.has(path))continue;
+                seen.add(path);
+                status.textContent=fwText("Working…")+" "+path;
+                const data=await explorerInvoke("list_directory",{path}).catch(()=>null);
+                if(!d.open || token!==generation)return;
+                if(!data){skipped++;continue;}
+                skipped+=Number(data.skipped)||0;
+                for(const e of data.entries){
+                    if(!e.path)continue;
+                    if(e.kind==="directory")pending.push(e.path);
+                    if(e.kind!=="file"||!e.name.toLocaleLowerCase(fileWorksLocale).includes(phrase) ||
+                        (suffixes.length&&!suffixes.some(s=>e.name.toLowerCase().endsWith("."+s))) ||
+                        e.bytes<low||e.bytes>high||e.modified*1000<since||e.modified*1000>until)continue;
+                    matches++;
+                    result.append(button(e.path+" · "+formatFileSize(e.bytes),async()=>{
+                        d.close();
+                        if(await panel.navigate(path)){
+                            const i=panel.entries.findIndex(x=>x.path===e.path);
+                            if(i>=0){const row=panel.list.children[i];panel.select(panel.entries[i],row);row.scrollIntoView({block:"nearest"});}
+                        }
+                    }));
+                    if(matches===500){status.textContent=fwText("First 500 results. Narrow your search.");return;}
+                }
+            }
+            if(token===generation)status.textContent=fwText("{} matches · {} skipped",matches,skipped);
+        }),status,result);
+    }
+    function profiles(d,format,fast,entries){
+        const group=node("details"),name=field(fwText("Profile name")),saved=node("div");
+        const list=storedList("fw.profiles").filter(p=>p&&typeof p.name==="string"&&["7z","zip"].includes(p.format));
+        function refresh(){
+            saved.replaceChildren();
+            for(const p of list)saved.append(button(p.name+" · "+p.format,()=>{
+                name.value=p.name;format.value=p.format;fast.checked=p.fast===true;format.onchange();
+            }));
+        }
+        group.append(node("summary",fwText("Compression profiles")),name,button(fwText("Save profile"),()=>{
+            const label=name.value.trim();
+            if(!label)return;
+            const index=list.findIndex(p=>p.name===label);
+            if(index>=0)list.splice(index,1);
+            list.unshift({name:label,format:format.value,fast:fast.checked});
+            savePreference("fw.profiles",JSON.stringify(list));refresh();
+        }),saved);
+        refresh();
+        const estimate=node("p");
+        group.append(button(fwText("Estimate size"),async()=>{
+            estimate.textContent=fwText("Working…");
+            try{
+                const bytes=await explorerInvoke("archive_estimate",{paths:entries.map(e=>e.path),fast:fast.checked});
+                estimate.textContent=fwText("Sample estimate: {}",formatFileSize(bytes));
+            }catch(error){estimate.textContent=String(error);}
+        }),estimate);
+        d.append(group);
+    }
+    function portable(){
+        const d=dialog(fwText("Portable preferences"));
+        const keys=["fw.folders","fw.tags","fw.profiles","fw.archive.fast","fw.archive.format","fileworks.theme","fw.thumbs","fw.targets",
+            ...["Preview","Filter by name","New folder","Properties"].map(k=>"fw.key."+k)];
+        const status=node("p");
+        d.append(node("p",fwText("Includes folder paths. Save beside the app or load on another PC. Licenses stay on this device.")),
+            button(fwText("Save preferences"),async()=>{
+                const data=Object.fromEntries(keys.map(k=>[k,readPreference(k,"")]).filter(([,v])=>v));
+                try{await api("portable","",JSON.stringify(data));status.textContent=fwText("Saved");}
+                catch(e){status.textContent=String(e);}
+            }),button(fwText("Load preferences"),async()=>{
+                try{
+                    const data=JSON.parse(await api("portable"));
+                    for(const k of keys)if(typeof data[k]==="string")savePreference(k,data[k]);
+                    status.textContent=fwText("Restart FileWorks to apply changes.");
+                }catch(e){status.textContent=String(e);}
+            }),status);
+    }
+
+    function native(panel, create, entries = [...panel.marked],here=false) {
         if (!entries.length || panel.busy) return;
         const paths = entries.map(item => item.path);
         const d = dialog(create ? fwText("Create ZIP or 7Z") : fwText("Extract archive"));
@@ -157,11 +271,17 @@ globalThis.fwWorkspace = (() => {
                 save.textContent=fwText("Saved");
             });
             d.append(save);
+            profiles(d,format,fast,entries);
             format.onchange = () => {dest.value = dest.value.replace(/\.(zip|7z)$/i, "." + format.value);};
         }
         d.append(node("pre",paths.join("\n")));
         labelInput(d,fwText("Destination"),dest);
-        d.append(button(fwText("Choose folder"), async () => {
+        if(here){
+            dest.value=parent(paths[0]);
+            dest.readOnly=true;
+            d.append(node("small",fwText("Extract here without replacing existing files.")));
+        }else targets(d,dest);
+        if(!here)d.append(button(fwText("Choose folder"), async () => {
             const folder = await window.__TAURI__.dialog.open({directory:true});
             if (folder) dest.value = joinedPath(folder,basename(dest.value));
         }));
@@ -177,7 +297,8 @@ globalThis.fwWorkspace = (() => {
             ensureReady();
             if (create && password.value !== repeat.value) throw Error(fwText("Passwords do not match."));
             if (create && !dest.value.toLowerCase().endsWith("." + format.value)) throw Error(fwText("Check the archive extension."));
-            await explorerInvoke("native_archive",{paths,destination:dest.value,password:password.value,create,fast:fast.checked});
+            await explorerInvoke("native_archive",{paths,destination:dest.value,password:password.value,create,fast:fast.checked,...(here?{here}:{} )});
+            rememberTarget(dest.value);
             await refreshExplorerPanels();
             showOperationMessage(fwText("Operation completed."),true);
         });
@@ -266,7 +387,7 @@ globalThis.fwWorkspace = (() => {
                 names.set(key(name),{kind:"reserved"});
                 existing.add(key(destination));
                 const finishFolder=crossVolume(action,item,destination);
-                jobs.push({source:item.path,destination,action:finishFolder?"copy":action,finishFolder,expectedIdentity:item.expectedIdentity,
+                jobs.push({kind:item.kind,source:item.path,destination,action:finishFolder?"copy":action,finishFolder,expectedIdentity:item.expectedIdentity,
                     policy:"reject",backup:null,allowPolicy:false});
             }
         }
@@ -341,15 +462,44 @@ globalThis.fwWorkspace = (() => {
         if (!clipboard) throw Error(fwText("Copy or cut a selection in FileWorks first."));
         transfer(clipboard.items,panel.current,clipboard.action,clipboard);
     }
-    async function browseArchive(panel) {
-        const {path,name}=panel.selected;
+    function checkArchive(path){
+        const d=dialog(fwText("Check archive"));
+        const input=field(fwText("Password (optional)"),"","password");
+        input.autocomplete="off";
+        labelInput(d,fwText("Password (optional)"),input);
+        const result=node("p");
+        result.setAttribute("role","status");
+        const check=button(fwText("Check archive"),async()=>{
+            check.disabled=true;
+            result.textContent=fwText("Working…");
+            try{
+                await explorerInvoke("archive_tool",{path,tool:{action:"verify",password:input.value}});
+                result.textContent=fwText("All entries could be read. No errors detected.");
+            }catch(error){
+                result.textContent=fwText("Could not verify the archive. Check the password and all parts.")+" "+String(error);
+            }finally{input.value="";check.disabled=false;}
+        });
+        d.append(node("pre",path),check,result);
+    }
+    async function browseArchive(panel,entry=panel.selected,secret="") {
+        const {path,name}=entry;
+        if(/[.]part0*1[.]rar$/i.test(name)){native(panel,false,[entry]);return;}
+        if(/[.](001|z01)$/i.test(name)){parts(panel,true,entry);return;}
         const d=dialog(name);
         const status=node("p",fwText("Working…"));
         d.append(status,button(fwText("Extract archive"),()=>{
             d.close();native(panel,false,[{path}]);
         }));
-        const members=await explorerInvoke("archive_tool",{path,tool:{action:"list"}})
-            .catch(error=>{status.textContent=String(error);return null;});
+        const members=await explorerInvoke("archive_tool",{path,tool:{action:"list",password:secret}})
+            .catch(error=>{
+                status.textContent=String(error);
+                const unlock=field(fwText("Password (optional)"),"","password");
+                unlock.autocomplete="off";
+                d.append(unlock,button(fwText("Unlock archive"),()=>{
+                    d.close();return browseArchive(panel,entry,unlock.value);
+                }));
+                return null;
+            });
         if (!members || !d.open) return;
         const list=node("div");
         list.className="fw-members";
@@ -375,18 +525,32 @@ globalThis.fwWorkspace = (() => {
             const dest=field(fwText("Destination"),FileWorksArchiveExplorer.propose([path],"extract",
                 (panel.allEntries||[]).map(e=>e.path).filter(Boolean)));
             const password=field(fwText("Password (optional)"),"","password");
-            password.autocomplete="off";
+            password.autocomplete="off";password.value=secret;
             labelInput(details,fwText("New output folder"),dest);
             details.append(button(fwText("Choose folder"),async()=>{
                 const parentDir=await window.__TAURI__.dialog.open({directory:true});
                 if (parentDir) dest.value=joinedPath(parentDir,basename(dest.value));
             }));
+            targets(details,dest);
             labelInput(details,fwText("Password (optional)"),password);
+            const content=node("pre");
+            details.append(button(fwText("Preview"),async()=>{
+                content.replaceChildren();
+                try{
+                    const buffer=await explorerInvoke("preview_member",{path,index:item.index,name:item.name,password:password.value});
+                    const image=item.name.match(/[.](jpeg|jpg|png|gif|webp)$/i);
+                    if(image){
+                        const url=URL.createObjectURL(new Blob([buffer],{type:"image/"+image[1].toLowerCase().replace("jpg","jpeg")}));
+                        const img=node("img");img.alt=item.name;
+                        img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;content.append(img);
+                    }else content.textContent=new TextDecoder("utf-8",{fatal:true}).decode(buffer).slice(0,524288);
+                }catch(e){content.textContent=fwText(String(e));}
+            }),content);
             submit(details,fwText("Extract"),async()=>{
                 ensureReady();
                 await explorerInvoke("archive_tool",{path,tool:{action:"extract",index:item.index,
                     name:item.name,destination:dest.value,password:password.value}});
-                password.value="";
+                rememberTarget(dest.value);password.value="";
                 await refreshExplorerPanels();
                 status.textContent=fwText("Operation completed.")+" "+dest.value;
             });
@@ -416,15 +580,22 @@ globalThis.fwWorkspace = (() => {
         d.append(folder,search,list);
         draw();
     }
-    function parts(panel,join) {
-        const path=panel.selected.path;
+    function parts(panel,join,entry=panel.selected) {
+        const path=entry.path;
+        const standard=join && entry.kind==="file";
+        const number=field(fwText("Standard .001 parts"),"","checkbox");
         const d=dialog(fwText(join?"Join parts":"Split into parts"));
         const dest=field(fwText("Destination"),join?joinedPath(parent(path),"Restored-"+basename(path).replace(/\.parts$/i,"")):path+".parts");
         const mib=field(fwText("Part size (MiB)"),"100","number");
         mib.min="1";
+        if(standard){
+            dest.value=joinedPath(parent(path),"Restored-"+basename(path).replace(/[.]001$/i,"").replace(/[.]z01$/i,".zip"));
+            d.append(node("small",fwText("Raw parts have no checksum. Check that all numbered files are present.")));
+        }
         d.append(node("pre",path));
         if(!join){
             labelInput(d,fwText("Part size (MiB)"),mib);
+            labelInput(d,fwText("Standard .001 parts"),number);
             d.append(node("small",fwText("To resume, select the same file, destination and part size. Keep the .fwpartial folder.")));
         }
         labelInput(d,fwText("Destination"),dest);
@@ -434,13 +605,13 @@ globalThis.fwWorkspace = (() => {
         }));
         submit(d,fwText(join?"Join parts":"Split into parts"),async()=>{
             ensureReady();
-            const tool={action:join?"join":"split",destination:dest.value};
+            const tool={action:standard?"combine":join?"join":number.checked?"number":"split",destination:dest.value};
             if(!join)tool.mib=Number(mib.value);
             await explorerInvoke("archive_tool",{path,tool});
             await refreshExplorerPanels();
         });
     }
-    const tags=new Map();
+    const tags=new Map(storedList("fw.tags").filter(t=>Array.isArray(t)&&typeof t[0]==="string"&&typeof t[1]?.label==="string"&&typeof t[1]?.color==="string"));
     function properties(panel) {
         const item=panel.selected;
         const d=dialog(fwText("Properties"));
@@ -463,6 +634,7 @@ globalThis.fwWorkspace = (() => {
         submit(d,fwText("Save"),async()=>{
             if(tag.value.trim())tags.set(item.path,{label:tag.value.trim(),color:color.value});
             else tags.delete(item.path);
+            savePreference("fw.tags",JSON.stringify([...tags]));
             await refreshExplorerPanels();
         });
     }
@@ -505,14 +677,14 @@ globalThis.fwWorkspace = (() => {
             updateOperationButtons();
         }
     }
-    function finishMove(source,copy) {
-        const d=dialog(fwText("Finish folder move"));
+    function finishMove(source,copy,file=false) {
+        const d=dialog(file?fwText("Finish file move"):fwText("Finish folder move"));
         d.append(node("pre",source+" → "+copy),
-            node("p",fwText("Check the copy before recycling the original. Cancel to keep both folders. Permissions and alternate streams may differ.")));
+            node("p",file?fwText("Cancel to keep both files. Permissions and alternate streams may differ."):fwText("Check the copy before recycling the original. Cancel to keep both folders. Permissions and alternate streams may differ.")));
         submit(d,fwText("Verify and recycle original"),()=>recycleFolder({path:source},copy));
     }
     function crossVolume(action,item,dest){
-        return recycleSupported && action==="move" && item.kind==="directory" &&
+        return recycleSupported && action==="move" && ["file","directory"].includes(item.kind) &&
             /^[A-Za-z]:/.test(dest) && /^[A-Za-z]:/.test(item.path) && key(item.path[0])!==key(dest[0]);
     }
     function shortcuts() {
@@ -573,13 +745,20 @@ globalThis.fwWorkspace = (() => {
                 add(fwText("Extract with password"),()=>native(panel,false));
         }
         if (panel.selected?.kind==="file" && /[.](zip|7z|rar)$/i.test(panel.selected.path))
-            add(fwText("Browse archive"),()=>browseArchive(panel));
+        {
+            const entry=panel.selected;
+            add(fwText("Browse archive"),()=>browseArchive(panel,entry));
+            add(fwText("Check archive"),()=>checkArchive(entry.path));
+        }
         if (panel.selected?.kind==="file") add(fwText("Split into parts"),()=>parts(panel,false));
         if (panel.selected?.kind==="directory") add(fwText("Join parts"),()=>parts(panel,true));
         if(recycleSupported && panel.selected?.kind==="directory" && panel.marked.size===1){
             const item=panel.selected;
             add(fwText("Recycle folder"),()=>recycleFolder(item));
         }
+        if(panel.selected?.kind==="file" && /[.](001|z01)$/i.test(panel.selected.name))add(fwText("Join parts"),()=>parts(panel,true));
+        add(fwText("Search subfolders"),()=>advancedSearch(panel));
+        add(fwText("Portable preferences"),portable);
         add(fwText("Keyboard shortcuts"),shortcuts);
         add(fwText(readPreference("fw.notify","off")==="on"?"Disable notifications":"Enable notifications"),toggleNotifications);
         if (panel.selected) add(fwText("Properties"),()=>properties(panel));
@@ -777,19 +956,27 @@ globalThis.fwWorkspace = (() => {
             }
             return;
         }
-        if(!dualPane)return;
+
         const source=panels.find(p=>p.list.contains(event.target));
         if (!source || source.busy) return;
         const row=event.target.closest(".file-row");
         const entry=source.entries[[...source.list.children].indexOf(row)];
         if (!entry?.path || !["file","directory"].includes(entry.kind)) return;
-        drag={source,row,entry};
+        drag={source,row,entry,x:event.clientX,y:event.clientY};
     });
     function clear(){
         drag=null;
         panels.forEach(p=>p.element.classList.remove("drop-target"));
     }
+    function outbound(e){
+        if(!drag || !(e.buttons&1) || Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<8)return;
+        const {entry}=drag;
+        clear();
+        api("drag",entry.path).catch(fail);
+    }
+    document.documentElement.addEventListener("pointerleave",outbound);
     document.addEventListener("pointermove",e=>{
+        if(e.clientX<=3 || e.clientY<=3 || e.clientX>=innerWidth-4 || e.clientY>=innerHeight-4)return outbound(e);
         if (!drag) return;
         for (const p of panels) p.element.classList.toggle("drop-target",
             p!==drag.source && p.element.contains(e.target));
@@ -801,7 +988,7 @@ globalThis.fwWorkspace = (() => {
         const {source,row,entry}=drag;
         clear();
         const target=panels.find(p=>p!==source && p.element.contains(e.target));
-        if (!target?.current || target.busy || !row.isConnected) return;
+        if (!dualPane || !target?.current || target.busy || !row.isConnected) return;
         if (!source.marked.has(entry)) source.select(entry,row);
         batch(source,e.shiftKey?"move":"copy",target.current);
     });

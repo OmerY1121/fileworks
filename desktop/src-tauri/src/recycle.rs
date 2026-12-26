@@ -15,42 +15,17 @@ mod engine {
         pub message: String,
     }
 
-    use fileworks::core::{directory_move::directory_identity, identity::FileIdentity};
-    use std::collections::BTreeMap;
-    use std::path::PathBuf;
-    type Tree = BTreeMap<PathBuf, (FileIdentity, u64, Option<String>)>;
-
-    fn snapshot(root: &Path, path: &Path) -> io::Result<Tree> {
-        if path.file_name().is_none() || !crate::workspace_actions::checked(root, path)?.is_dir() {
-            return Err(io::Error::other("Select a regular folder"));
+    fn snapshot(root: &Path, path: &Path) -> io::Result<crate::workspace_actions::Tree> {
+        if crate::workspace_actions::checked(root, path)?.is_file() {
+            let f = fingerprint_file(path)?;
+            Ok(std::collections::BTreeMap::from([(
+                std::path::PathBuf::new(),
+                (f.identity, f.bytes, Some(f.hash)),
+            )]))
+        } else {
+            crate::workspace_actions::snapshot(root, path)
         }
-        let mut tree = Tree::new();
-        let mut todo = vec![path.to_owned()];
-        while let Some(current) = todo.pop() {
-            let relative = current
-                .strip_prefix(path)
-                .map_err(io::Error::other)?
-                .to_owned();
-            let meta = crate::workspace_actions::checked(root, &current)?;
-            let value = if meta.is_dir() {
-                for item in fs::read_dir(&current)? {
-                    if tree.len() + todo.len() >= 100_000 {
-                        return Err(io::Error::other("Too many entries"));
-                    }
-                    todo.push(item?.path());
-                }
-                (directory_identity(&current)?, 0, None)
-            } else if meta.is_file() {
-                let file = fingerprint_file(&current)?;
-                (file.identity, file.bytes, Some(file.hash))
-            } else {
-                return Err(io::Error::other("Unsupported file type"));
-            };
-            tree.insert(relative, value);
-        }
-        Ok(tree)
     }
-
     pub fn folder(
         root: &Path,
         source: &Path,
@@ -59,6 +34,10 @@ mod engine {
         recycle: impl FnOnce(&Path) -> Result<(), String>,
     ) -> io::Result<()> {
         let before = snapshot(root, source)?;
+        let single = before[Path::new("")].2.is_some();
+        if single && copy.is_none() {
+            return Err(io::Error::other("Verified copy required"));
+        }
         let verify = || -> io::Result<()> {
             if let Some(path) = copy {
                 let other = snapshot(root, path)?;
@@ -79,7 +58,7 @@ mod engine {
             .values()
             .try_fold(0u64, |n, v| n.checked_add(v.1))
             .ok_or_else(|| io::Error::other("Size overflow"))?;
-        if !approve(before.len() - 1, bytes) {
+        if !approve(if single { 1 } else { before.len() - 1 }, bytes) {
             return Err(io::Error::other("Windows operation cancelled"));
         }
         verify()?;
@@ -420,7 +399,7 @@ pub async fn recycle_folder(
                 }
             }
             engine::folder(&root,&source,copy.as_deref(),|count,bytes|{
-                let prompt=crate::localize("Recycle this folder and its contents? Cancel any permanent deletion prompt.","Klasör ve içeriği Geri Dönüşüm Kutusu’na taşınsın mı? Kalıcı silme sorulursa iptal edin.");
+                let prompt=if source.is_file(){crate::localize("Recycle this file? Cancel any permanent deletion prompt.","Dosya Geri Dönüşüm Kutusu’na taşınsın mı? Kalıcı silme sorulursa iptal edin.")}else{crate::localize("Recycle this folder and its contents? Cancel any permanent deletion prompt.","Klasör ve içeriği Geri Dönüşüm Kutusu’na taşınsın mı? Kalıcı silme sorulursa iptal edin.")};
                 let target=copy.as_deref().map(|p|format!("\n→ {}",p.display())).unwrap_or_default();
                 app.dialog().message(format!("{prompt}\n{}{target}\n{count} / {bytes} B",source.display())).buttons(MessageDialogButtons::OkCancel).blocking_show()
             },recycle_native).map_err(|e|e.to_string())
@@ -431,6 +410,26 @@ pub async fn recycle_folder(
 #[cfg(test)]
 #[test]
 fn folder_rechecks_content_and_destination() {
+    let files = tempfile::tempdir().unwrap();
+    let dir = files.path();
+    let original = dir.join("a");
+    let copy = dir.join("b");
+    std::fs::write(&original, b"ok").unwrap();
+    std::fs::write(&copy, b"ok").unwrap();
+    assert!(
+        engine::folder(
+            &dir.join("state"),
+            &original,
+            Some(&copy),
+            |_, _| {
+                std::fs::write(&copy, b"no").unwrap();
+                true
+            },
+            |_| panic!("copy changed")
+        )
+        .is_err()
+    );
+    assert!(original.exists());
     let t = tempfile::tempdir().unwrap();
     let p = t.path();
     let root = p.join("state");

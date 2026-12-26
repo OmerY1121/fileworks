@@ -7,8 +7,12 @@ Development. Improve archive browsing, split transfers and everyday Explorer con
 - Browse ZIP, 7Z and RAR folders, select individual entries, recover readable ZIP members and save a compression profile.
 - Split files into resumable FileWorks parts and verify the joined output.
 - Add a separate folder recycle action and a two-stage cross-drive folder move on Windows.
-- Add clickable paths, conflict details, properties, session tags, optional thumbnails, shortcuts, notifications and tab reopening.
+- Add clickable paths, conflict details, properties, persistent tags, optional thumbnails, shortcuts, notifications and tab reopening.
 - Add Windows archive associations, external drag support and a standalone CI artifact.
+
+- Pause and verify copies to new destinations, retry locked items and review file or folder recycling after a cross-drive copy.
+- Add numbered parts, classic split ZIP joining, multipart RAR extraction, archive checks, encrypted browsing, previews, recent destinations, named profiles and size estimates.
+- Add recursive filters, portable preference transfer, edge drag, Windows extraction verbs and optional queue completion actions.
 
 ## 0.10.1
 

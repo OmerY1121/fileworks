@@ -1,3 +1,7 @@
+LangString FWfolder ${LANG_ENGLISH} "Extract to folder"
+LangString FWfolder ${LANG_TURKISH} "Klasöre çıkart"
+LangString FWhere ${LANG_ENGLISH} "Extract here"
+LangString FWhere ${LANG_TURKISH} "Buraya çıkart"
 LangString FWzip ${LANG_ENGLISH} "Create ZIP with FileWorks"
 LangString FWzip ${LANG_TURKISH} "FileWorks ile ZIP oluştur"
 LangString FWextract ${LANG_ENGLISH} "Extract with FileWorks"
@@ -8,6 +12,24 @@ LangString FileWorksReview ${LANG_ENGLISH} "Review delivery in FileWorks"
 LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
 
 !macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorksfolder" "" "$(FWfolder)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorksfolder" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorksfolder\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --folder "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorksfolder" "" "$(FWfolder)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorksfolder" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorksfolder\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --folder "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksfolder" "" "$(FWfolder)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksfolder" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksfolder\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --folder "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorkshere" "" "$(FWhere)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorkshere" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorkshere\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --here "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorkshere" "" "$(FWhere)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorkshere" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorkshere\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --here "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorkshere" "" "$(FWhere)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorkshere" "MultiSelectModel" "Single"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorkshere\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --here "%1"'
   WriteRegStr HKCU "Software\Classes\FileWorks.Archive" "" "FileWorks Archive"
   WriteRegStr HKCU "Software\Classes\FileWorks.Archive\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --browse "%1"'
   WriteRegStr HKCU "Software\Classes\.zip\OpenWithProgids" "FileWorks.Archive" ""
@@ -58,6 +80,24 @@ LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorksfolder\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --folder "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorksfolder"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorksfolder\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --folder "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorksfolder"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksfolder\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --folder "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorksfolder"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorkshere\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --here "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorkshere"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorkshere\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --here "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.rar\shell\FileWorkshere"
+  ReadRegStr $0 HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorkshere\command" ""
+  StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --here "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorkshere"
   ReadRegStr $0 HKCU "Software\Classes\FileWorks.Archive\shell\open\command" ""
   StrCmp $0 '"$INSTDIR\${MAINBINARYNAME}.exe" --browse "%1"' 0 fw_keep_associations
   DeleteRegValue HKCU "Software\Classes\.zip\OpenWithProgids" "FileWorks.Archive"

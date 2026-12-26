@@ -23,6 +23,8 @@ fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
         Some("--browse") => Some("browse"),
         Some("--open") => None,
         Some("--zip") => Some("create"),
+        Some("--here") => Some("here"),
+        Some("--folder") => Some("folder"),
         Some("--extract") => Some("extract"),
         Some("--inspect") => Some("inspect"),
         _ => return Err("Unknown startup argument".into()),
@@ -36,7 +38,7 @@ fn parse_startup(args: &[OsString]) -> Result<Option<StartupLocation>, String> {
 
     let path = std::path::absolute(path).map_err(|error| error.to_string())?;
 
-    if archive_action == Some("browse")
+    if matches!(archive_action, Some("browse" | "here" | "folder"))
         && !path
             .extension()
             .and_then(|v| v.to_str())

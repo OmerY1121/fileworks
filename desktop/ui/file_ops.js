@@ -194,12 +194,31 @@ function createJobElement(job) {
 
     card.append(header, paths, bar, detail);
 
+    if (job.action==="copy" && job.policy==="reject") {
+        job.resumeButton=document.createElement("button");
+        job.resumeButton.type="button";
+        job.resumeButton.textContent=fwText("Resume transfer");
+        job.resumeButton.onclick=()=>{
+            if(job.state!=="incomplete")return;
+            retryTransfer(job);
+            runQueue();
+        };
+        card.append(job.resumeButton);
+    }
     job.element = card;
     job.cancelButton = cancel;
     job.bar = bar;
     job.detail = detail;
 
     byId("queue-list").append(card);
+}
+
+function retryTransfer(job){
+    job.state="queued";
+    job.cancelRequested=false;
+    job.progress=null;
+    job.message=fwText("Waiting for execution");
+    updateJob(job);
 }
 
 function updateJob(job) {
@@ -232,6 +251,10 @@ function updateJob(job) {
         ? fwText("Cancelling...")
         : fwText("Cancel");
 
+    if(job.resumeButton){
+        job.resumeButton.hidden=job.state!=="incomplete";
+        if(running)job.cancelButton.textContent=job.cancelRequested?fwText("Pausing…"):fwText("Pause transfer");
+    }
     if (!running || !job.progress || job.policy === "overwrite") {
         job.detail.textContent = job.message;
         return;
@@ -351,6 +374,7 @@ async function executeJob(job) {
             {
                 request: {
                     jobId: job.id,
+                    ...(job.resumeButton?{resumable:true}:{}),
                     action: job.action,
                     source: job.source,
                     expectedIdentity: job.expectedIdentity,
@@ -382,9 +406,38 @@ async function executeJob(job) {
     }
 }
 
+const queueAfter=document.createElement("select");
+queueAfter.id="queue-after";
+queueAfter.setAttribute("aria-label",fwText("After completion"));
+queueAfter.add(new Option(fwText("After completion"),""));
+queueAfter.add(new Option(fwText("Show destination"),"reveal"));
+queueAfter.add(new Option(fwText("Sleep…"),"sleep"));
+queueAfter.add(new Option(fwText("Shut down…"),"shutdown"));
+byId("pause-queue").after(queueAfter);
+
+function lockedChoice(job) {
+    return new Promise(resolve=>{
+        const d=document.createElement("dialog");
+        const note=document.createElement("p");
+        note.textContent=job.source+" — "+job.message;
+        d.append(note);
+        for(const [value,label] of [["retry",fwText("Retry")],["skip",fwText("Skip")],["all",fwText("Skip all locked items")]]){
+            const b=document.createElement("button");
+            b.textContent=label;
+            b.onclick=()=>d.close(value);
+            d.append(b);
+        }
+        d.onclose=()=>{d.remove();resolve(d.returnValue);};
+        document.body.append(d);
+        d.showModal();
+    });
+}
+
 async function runQueue() {
     if (queueRunning || queuePaused) return;
 
+    let skipLocked=false;
+    let last=null;
     queueRunning = true;
     updateOperationButtons();
 
@@ -399,6 +452,12 @@ async function runQueue() {
             // Never persist paths or replay a potentially completed operation on restart.
             savePreference("fileworks.queue.active", "yes");
             await executeJob(job);
+            last=job;
+            if(job.state==="incomplete" && job.resumeButton && /file unavailable|os error (32|33)\b|permission denied|access is denied/i.test(job.message)){
+                const choice=skipLocked?"skip":await lockedChoice(job);
+                if(choice==="retry"){retryTransfer(job);continue;}
+                if(choice==="all")skipLocked=true;
+            }
             globalThis.fwWorkspace.completion(job.state==="completed");
 
             if (job.state === "incomplete") {
@@ -412,8 +471,18 @@ async function runQueue() {
             );
             if(job.finishFolder && job.state==="completed"){
                 if(!queuePaused && operationQueue.some(other=>other.state==="queued"))byId("pause-queue").click();
-                globalThis.fwWorkspace.finishMove(job.source,job.destination);
+                globalThis.fwWorkspace.finishMove(job.source,job.destination,job.kind==="file");
                 break;
+            }
+        }
+        if(last && !queuePaused && queueAfter.value){
+            const action=queueAfter.value;
+            queueAfter.value="";
+            if(last.state==="completed" && !last.finishFolder &&
+                operationQueue.every(item=>item.state==="completed") &&
+                (action!=="reveal" || last.destination)){
+                await explorerInvoke("workspace_action",{action,path:action==="reveal"?last.destination:"",name:""})
+                    .catch(error=>showOperationMessage(String(error),false));
             }
         }
     } finally {

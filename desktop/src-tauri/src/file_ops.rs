@@ -1,3 +1,4 @@
+mod resume;
 use fileworks::core::conflicts::{CopyConflictPolicy, CopyOperationPlan, plan_copy_operation};
 use fileworks::core::journal::Journal;
 use fileworks::core::overwrite::execute_overwrite;
@@ -363,6 +364,8 @@ pub struct OperationRequest {
     destination: String,
     policy: String,
     backup: Option<String>,
+    #[serde(default)]
+    resumable: bool,
 }
 
 #[tauri::command]
@@ -378,6 +381,7 @@ pub async fn execute_file_operation(
         destination,
         policy,
         backup,
+        resumable,
     } = request;
 
     let app_root = app
@@ -408,6 +412,24 @@ pub async fn execute_file_operation(
 
         verify_source(Path::new(&source), &expected_identity).map_err(|error| error.to_string())?;
 
+        if resumable
+            && matches!(action, Action::Copy)
+            && matches!(policy, CopyConflictPolicy::Reject)
+        {
+            return resume::copy(
+                &app_root,
+                Path::new(&source),
+                Path::new(&destination),
+                &job.control,
+            )
+            .map_err(|e| match e.kind() {
+                io::ErrorKind::StorageFull => "Disk full. Free space and resume.".to_owned(),
+                io::ErrorKind::PermissionDenied | io::ErrorKind::WouldBlock => {
+                    format!("File unavailable: {e}")
+                }
+                _ => e.to_string(),
+            });
+        }
         perform_with_policy(
             &journal_path,
             action,

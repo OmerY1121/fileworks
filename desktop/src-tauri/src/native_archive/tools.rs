@@ -18,7 +18,7 @@ struct Parts {
     hash: String,
 }
 
-fn destination<'a>(root: &Path, dest: &'a Path) -> Result<&'a Path> {
+pub(super) fn destination<'a>(root: &Path, dest: &'a Path) -> Result<&'a Path> {
     let parent = dest.parent().ok_or("Invalid destination")?;
     if !checked(root, parent)?.is_dir() || dest.try_exists()? {
         return Err("Choose a new destination".into());
@@ -33,7 +33,7 @@ fn destination<'a>(root: &Path, dest: &'a Path) -> Result<&'a Path> {
     Ok(parent)
 }
 
-fn publish(root: &Path, tmp: &Path, dest: &Path) -> Result<()> {
+pub(super) fn publish(root: &Path, tmp: &Path, dest: &Path) -> Result<()> {
     destination(root, dest)?;
     let plan = directory_move::plan_directory_move(tmp, dest)?;
     let journal = Journal::open(root.join("journal"))?;
@@ -50,6 +50,14 @@ pub(super) fn browse(
     path: &Path,
     selection: Option<(&Path, usize, &str, &str)>,
 ) -> Result<Vec<Member>> {
+    browse_with_password(root, path, selection, "")
+}
+fn browse_with_password(
+    root: &Path,
+    path: &Path,
+    selection: Option<(&Path, usize, &str, &str)>,
+    list_password: &str,
+) -> Result<Vec<Member>> {
     if !checked(root, path)?.is_file() {
         return Err("Invalid archive".into());
     }
@@ -57,7 +65,7 @@ pub(super) fn browse(
         let id = file_identity(path)?;
         let mut members = Vec::new();
         let mut budget = budget();
-        let password = selection.map_or("", |s| s.3);
+        let password = selection.map_or(list_password, |s| s.3);
         let mut names = 0usize;
         let mut add = |name: String, dir: bool, size: u64| -> Result<()> {
             budget.reserve_entry(size)?;
@@ -296,7 +304,19 @@ fn join(root: &Path, folder: &Path, dest: &Path) -> Result<()> {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase")]
 pub enum Tool {
-    List,
+    Verify {
+        password: String,
+    },
+    List {
+        password: Option<String>,
+    },
+    Number {
+        destination: PathBuf,
+        mib: u32,
+    },
+    Combine {
+        destination: PathBuf,
+    },
     Extract {
         destination: PathBuf,
         index: usize,
@@ -324,7 +344,16 @@ pub async fn archive_tool(
             .map_err(|_| "Operation engine is busy")?;
         let _lock = crate::process_lock::acquire(&root.join("journal"))?;
         match tool {
-            Tool::List => browse(&root, &path, None),
+            Tool::Verify { password } => verify_archive(&root, &path, &password).map(|()| vec![]),
+            Tool::List { password } => {
+                browse_with_password(&root, &path, None, password.as_deref().unwrap_or(""))
+            }
+            Tool::Number { destination, mib } => {
+                volumes::number(&root, &path, &destination, u64::from(mib) << 20).map(|()| vec![])
+            }
+            Tool::Combine { destination } => {
+                volumes::combine(&root, &path, &destination).map(|()| vec![])
+            }
             Tool::Extract {
                 destination,
                 index,
@@ -340,6 +369,107 @@ pub async fn archive_tool(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+fn verify_archive(root: &Path, path: &Path, password: &str) -> Result<()> {
+    if !checked(root, path)?.is_file() {
+        return Err("Invalid archive".into());
+    }
+    let id = file_identity(path)?;
+    let file = fs::File::open(path)?;
+    let mut limits = budget();
+    match ext(path).as_str() {
+        "zip" => {
+            let mut zip = zip::ZipArchive::new(file)?;
+            for i in 0..zip.len() {
+                let mut entry = zip.by_index_decrypt(i, password.as_bytes())?;
+                let n = entry.size();
+                limits.reserve_entry(n)?;
+                if io::copy(&mut (&mut entry).take(n.saturating_add(1)), &mut io::sink())? != n {
+                    return Err("Invalid ZIP member".into());
+                }
+            }
+        }
+        "7z" => {
+            let mut reader = ArchiveReader::new_with_memory_limit(
+                file,
+                Password::new(password),
+                (CODEC_MEMORY / 1024) as usize,
+            )?;
+            reader.for_each_entries(|e, r| {
+                limits.reserve_entry(e.size())?;
+                if io::copy(&mut r.take(e.size().saturating_add(1)), &mut io::sink())? != e.size() {
+                    return Err(io::Error::other("Invalid member").into());
+                }
+                Ok(true)
+            })?;
+        }
+        "rar" => {
+            let opts = rars::ArchiveReadOptions::with_password(password.as_bytes())
+                .with_max_reader_workspace_bytes(CODEC_MEMORY)
+                .with_max_header_count(100_000)
+                .with_max_header_bytes(64 * 1024 * 1024)
+                .with_max_total_output_bytes(ArchiveLimits::default().max_total_bytes);
+            rars::ArchiveReader::read_reader_with_options(file, opts)?.test_with_options(opts)?;
+        }
+        _ => return Err("Unsupported archive".into()),
+    }
+    if id != file_identity(path)? {
+        return Err("Archive changed".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn preview_member(
+    app: tauri::AppHandle,
+    path: PathBuf,
+    index: usize,
+    name: String,
+    password: String,
+) -> std::result::Result<tauri::ipc::Response, String> {
+    let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = crate::file_ops::OPERATION_LOCK
+            .try_lock()
+            .map_err(|_| "Operation engine is busy")?;
+        preview(&root, &path, index, &name, &password)
+            .map(tauri::ipc::Response::new)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn preview(root: &Path, path: &Path, index: usize, name: &str, password: &str) -> Result<Vec<u8>> {
+    let entries = browse_with_password(root, path, None, password)?;
+    let member = entries
+        .iter()
+        .find(|e| e.index == index && e.name == name && !e.dir)
+        .ok_or("Unknown member")?;
+    if member.size > 8 * 1024 * 1024 {
+        return Err("Preview too large".into());
+    }
+    let relative = validate_entry_path(&name.replace('\\', "/"), false)?;
+    let mut data = Vec::new();
+    if ext(path) == "zip" {
+        let mut zip = zip::ZipArchive::new(fs::File::open(path)?)?;
+        let mut item = zip.by_index_decrypt(index, password.as_bytes())?;
+        if item.name()? != name || item.is_symlink() {
+            return Err("Archive changed".into());
+        }
+        (&mut item).take(member.size + 1).read_to_end(&mut data)?;
+    } else {
+        let tmp = tempfile::tempdir()?;
+        unpack_selected(path, tmp.path(), password, Some(&relative))?;
+        fs::File::open(tmp.path().join(relative))?
+            .take(member.size + 1)
+            .read_to_end(&mut data)?;
+    }
+    if data.len() as u64 != member.size {
+        return Err("Invalid member".into());
+    }
+    Ok(data)
 }
 
 #[cfg(test)]
@@ -380,9 +510,20 @@ mod tests {
         let dest = p.join("out");
         fs::write(p.join("a"), b"a").unwrap();
         fs::write(p.join("b"), b"second").unwrap();
-        run_profile(&root, &[p.join("a"), p.join("b")], &archive, "", true, true).unwrap();
+        run_profile(
+            &root,
+            &[p.join("a"), p.join("b")],
+            &archive,
+            "",
+            true,
+            true,
+            false,
+        )
+        .unwrap();
         let entries = browse(&root, &archive, None).unwrap();
         let i = entries.iter().position(|m| m.name == "b").unwrap();
+        verify_archive(&root, &archive, "").unwrap();
+        assert_eq!(preview(&root, &archive, i, "b", "").unwrap(), b"second");
         browse(&root, &archive, Some((&dest, i, "b", ""))).unwrap();
         assert_eq!(fs::read(dest.join("b")).unwrap(), b"second");
         assert!(!dest.join("a").exists());
@@ -415,6 +556,7 @@ mod tests {
         let dest = p.join("recovered");
         assert!(browse(&root, &path, Some((&dest, 0, "bad", ""))).is_err());
         assert!(!dest.exists());
+        assert!(verify_archive(&root, &path, "").is_err());
         browse(&root, &path, Some((&dest, 1, "good", ""))).unwrap();
         assert_eq!(fs::read(dest.join("good")).unwrap(), b"fixture-bytes");
     }
@@ -434,6 +576,7 @@ mod tests {
         }
         z.finish().unwrap();
         assert_eq!(browse(&root, &path, None).unwrap().len(), 2);
+        assert_eq!(preview(&root, &path, 1, "b/c", "").unwrap(), b"abc");
         assert!(browse(&root, &path, Some((&dest, 1, "wrong", ""))).is_err());
         browse(&root, &path, Some((&dest, 1, "b/c", ""))).unwrap();
         assert!(!dest.join("a").exists());

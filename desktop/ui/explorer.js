@@ -205,7 +205,7 @@ class ExplorerPanel {
     }
 
     openSelected() {
-        if (this.selected?.kind==="file" && /[.](zip|7z|rar)$/i.test(this.selected.path)) {
+        if (this.selected?.kind==="file" && /[.](zip|7z|rar|001|z01)$/i.test(this.selected.path)) {
             globalThis.fwWorkspace.browseArchive(this);
             return;
         }
@@ -439,9 +439,11 @@ async function initializeExplorer() {
                     primary.select(primary.entries[index], row);
                     row.scrollIntoView({ block: "nearest" });
                     if (startup.archive_action==="browse") {
-                        if (/[.](zip|7z|rar)$/i.test(primary.selected?.name)) primary.openSelected();
+                        if (/[.](zip|7z|rar|001|z01)$/i.test(primary.selected?.name)) primary.openSelected();
                     } else if (startup.archive_action) {
-                        const launch = () => globalThis.FileWorksArchiveExplorer.quick(
+                        const launch = () => ["here","folder"].includes(startup.archive_action)
+                            ? globalThis.fwWorkspace.native(primary,false,[primary.selected],startup.archive_action==="here")
+                            : globalThis.FileWorksArchiveExplorer.quick(
                             primary, startup.archive_action
                         );
                         if (document.readyState === "complete") launch();

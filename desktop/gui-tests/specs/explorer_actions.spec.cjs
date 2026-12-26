@@ -208,3 +208,73 @@ test("split workflow only sends a request after explicit review",async({page})=>
     await expect(d).toHaveCount(0);
     expect((await calls(page,"archive_tool"))[0].tool).toMatchObject({action:"split",mib:5});
 });
+
+test("recursive filters return matching children without opening them",async({page})=>{
+    await page.evaluate(()=>{
+        window.__fwWorkspaceMock.handlers.list_directory=({path})=>({path,entries:[
+            path.endsWith("photos")?{kind:"file",name:"one.png",bytes:1024,modified:100,path:path+"/one.png"}:
+                {kind:"directory",name:"photos",path:path+"/photos"},
+            {kind:"file",name:"other.txt",bytes:34,path:path+"/other.txt"}
+        ]});
+    });
+    await row(page).first().click({button:"right"});
+    await btn(page,"Search subfolders").click();
+    const d=dialog(page);
+    await d.getByLabel("Extensions").fill("png");
+    await btn(d,"Search").click();
+    await expect(d.locator(".fw-members button")).toHaveCount(1);
+    await expect(d.locator(".fw-members")).toContainText("photos/one.png");
+});
+test("profiles restore format and sample the selection on demand",async({page})=>{
+    await page.evaluate(()=>{window.__fwWorkspaceMock.handlers.archive_estimate=()=>1024;});
+    await row(page).first().click({button:"right"});
+    await btn(page,"Create ZIP or 7Z").click();
+    const d=dialog(page);
+    await d.getByText("Compression profiles",{exact:true}).click();
+    await d.getByLabel("Profile name").fill("small");
+    await btn(d,"Save profile").click();
+    await d.locator("select").selectOption("7z");
+    await btn(d,"small · zip").click();
+    await expect(d.locator("select")).toHaveValue("zip");
+    await btn(d,"Estimate size").click();
+    await expect(d).toContainText("Sample estimate");
+});
+test("disk full allows explicit continuation with original identity",async({page})=>{
+    await page.evaluate(()=>{
+        let count=0;
+        window.__fwWorkspaceMock.handlers.execute_file_operation=()=>{
+            if(!count++)throw Error("Disk full. Free space and resume.");
+            return {completed:true,message:"verified"};
+        };
+    });
+    await row(page).first().click();
+    await row(page).first().press("Control+c");
+    await row(page).first().press("Control+v");
+    const d=dialog(page);
+    await d.getByLabel("Destination",{exact:true}).fill("D:\\Backup");
+    await btn(d,"Preview changes").click();
+    await btn(d,"Add to queue").click();
+    const resume=page.locator("#queue-list button:not([hidden])").filter({hasText:"Resume transfer"});
+    await expect(resume).toHaveCount(1);
+    await resume.evaluate(el=>el.click());
+    await expect.poll(async()=> (await calls(page,"execute_file_operation")).length).toBe(2);
+    const [a,b]=await calls(page,"execute_file_operation");
+    expect(a.request.resumable).toBe(true);
+    expect(a.request).toEqual(b.request);
+});
+
+test("archive check reads only on request and reports a plain result",async({page})=>{
+    await page.evaluate(()=>{
+        window.__fwWorkspaceMock.handlers.list_directory=({path})=>({path,entries:[
+            {name:"a.zip",path:path+"/a.zip",kind:"file",bytes:100,modified:20}
+        ]});
+        window.__fwWorkspaceMock.handlers.archive_tool=()=>[];
+    });
+    await page.locator('#primary-panel [data-action="refresh"]').click();
+    await row(page).first().click({button:"right"});
+    await btn(page,"Check archive").click();
+    expect(await calls(page,"archive_tool")).toHaveLength(0);
+    await btn(dialog(page),"Check archive").click();
+    await expect(dialog(page).getByRole("status")).toContainText("No errors detected");
+    expect((await calls(page,"archive_tool"))[0].tool.action).toBe("verify");
+});

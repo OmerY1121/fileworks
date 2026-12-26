@@ -1,0 +1,340 @@
+// Restart only on a fresh user request. State is private, staged bytes stay on the target volume.
+use super::*;
+use crate::{progress::Control, workspace_actions::checked};
+use fileworks::core::{
+    directory_move::directory_identity,
+    hashing::{HashAlgorithm, hash_reader},
+    identity::{FileIdentity, file_identity, fingerprint_file, identity_from_handle},
+    journal::{OperationKind, OperationOutcome},
+    operations::{CopyPhase, CopyProgress},
+};
+use std::{
+    collections::BTreeMap,
+    io::{Read, Write},
+    sync::atomic::Ordering,
+    time::Instant,
+};
+
+type Tree = BTreeMap<PathBuf, (FileIdentity, u64, Option<String>)>;
+fn digest(bytes: &[u8]) -> io::Result<String> {
+    hash_reader(bytes, HashAlgorithm::Blake3)
+}
+fn snapshot(root: &Path, path: &Path) -> io::Result<Tree> {
+    if checked(root, path)?.is_dir() {
+        return crate::workspace_actions::snapshot(root, path);
+    }
+    let f = fingerprint_file(path)?;
+    Ok(BTreeMap::from([(
+        PathBuf::new(),
+        (f.identity, f.bytes, Some(f.hash)),
+    )]))
+}
+fn here(root: &Path, rel: &Path) -> PathBuf {
+    if rel.as_os_str().is_empty() {
+        root.to_owned()
+    } else {
+        root.join(rel)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Session {
+    digest: String,
+    stage: PathBuf,
+    parent: FileIdentity,
+    id: FileIdentity,
+    active: Option<(PathBuf, FileIdentity)>,
+}
+fn save(path: &Path, record: &Session) -> io::Result<()> {
+    let mut f =
+        tempfile::NamedTempFile::new_in(path.parent().ok_or_else(|| invalid("Missing state"))?)?;
+    serde_json::to_writer(&mut f, record)?;
+    f.as_file().sync_all()?;
+    f.persist(path).map_err(|e| e.error)?;
+    Ok(())
+}
+fn interrupted(control: &Control) -> io::Result<()> {
+    if control.cancel.load(Ordering::Relaxed) {
+        Err(io::Error::other("Transfer paused"))
+    } else {
+        Ok(())
+    }
+}
+fn file(
+    root: &Path,
+    src: &Path,
+    dst: &Path,
+    expected: &FileIdentity,
+    control: &Control,
+    mut progress: impl FnMut(u64),
+) -> io::Result<()> {
+    if !checked(root, dst)?.is_file() {
+        return Err(invalid("Invalid stage"));
+    }
+    let mut reader = fs::File::open(src)?;
+    let mut out = fs::OpenOptions::new().read(true).append(true).open(dst)?;
+    if identity_from_handle(&out)? != *expected || file_identity(dst)? != *expected {
+        return Err(invalid("Staged file changed"));
+    }
+    let n = out.metadata()?.len();
+    let total = reader.metadata()?.len();
+    if n > total
+        || hash_reader((&mut reader).take(n), HashAlgorithm::Blake3)?
+            != hash_reader((&mut out).take(n), HashAlgorithm::Blake3)?
+    {
+        return Err(invalid("Partial copy does not match source"));
+    }
+    let mut count = n;
+    progress(n);
+    let mut buf = vec![0; 256 * 1024];
+    while count < total {
+        interrupted(control)?;
+        let limit = (total - count).min(buf.len() as u64) as usize;
+        reader.read_exact(&mut buf[..limit])?;
+        out.write_all(&buf[..limit])?;
+        count += limit as u64;
+        progress(count);
+    }
+    out.sync_all()
+}
+pub(super) fn copy(
+    root: &Path,
+    src: &Path,
+    dst: &Path,
+    control: &Control,
+) -> io::Result<OperationResponse> {
+    if !src.is_absolute() || !dst.is_absolute() || dst.try_exists()? {
+        return Err(invalid("Choose a new destination"));
+    }
+    let folder = checked(root, src)?.is_dir();
+    if folder {
+        batch::plan_directory_copy(src, dst)?;
+    } else {
+        operations::plan_copy(src, dst)?;
+    }
+    let parent = dst
+        .parent()
+        .ok_or_else(|| invalid("Missing destination parent"))?;
+    checked(root, parent)?;
+    let parent_id = directory_identity(parent)?;
+    let state = root.join("transfers");
+    fs::create_dir_all(&state)?;
+    let record = state.join(digest(&serde_json::to_vec(&(src, dst))?)?);
+    let before = snapshot(root, src)?;
+    let signature = digest(&serde_json::to_vec(&before)?)?;
+    let total = before.values().map(|x| u128::from(x.1)).sum();
+    let files = before.values().filter(|x| x.2.is_some()).count();
+    let mut session: Session = if record.try_exists()? {
+        let r: Session = serde_json::from_reader(fs::File::open(&record)?.take(32768))?;
+        if r.digest != signature
+            || r.stage.parent() != Some(parent)
+            || r.parent != parent_id
+            || checked(root, &r.stage)?.is_dir() != folder
+            || (if folder {
+                directory_identity(&r.stage)?
+            } else {
+                file_identity(&r.stage)?
+            }) != r.id
+        {
+            return Err(invalid(
+                "Source or destination changed. Choose another destination.",
+            ));
+        }
+        r
+    } else {
+        let mut builder = tempfile::Builder::new();
+        builder.prefix(".fileworks-resume-");
+        let (stage, id) = if folder {
+            let tmp = builder.tempdir_in(parent)?;
+            let id = directory_identity(tmp.path())?;
+            (tmp.keep(), id)
+        } else {
+            let tmp = builder.tempfile_in(parent)?;
+            let id = file_identity(tmp.path())?;
+            (tmp.keep().map_err(|e| e.error)?.1, id)
+        };
+        let r = Session {
+            digest: signature,
+            stage,
+            parent: parent_id,
+            id,
+            active: None,
+        };
+        save(&record, &r)?;
+        r
+    };
+    let started = Instant::now();
+    let mut offset = 0u128;
+    let mut done = 0;
+    for (rel, (_, size, hash)) in &before {
+        interrupted(control)?;
+        let source = here(src, rel);
+        let target = here(&session.stage, rel);
+        let Some(hash) = hash else {
+            if !target.try_exists()? {
+                fs::create_dir(&target)?;
+            }
+            if !checked(root, &target)?.is_dir() {
+                return Err(invalid("Staging folder changed"));
+            }
+            continue;
+        };
+        let id = if !folder {
+            session.id.clone()
+        } else if let Some((_, id)) = session.active.as_ref().filter(|(p, _)| p == rel) {
+            id.clone()
+        } else if target.try_exists()? {
+            if !checked(root, &target)?.is_file() || fingerprint_file(&target)?.hash != *hash {
+                return Err(invalid("Staged file changed"));
+            }
+            offset += u128::from(*size);
+            done += 1;
+            continue;
+        } else {
+            checked(
+                root,
+                target.parent().ok_or_else(|| invalid("Missing parent"))?,
+            )?;
+            let f = fs::File::create_new(&target)?;
+            let id = identity_from_handle(&f)?;
+            session.active = Some((rel.clone(), id.clone()));
+            save(&record, &session)?;
+            id
+        };
+        file(root, &source, &target, &id, control, |n| {
+            control.copy_progress(
+                CopyProgress {
+                    phase: CopyPhase::Copying,
+                    bytes_copied: n,
+                    total_bytes: *size,
+                    elapsed: started.elapsed(),
+                    bytes_per_second: 0.,
+                    remaining_seconds: None,
+                },
+                &source,
+                offset,
+                done,
+                total,
+                files,
+            )
+        })?;
+        if fingerprint_file(&target)?.hash != *hash {
+            return Err(invalid("Copy verification failed"));
+        }
+        if folder {
+            session.active = None;
+            save(&record, &session)?;
+        }
+        offset += u128::from(*size);
+        done += 1;
+    }
+    let after = snapshot(root, &session.stage)?;
+    if before != snapshot(root, src)?
+        || before.len() != after.len()
+        || after[Path::new("")].0 != session.id
+        || before.iter().any(|(name, (id, n, h))| {
+            after
+                .get(name)
+                .is_none_or(|(other, m, v)| id == other || n != m || h != v)
+        })
+        || directory_identity(parent)? != session.parent
+    {
+        return Err(invalid("Copy verification failed"));
+    }
+    interrupted(control)?;
+    let journal = Journal::open(root.join("journal"))?;
+    if folder {
+        let plan = directory_move::plan_directory_move(&session.stage, dst)?;
+        let result = directory_move::execute_directory_move(&journal, &plan)?;
+        result.result?;
+        if let Some(e) = result.journal_error {
+            return Err(e);
+        }
+    } else {
+        let fingerprint = fingerprint_file(&session.stage)?;
+        if fingerprint.identity != session.id
+            || Some(&fingerprint.hash) != before[Path::new("")].2.as_ref()
+        {
+            return Err(invalid("Staged file changed"));
+        }
+        let id = journal.begin(OperationKind::Copy, src, Some(dst), fingerprint.bytes)?;
+        let mut tmp = tempfile::TempPath::try_from_path(&session.stage)?;
+        tmp.disable_cleanup(true);
+        if let Err(e) = tmp.persist_noclobber(dst) {
+            journal.finish(
+                &id,
+                OperationOutcome::Partial,
+                None,
+                Some(e.error.to_string()),
+            )?;
+            return Err(e.error);
+        }
+        journal.finish_with_fingerprint(
+            &id,
+            OperationOutcome::Completed,
+            Some(fingerprint.hash.clone()),
+            None,
+            Some(fingerprint),
+        )?;
+    }
+    fs::remove_file(record)?;
+    Ok(OperationResponse {
+        completed: true,
+        message: format!(
+            "{} · {done}/{files} · {total} B",
+            crate::localize("Verified", "Doğrulandı")
+        ),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn interrupted_file_and_folder_revalidate_and_resume() {
+        let t = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        for folder in [false, true] {
+            let src = t.path().join(format!("input{folder}"));
+            let dst = t.path().join(format!("target{folder}"));
+            let path = if folder {
+                fs::create_dir(&src).unwrap();
+                src.join("a")
+            } else {
+                src.clone()
+            };
+            fs::write(&path, b"abc").unwrap();
+            let c = Control::new("test".into(), true);
+            c.cancel.store(true, Ordering::Relaxed);
+            assert!(copy(state.path(), &src, &dst, &c).is_err());
+            assert!(!dst.exists());
+            c.cancel.store(false, Ordering::Relaxed);
+            let result = copy(state.path(), &src, &dst, &c).unwrap();
+            assert!(result.completed);
+            assert_eq!(
+                fs::read(if folder { dst.join("a") } else { dst.clone() }).unwrap(),
+                b"abc"
+            );
+            assert!(copy(state.path(), &src, &dst, &c).is_err());
+        }
+    }
+    #[test]
+    fn partial_prefix_must_match() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("state");
+        let a = t.path().join("a");
+        let b = t.path().join("b");
+        fs::write(&a, b"abcdef").unwrap();
+        fs::write(&b, b"abc").unwrap();
+        let c = Control::new("test".into(), true);
+        let mut progress = vec![];
+        file(&root, &a, &b, &file_identity(&b).unwrap(), &c, |n| {
+            progress.push(n)
+        })
+        .unwrap();
+        assert_eq!(progress, [3, 6]);
+        assert_eq!(fs::read(&b).unwrap(), b"abcdef");
+        fs::write(&a, b"xxxxxx").unwrap();
+        assert!(file(&root, &a, &b, &file_identity(&b).unwrap(), &c, |_| {}).is_err());
+    }
+}

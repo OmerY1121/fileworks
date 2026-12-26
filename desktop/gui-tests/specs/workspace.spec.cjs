@@ -589,25 +589,26 @@ test("trash rejects folders and links and confirms the complete file group", asy
     expect(await page.evaluate(() => window.__fwWorkspaceMock.calls.some(c => c.command==="recycle_file"))).toBe(false);
 });
 
-test("cross-drive folder move requires a second approval after copy", async ({page}) => {
+for(const kind of ["file","directory"]){
+test("cross-drive "+kind+" move requires a second approval after copy", async ({page}) => {
     await installWorkspaceMock(page,[],{recycle:true});
     await page.goto("/");
-    await page.evaluate(()=>{
+    await page.evaluate((kind)=>{
         window.__fwWorkspaceMock.handlers={
             list_directory:({path})=>({path,parent:null,skipped:0,entries:[
-                {name:"photos",path:path+"\\photos",kind:"directory",bytes:null,modified:null}
+                {name:"photos",path:path+"\\photos",kind,bytes:null,modified:null}
             ]}),
             capture_source_identity:()=>"original",
             execute_file_operation:()=>({completed:true,message:"ok"}),
             recycle_folder:()=>null
         };
-    });
+    },kind);
     await page.locator('#primary-panel [data-action="refresh"]').click();
     await page.locator("#primary-panel .file-row").first().click();
     await page.locator('[data-file-operation="move"]').click();
     await page.locator("#operation-destination").fill("D:\\photos");
     await page.locator("#operation-confirm").click();
-    const d=page.getByRole("dialog",{name:"Finish folder move"});
+    const d=page.getByRole("dialog",{name:kind==="file"?"Finish file move":"Finish folder move"});
     await expect(d).toBeVisible();
     const ops=()=>page.evaluate(()=>window.__fwWorkspaceMock.calls.filter(c=>
         ["execute_file_operation","recycle_folder"].includes(c.command)));
@@ -617,3 +618,4 @@ test("cross-drive folder move requires a second approval after copy", async ({pa
     await d.getByRole("button",{name:"Cancel"}).click();
     expect(await ops()).toHaveLength(1);
 });
+}
