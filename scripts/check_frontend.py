@@ -20,6 +20,8 @@ SCRIPT_ORDER = [
     "archive_basic.js",
     "archive_advanced.js",
     "app.js",
+    "legal.js",
+    "membership.js",
     "storage_studio.js",
     "workspace_settings.js",
     "storage_disk.js",

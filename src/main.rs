@@ -434,6 +434,19 @@ fn archive_exit_code() -> Option<std::process::ExitCode> {
 }
 
 fn main() -> ExitCode {
+    if fileworks::license::integrity::check().is_err() {
+        eprintln!("FileWorks integrity check failed. Reinstall from a verified release.");
+        return ExitCode::FAILURE;
+    }
+    if matches!(
+        std::env::args_os()
+            .nth(1)
+            .as_deref()
+            .and_then(|v| v.to_str()),
+        Some("compare-studio" | "ops" | "license")
+    ) {
+        let _ = fileworks::license::online::refresh(false);
+    }
     if let Some(code) = archive_exit_code() {
         return code;
     }

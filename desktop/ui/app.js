@@ -265,6 +265,8 @@ async function showLicense() {
     const pro = plan === "Pro" || plan === "Beta";
     const personal = pro || plan === "Personal";
     byId("license-plan").textContent = "FileWorks " + (personal ? plan : "Free");
+    const planLink = document.getElementById("plan-link");
+    if (planLink) planLink.hidden = pro;
     byId("fileflow-license").hidden = pro;
     byId("delivery-guard-license").hidden = pro;
     for (const id of ["fileflow-editor", "fileflow-library", "delivery-full", "delivery-delta", "delivery-apply"]) {
@@ -272,11 +274,11 @@ async function showLicense() {
     }
     // Studio creates its selector dynamically.
     const mode = document.querySelector("#compare-studio-view #fw-cs-mode");
-    if (!personal && mode) {
+    if (mode) {
         for (const option of mode.options) {
             if (!["file", "recovery"].includes(option.value)) {
-                option.disabled = true;
-                option.textContent += " (Personal)";
+                option.disabled = !personal;
+                option.textContent = option.textContent.replace(/ \(Personal\)$/, "") + (personal ? "" : " (Personal)");
             }
         }
     }

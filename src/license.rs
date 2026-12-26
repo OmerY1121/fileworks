@@ -1,4 +1,6 @@
 //! Paid decisions live in native code. The renderer supplies neither plan nor device.
+pub mod integrity;
+pub mod online;
 use ed25519_dalek::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};
 use std::{
@@ -39,6 +41,7 @@ impl Feature {
     }
 
     pub fn require(self) -> Result<(), String> {
+        integrity::check()?;
         self.check(current())
     }
 }
@@ -178,7 +181,13 @@ pub fn current() -> Plan {
         return Plan::Free;
     };
     let Ok(id) = device() else { return Plan::Free };
-    verify(&token, &id, key).map_or(Plan::Free, |g| g.plan)
+    let Ok(grant) = verify(&token, &id, key) else {
+        return Plan::Free;
+    };
+    if history_allows(&grant, &id, key).is_err() {
+        return Plan::Free;
+    }
+    grant.plan
 }
 
 pub fn status() -> &'static str {
@@ -202,6 +211,11 @@ fn check_revision(old: &Grant<'_>, new: &Grant<'_>) -> Result<(), &'static str> 
 }
 
 pub fn install(token: &str) -> Result<Plan, &'static str> {
+    install_checked(token, None)
+}
+
+fn install_checked(token: &str, expected: Option<&str>) -> Result<Plan, &'static str> {
+    integrity::check()?;
     let key = KEY.ok_or("License authority not configured in this build")?;
     let device = device()?;
     let grant = verify(token, &device, key)?;
@@ -216,16 +230,48 @@ pub fn install(token: &str) -> Result<Plan, &'static str> {
         .open(dir.join("license.lock"))
         .map_err(|_| STORAGE)?;
     lock.try_lock().map_err(|_| STORAGE)?;
-    if let Ok(previous) = read_token()
+    let previous = read_token();
+    if let Some(value) = expected
+        && previous.as_deref() != Ok(value)
+    {
+        return Err("License changed during refresh");
+    }
+    if let Ok(previous) = previous
         && let Ok(old) = verify(&previous, &device, key)
     {
         check_revision(&old, &grant)?;
     }
+    // Retain the last signed revision even after switching to another purchase.
+    let history = history_allows(&grant, &device, key)?;
+    persist_token(dir, &history, token)?;
+    persist_token(dir, &path, token)?;
+    Ok(grant.plan)
+}
+
+fn history_allows(grant: &Grant<'_>, device: &str, key: &str) -> Result<PathBuf, &'static str> {
+    let history = path()?.with_file_name(format!("revision-{}", grant.id));
+    if history.try_exists().map_err(|_| STORAGE)? {
+        let mut text = String::new();
+        fs::File::open(&history)
+            .map_err(|_| STORAGE)?
+            .take((LIMIT + 1) as u64)
+            .read_to_string(&mut text)
+            .map_err(|_| STORAGE)?;
+        check_revision(&verify(&text, device, key)?, grant)?;
+    }
+    Ok(history)
+}
+
+fn persist_token(
+    dir: &std::path::Path,
+    path: &std::path::Path,
+    token: &str,
+) -> Result<(), &'static str> {
     let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|_| STORAGE)?;
     tmp.write_all(token.as_bytes()).map_err(|_| STORAGE)?;
     tmp.as_file().sync_all().map_err(|_| STORAGE)?;
     tmp.persist(path).map_err(|_| STORAGE)?;
-    Ok(grant.plan)
+    Ok(())
 }
 
 #[cfg(test)]

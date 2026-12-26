@@ -7,6 +7,9 @@ Development. Add offline license verification, activation and plan checks for de
 - Add Paddle Sandbox checkout, signed billing notifications, encrypted mail retries and upgrade/refund handling.
 - Add opt-in signed GitHub updates, channel selection, release notes, progress and retry.
 
+- Add paid licence refresh, email recovery, transfer limits, refund and abuse controls, and detached executable signatures.
+- Add plan and activation settings, Turkish and English evaluation agreements and separate privacy notices.
+
 ## 0.9.0
 
 Development candidate. Public beta approval and release validation are pending.

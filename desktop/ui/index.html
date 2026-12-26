@@ -21,6 +21,8 @@
     <script src="archive_basic.js" defer></script>
     <script src="archive_advanced.js" defer></script>
     <script src="app.js" defer></script>
+    <script src="legal.js" defer></script>
+    <script src="membership.js" defer></script>
     <script src="storage_studio.js" defer></script>
     <script src="workspace_settings.js" defer></script>
     <script src="storage_disk.js" defer></script>
@@ -542,10 +544,15 @@
                     <p id="dashboard-status" role="status"></p>
                 </div>
                 <div id="dashboard-groups"></div>
+                <button type="button" id="plan-link" hidden>Compare plans</button>
             </section>
 
             <section id="settings-view" hidden>
-                <p id="license-plan" role="status"></p>
+                <div class="settings-card" id="membership">
+                    <p id="license-plan" role="status"></p>
+                    <div id="license-controls"></div>
+                    <p id="license-result" role="status"></p>
+                </div>
                 <div class="settings-card">
                     <h2>Appearance</h2>
                     <p>Choose your workspace theme.</p>
@@ -727,5 +734,6 @@
     </form>
 </dialog>
 
+<dialog id="terms" aria-labelledby="terms-title"></dialog>
 </body>
 </html>

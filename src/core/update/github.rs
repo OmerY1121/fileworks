@@ -28,7 +28,7 @@ pub struct Candidate {
 }
 
 #[cfg(windows)]
-fn curl() -> io::Result<PathBuf> {
+pub(crate) fn curl() -> io::Result<PathBuf> {
     use std::os::windows::ffi::OsStringExt;
     use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
     let mut path = [0u16; 512];
@@ -41,7 +41,7 @@ fn curl() -> io::Result<PathBuf> {
 }
 
 #[cfg(not(windows))]
-fn curl() -> io::Result<PathBuf> {
+pub(crate) fn curl() -> io::Result<PathBuf> {
     Ok(PathBuf::from("/usr/bin/curl"))
 }
 
