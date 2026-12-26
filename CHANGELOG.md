@@ -10,6 +10,11 @@ Development. Add offline license verification, activation and plan checks for de
 - Add paid licence refresh, email recovery, transfer limits, refund and abuse controls, and detached executable signatures.
 - Add plan and activation settings, Turkish and English evaluation agreements and separate privacy notices.
 
+- Reuse copy verification and duplicate scan buffers, bound small reads and preflight known free space for copies of at least 64 MiB.
+- Reduce redundant progress rendering, load history on demand in 50-row pages and filter unresolved records.
+- Add pause between queued jobs, a restart review reminder and opt-in local diagnostic text with aggregate counts only.
+- Enable validation cache writes for manual 0.10.0 runs, share the Windows release build directory and compare per-job times.
+
 ## 0.9.0
 
 Development candidate. Public beta approval and release validation are pending.

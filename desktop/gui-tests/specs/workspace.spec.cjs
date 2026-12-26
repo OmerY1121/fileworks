@@ -374,3 +374,59 @@ test("keeps existing navigation and browser preview functional", async ({ page }
         page.locator("#history-search")
     ).toBeVisible();
 });
+
+test("history loads on demand, pages and isolates unresolved records", async ({ page }) => {
+    await setup(page, []);
+    expect(await calls(page,"list_operation_history")).toHaveLength(0);
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers = {
+            list_operation_history: () => Array.from({length:121}, (_,i) => ({
+                id:"record-" + i, outcome: i === 120 ? "Unresolved" : "Completed",
+                kind: "Copy", actions: ["inspect"], source: "test", started_at: 1700000000
+            }))
+        };
+    });
+    await navigate(page, "history");
+    await expect(page.locator(".history-item")).toHaveCount(50);
+    await page.locator("#history-next").click();
+    await expect(page.locator("#history-range")).toHaveText("51–100");
+    await page.locator("#history-pending").check();
+    await expect(page.locator(".history-item")).toHaveCount(1);
+    await expect(page.locator(".history-item")).toContainText("record-120");
+    expect(await calls(page,"run_history_action")).toHaveLength(0);
+});
+
+test("queue pauses before execution, redacts diagnostics and resumes once", async ({page}) => {
+    await setup(page,[folder]);
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers = {
+            capture_source_identity: () => "private-identity",
+            execute_file_operation: () => { throw new Error("Access denied: secret-name.txt"); }
+        };
+    });
+    await navigate(page,"queue");
+    await page.locator("#pause-queue").click();
+    await navigate(page,"explorer");
+    await chooseFileOperation(page,"copy");
+    await picker(page,"operation-destination").click();
+    await page.locator("#operation-confirm").click();
+    await navigate(page,"queue");
+    await expect(page.locator("#queue-list [data-state=queued]")).toHaveCount(1);
+    expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+    await page.locator("#pause-queue").click();
+    await expect(page.locator("#queue-list [data-state=incomplete]")).toHaveCount(1);
+    await expect(page.locator("#review-interruption")).toBeVisible();
+    expect(await calls(page,"execute_file_operation")).toHaveLength(1);
+    await page.locator("#queue-report").click();
+    const report = await page.locator("#queue-summary").inputValue();
+    expect(JSON.parse(report).queue.incomplete).toBe(1);
+    expect(report).not.toMatch(/private|secret|data\.txt|Backup|Documents|denied/);
+    const saved = page.waitForEvent("download");
+    await page.locator("#queue-download").click();
+    expect((await saved).suggestedFilename()).toBe("FileWorks-diagnostics.txt");
+    await page.reload();
+    await page.locator("#review-interruption").click();
+    await expect(page.locator("#history-view")).toBeVisible();
+    expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+    expect(await calls(page,"run_history_action")).toHaveLength(0);
+});

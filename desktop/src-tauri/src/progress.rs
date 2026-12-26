@@ -1,3 +1,4 @@
+mod rate;
 use fileworks::core::operations::{CopyPhase, CopyProgress};
 use serde::Serialize;
 use std::path::Path;
@@ -25,6 +26,7 @@ pub(super) struct Control {
     pub cancel: AtomicBool,
     cancellable: bool,
     started: Instant,
+    rate: rate::Rate,
     progress: Mutex<ProgressSnapshot>,
 }
 
@@ -35,6 +37,7 @@ impl Control {
             cancel: AtomicBool::new(false),
             cancellable,
             started: Instant::now(),
+            rate: rate::Rate::default(),
             progress: Mutex::new(ProgressSnapshot {
                 phase: "Preparing".into(),
                 current_file: String::new(),
@@ -65,6 +68,12 @@ impl Control {
         total: u128,
         files: usize,
     ) {
+        let intermediate = event.phase == CopyPhase::Copying
+            && event.bytes_copied > 0
+            && event.bytes_copied < event.total_bytes;
+        if !self.rate.show(event.elapsed, intermediate) {
+            return;
+        }
         let transferred = (base + u128::from(event.bytes_copied)) as f64;
 
         let total = total as f64;

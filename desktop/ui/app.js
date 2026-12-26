@@ -57,6 +57,7 @@ function selectPage(id) {
 
     const previousPage = activePage;
     activePage = id;
+    if (id === "history" && typeof loadHistory === "function") loadHistory();
 
     byId("page-title").textContent = module[1];
     byId("page-icon").innerHTML = icon(module[2]);

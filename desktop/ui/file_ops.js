@@ -8,6 +8,7 @@ const operationQueue = [];
 
 let operationRequest = null;
 let queueRunning = false;
+let queuePaused = false;
 let preparingOperation = false;
 let jobCounter = 0;
 
@@ -370,20 +371,27 @@ async function executeJob(job) {
 }
 
 async function runQueue() {
-    if (queueRunning) return;
+    if (queueRunning || queuePaused) return;
 
     queueRunning = true;
     updateOperationButtons();
 
     try {
-        while (true) {
+        while (!queuePaused) {
             const job = operationQueue.find(
                 item => item.state === "queued"
             );
 
             if (!job) break;
 
+            // Never persist paths or replay a potentially completed operation on restart.
+            savePreference("fileworks.queue.active", "yes");
             await executeJob(job);
+            if (job.state === "incomplete") {
+                byId("review-interruption").hidden = false;
+            } else if (byId("review-interruption").hidden) {
+                savePreference("fileworks.queue.active", "no");
+            }
 
             globalThis.FileWorksArchiveQueue.pruneFinished(
                 operationQueue
@@ -511,3 +519,39 @@ document.addEventListener(
 );
 
 updateOperationButtons();
+
+byId("pause-queue").addEventListener("click", () => {
+    const note = byId("queue-note");
+    if (queuePaused && (window.fileworksRecoveryRunning || window.fileworksTrashRunning)) {
+        note.textContent = "Finish recovery or recycling before resuming.";
+        return;
+    }
+    queuePaused = !queuePaused;
+    byId("pause-queue").setAttribute("aria-pressed", String(queuePaused));
+    byId("pause-queue").textContent = queuePaused ? "Resume queue" : "Pause queue";
+    note.textContent = queuePaused
+        ? "Paused between jobs. The current operation can finish. Waiting jobs are local to this session."
+        : "Queue resumed.";
+    if (!queuePaused) runQueue();
+});
+
+byId("queue-report").addEventListener("click", () => {
+    const counts = { queued: 0, running: 0, completed: 0, cancelled: 0, incomplete: 0, other: 0 };
+    for (const job of operationQueue) {
+        const state = typeof job.state === "string" && Object.hasOwn(counts, job.state) ? job.state : "other";
+        counts[state]++;
+    }
+    const version = byId("version").textContent;
+    const text = JSON.stringify({
+        version: /^v[0-9]+\.[0-9]+\.[0-9]+$/.test(version) ? version : "unknown",
+        backend: Boolean(explorerInvoke),
+        paused: queuePaused,
+        reviewSuggested: !byId("review-interruption").hidden,
+        queue: counts
+    }, null, 2);
+    byId("queue-summary").value = text;
+    const link = byId("queue-download");
+    if (link.hasAttribute("href")) URL.revokeObjectURL(link.href);
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    byId("queue-diagnostics").hidden = false;
+});

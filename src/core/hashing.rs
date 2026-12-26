@@ -19,11 +19,15 @@ impl HashAlgorithm {
     }
 }
 
-fn read_chunks(mut reader: impl Read, mut update: impl FnMut(&[u8])) -> io::Result<()> {
-    let mut buffer = vec![0u8; BUFFER_SIZE];
+fn read_chunks(
+    mut reader: impl Read,
+    buffer: &mut [u8],
+    mut update: impl FnMut(&[u8]),
+) -> io::Result<()> {
+    debug_assert!(!buffer.is_empty());
 
     loop {
-        match reader.read(&mut buffer) {
+        match reader.read(buffer) {
             Ok(0) => return Ok(()),
             Ok(count) => update(&buffer[..count]),
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {
@@ -35,11 +39,19 @@ fn read_chunks(mut reader: impl Read, mut update: impl FnMut(&[u8])) -> io::Resu
 }
 
 pub fn hash_reader(reader: impl Read, algorithm: HashAlgorithm) -> io::Result<String> {
+    hash_buffered(reader, algorithm, &mut vec![0; BUFFER_SIZE])
+}
+
+fn hash_buffered(
+    reader: impl Read,
+    algorithm: HashAlgorithm,
+    buffer: &mut [u8],
+) -> io::Result<String> {
     match algorithm {
         HashAlgorithm::Sha256 => {
             let mut hasher = Sha256::new();
 
-            read_chunks(reader, |chunk| {
+            read_chunks(reader, buffer, |chunk| {
                 hasher.update(chunk);
             })?;
 
@@ -49,7 +61,7 @@ pub fn hash_reader(reader: impl Read, algorithm: HashAlgorithm) -> io::Result<St
         HashAlgorithm::Blake3 => {
             let mut hasher = blake3::Hasher::new();
 
-            read_chunks(reader, |chunk| {
+            read_chunks(reader, buffer, |chunk| {
                 hasher.update(chunk);
             })?;
 
@@ -166,6 +178,16 @@ pub(crate) fn hash_snapshot(
     expected: u64,
     algorithm: HashAlgorithm,
 ) -> io::Result<String> {
+    let length = expected.saturating_add(1).min(BUFFER_SIZE as u64) as usize;
+    hash_snapshot_buffered(reader, expected, algorithm, &mut vec![0; length])
+}
+
+pub(super) fn hash_snapshot_buffered(
+    reader: impl Read,
+    expected: u64,
+    algorithm: HashAlgorithm,
+    buffer: &mut [u8],
+) -> io::Result<String> {
     let limit = expected.checked_add(1).ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -173,7 +195,7 @@ pub(crate) fn hash_snapshot(
         )
     })?;
     let mut bounded = reader.take(limit);
-    let hash = hash_reader(&mut bounded, algorithm)?;
+    let hash = hash_buffered(&mut bounded, algorithm, buffer)?;
     if limit - bounded.limit() != expected {
         return Err(io::Error::other("Unexpected number of bytes read"));
     }

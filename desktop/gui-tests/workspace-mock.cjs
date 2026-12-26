@@ -39,6 +39,7 @@ async function installWorkspaceMock(page, selections = [], deliveryOptions = {})
                 async invoke(command, args = {}) {
                     mock.calls.push({ command, args });
 
+                    if (mock.handlers?.[command]) return mock.handlers[command](args);
                     switch (command) {
                         case "recycle_supported":
                             return false;

@@ -36,8 +36,9 @@ pub(super) fn compare_readers(
     mut right: impl Read,
     mut remaining: u64,
 ) -> io::Result<ComparisonResult> {
-    let mut left_buffer = vec![0u8; BUFFER_SIZE];
-    let mut right_buffer = vec![0u8; BUFFER_SIZE];
+    let capacity = remaining.min(BUFFER_SIZE as u64) as usize;
+    let mut left_buffer = vec![0u8; capacity];
+    let mut right_buffer = vec![0u8; capacity];
 
     while remaining > 0 {
         let count = remaining.min(BUFFER_SIZE as u64) as usize;

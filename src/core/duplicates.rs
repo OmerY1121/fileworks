@@ -1,5 +1,7 @@
 use super::comparison::{ComparisonResult, compare_files};
-use super::hashing::{HashAlgorithm, hash_file};
+use super::hashing::{
+    BUFFER_SIZE, HashAlgorithm, hash_snapshot_buffered, open_checked, verify_checked,
+};
 use super::scanner::{FileEntry, ScanError, ScanOptions, scan_with_options};
 use std::collections::BTreeMap;
 use std::fs;
@@ -59,10 +61,16 @@ fn check_snapshot(entry: &FileEntry) -> io::Result<()> {
     Ok(())
 }
 
-fn hash_candidate(entry: &FileEntry, algorithm: HashAlgorithm) -> io::Result<String> {
+fn hash_candidate(
+    entry: &FileEntry,
+    algorithm: HashAlgorithm,
+    buffer: &mut [u8],
+) -> io::Result<String> {
     check_snapshot(entry)?;
 
-    let hash = hash_file(&entry.path, algorithm)?;
+    let (mut input, metadata) = open_checked(&entry.path)?;
+    let hash = hash_snapshot_buffered(&mut input, entry.size, algorithm, buffer)?;
+    verify_checked(&entry.path, &input, &metadata)?;
 
     check_snapshot(entry)?;
 
@@ -115,23 +123,26 @@ pub fn find_duplicates(
         ..Default::default()
     };
 
-    let mut by_size: BTreeMap<u64, Vec<FileEntry>> = BTreeMap::new();
-
-    for entry in scan.files {
-        by_size.entry(entry.size).or_default().push(entry);
-    }
-
-    for (size, entries) in by_size {
-        if entries.len() < 2 {
+    // Group in-place rather than allocating one vector for every distinct size.
+    let mut files = scan.files;
+    files.sort_unstable_by(|a, b| a.size.cmp(&b.size).then_with(|| a.path.cmp(&b.path)));
+    let mut files = files.into_iter().peekable();
+    let mut scratch = Vec::new();
+    while let Some(first) = files.next() {
+        let size = first.size;
+        if files.peek().is_none_or(|e| e.size != size) {
             continue;
         }
-
-        report.candidate_files += entries.len();
-
+        if scratch.is_empty() {
+            scratch.resize(BUFFER_SIZE, 0);
+        }
+        let entries =
+            std::iter::once(first).chain(std::iter::from_fn(|| files.next_if(|e| e.size == size)));
         let mut by_hash: BTreeMap<String, Vec<FileEntry>> = BTreeMap::new();
 
         for entry in entries {
-            match hash_candidate(&entry, algorithm) {
+            report.candidate_files += 1;
+            match hash_candidate(&entry, algorithm, &mut scratch) {
                 Ok(hash) => {
                     report.hashed_files += 1;
                     by_hash.entry(hash).or_default().push(entry);

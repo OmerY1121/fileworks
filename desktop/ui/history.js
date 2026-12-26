@@ -98,14 +98,21 @@ function matchesHistoryPath(entry, filter) {
         });
 }
 
-function renderHistory() {
+const historyPageSize = 50;
+let historyOffset = 0;
+
+function renderHistory(offset = 0) {
     const list = byId("history-list");
 
     list.replaceChildren();
 
     const query = byId("history-search").value.toLowerCase();
 
-    const entries = historyEntries.filter(entry => historyPathFilter
+    const pending = byId("history-pending").checked;
+    const entries = historyEntries.filter(entry => {
+        if (pending && !["Unresolved", "Unconfirmed"].includes(entry.outcome)) return false;
+        if (!query && !historyPathFilter) return true;
+        return historyPathFilter
         ? matchesHistoryPath(entry, historyPathFilter)
         :
         [
@@ -117,13 +124,20 @@ function renderHistory() {
             entry.message || "",
             entry.destination || "",
             entry.backup || ""
-        ].join(" ").toLowerCase().includes(query)
-    );
+        ].join(" ").toLowerCase().includes(query);
+    });
 
     byId("history-status").textContent =
         `${entries.length} of ${historyEntries.length} records`;
 
-    for (const entry of entries) {
+    historyOffset = offset < entries.length ? Math.max(0, offset) : 0;
+    const end = Math.min(historyOffset + historyPageSize, entries.length);
+    byId("history-pager").hidden = entries.length <= historyPageSize;
+    byId("history-prev").disabled = historyOffset === 0;
+    byId("history-next").disabled = end === entries.length;
+    byId("history-range").textContent = entries.length ? `${historyOffset + 1}–${end}` : "";
+    const fragment = document.createDocumentFragment();
+    for (const entry of entries.slice(historyOffset, end)) {
         const card = document.createElement("article");
 
         card.className = "history-item";
@@ -164,8 +178,9 @@ function renderHistory() {
             card.append(text);
         }
 
-        list.append(card);
+        fragment.append(card);
     }
+    list.append(fragment);
 }
 
 async function loadHistory() {
@@ -186,7 +201,13 @@ async function loadHistory() {
         );
 
         renderHistory();
+        if (activePage === "history") {
+            byId("review-interruption").hidden = true;
+            if (!queueRunning) savePreference("fileworks.queue.active", "no");
+        }
     } catch (error) {
+        historyEntries = [];
+        renderHistory();
         byId("history-status").textContent = `Error: ${error}`;
     } finally {
         historyLoading = false;
@@ -290,18 +311,18 @@ byId("history-search").addEventListener("input", () => {
     renderHistory();
 });
 
-byId("browse-recovery-operations").addEventListener("click", () => {
+byId("history-prev").onclick = () => renderHistory(historyOffset - historyPageSize);
+byId("history-next").onclick = () => renderHistory(historyOffset + historyPageSize);
+byId("history-pending").onchange = () => renderHistory();
+function reviewQueueHistory() {
+    historyPathFilter = null;
+    byId("history-search").value = "";
+    byId("history-pending").checked = false;
     openWorkspacePage("history");
-    loadHistory();
-});
-
-byId("navigation").addEventListener("click", () => {
-    if (activePage === "history") {
-        loadHistory();
-    }
-});
-
+}
+byId("browse-recovery-operations").onclick = reviewQueueHistory;
+byId("queue-history").onclick = reviewQueueHistory;
+byId("review-interruption").onclick = reviewQueueHistory;
+byId("review-interruption").hidden = readPreference("fileworks.queue.active","no") !== "yes";
 byId("refresh-history").disabled = !explorerInvoke;
-
 updateRecoveryForm();
-loadHistory();

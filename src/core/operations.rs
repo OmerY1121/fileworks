@@ -244,7 +244,7 @@ pub(crate) fn execute_copy_checked(
     mut on_progress: impl FnMut(CopyProgress),
     expected: Option<&CopyExpectation>,
 ) -> io::Result<CopyResult> {
-    use super::hashing::{BUFFER_SIZE, HashAlgorithm, hash_snapshot};
+    use super::hashing::{BUFFER_SIZE, HashAlgorithm, hash_snapshot_buffered};
     use std::io::{Read, Seek, SeekFrom, Write};
     use std::time::Instant;
 
@@ -316,6 +316,11 @@ pub(crate) fn execute_copy_checked(
     if super::directory_move::directory_identity(parent)? != parent_id {
         return Err(io::Error::other("Destination directory changed"));
     }
+    // Avoid staging a large partial file on a known-full volume. A later write
+    // or sync can still fail, so keep all existing cleanup and publish checks.
+    if current.bytes >= 64 * 1024 * 1024 {
+        check_capacity(current.bytes, fs2::available_space(parent))?;
+    }
     let mut temporary = tempfile::Builder::new()
         .prefix(".fileworks-")
         .suffix(".part")
@@ -323,7 +328,7 @@ pub(crate) fn execute_copy_checked(
 
     temporary.disable_cleanup(true);
     let prepare = (|| -> io::Result<(u64, String)> {
-        let mut buffer = vec![0u8; BUFFER_SIZE];
+        let mut buffer = vec![0u8; current.bytes.clamp(1, BUFFER_SIZE as u64) as usize];
         let mut bytes_copied = 0u64;
 
         while bytes_copied < current.bytes {
@@ -368,24 +373,26 @@ pub(crate) fn execute_copy_checked(
         check_stage(&temporary, parent, &parent_id)?;
         source.seek(SeekFrom::Start(0))?;
 
-        let source_hash = hash_snapshot(
+        let source_hash = hash_snapshot_buffered(
             CancelReader {
                 reader: &mut source,
                 cancel,
             },
             current.bytes,
             HashAlgorithm::Blake3,
+            &mut buffer,
         )?;
 
         temporary.as_file_mut().seek(SeekFrom::Start(0))?;
 
-        let copied_hash = hash_snapshot(
+        let copied_hash = hash_snapshot_buffered(
             CancelReader {
                 reader: temporary.as_file_mut(),
                 cancel,
             },
             current.bytes,
             HashAlgorithm::Blake3,
+            &mut buffer,
         )?;
 
         if source_hash != copied_hash {
@@ -525,4 +532,26 @@ pub fn plan_copy_with_policy(
             ))
         }
     }
+}
+
+fn check_capacity(required: u64, available: io::Result<u64>) -> io::Result<()> {
+    if let Ok(bytes) = available
+        && bytes < required
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::StorageFull,
+            "Insufficient destination space for verified copy",
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn capacity_preflight_preserves_unknown_volume_support() {
+    assert_eq!(
+        check_capacity(100, Ok(99)).unwrap_err().kind(),
+        io::ErrorKind::StorageFull
+    );
+    assert!(check_capacity(100, Ok(100)).is_ok());
+    assert!(check_capacity(100, Err(io::Error::other("unavailable"))).is_ok());
 }

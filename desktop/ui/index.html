@@ -69,6 +69,7 @@
             <div class="sidebar-footer">
                 <span id="version">v0.10.0</span>
                 <button id="update-notice" type="button" hidden>Update available</button>
+                <button type="button" id="review-interruption" hidden>Review interrupted work</button>
                 <small id="connection">Connecting...</small>
             </div>
         </aside>
@@ -449,12 +450,20 @@
     <div class="tool-card">
         <div class="tool-result-header">
             <h2>Operation Queue</h2>
+            <button id="pause-queue" type="button" aria-pressed="false">Pause queue</button>
             <button id="clear-queue" type="button">
                 Clear finished
             </button>
         </div>
 
-        <p>Monitor active, pending and completed file operations.</p>
+        <p id="queue-note" role="status">Monitor active, pending and completed file operations.</p>
+        <button type="button" id="queue-history">Review operation history</button>
+        <button type="button" id="queue-report">Prepare diagnostic report</button>
+        <div id="queue-diagnostics" hidden>
+            <p>Local summary only. No paths, file contents, licence identifiers or error messages.</p>
+            <textarea id="queue-summary" aria-label="Diagnostic summary" rows="11" readonly></textarea>
+            <a id="queue-download" download="FileWorks-diagnostics.txt">Download text report</a>
+        </div>
 
         <p id="queue-empty" role="status">
             No operations in the queue.
@@ -481,6 +490,12 @@
             No history loaded.
         </p>
 
+        <label><input type="checkbox" id="history-pending"> Only unresolved or unconfirmed operations</label>
+        <div id="history-pager" hidden>
+            <button type="button" id="history-prev">Previous records</button>
+            <span id="history-range"></span>
+            <button type="button" id="history-next">Next records</button>
+        </div>
         <div id="history-list"></div>
     </div>
 </section>
