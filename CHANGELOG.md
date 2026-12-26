@@ -11,8 +11,10 @@ Development. Improve archive browsing, split transfers and everyday Explorer con
 - Add Windows archive associations, external drag support and a standalone CI artifact.
 
 - Pause and verify copies to new destinations, retry locked items and review file or folder recycling after a cross-drive copy.
-- Add numbered parts, classic split ZIP joining, multipart RAR extraction, archive checks, encrypted browsing, previews, recent destinations, named profiles and size estimates.
+- Add numbered parts, split ZIP joining with ZIP64 and password support, multipart RAR extraction, archive checks, encrypted browsing, previews, recent destinations, named profiles and size estimates.
 - Add recursive filters, portable preference transfer, edge drag, Windows extraction verbs and optional queue completion actions.
+
+- Resume staged overwrites with a verified backup and reject changes to the original destination. Recover intact local entries from ZIP files with missing directories.
 
 ## 0.10.1
 

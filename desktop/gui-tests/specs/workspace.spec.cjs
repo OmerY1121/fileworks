@@ -619,3 +619,30 @@ test("cross-drive "+kind+" move requires a second approval after copy", async ({
     expect(await ops()).toHaveLength(1);
 });
 }
+
+test("paused replacement resumes with the approved backup path",async({page})=>{
+    const backup="D:\\Backup\\old.txt";
+    await setup(page,[folder,backup]);
+    await page.evaluate(()=>{
+        let stop;
+        window.__fwWorkspaceMock.handlers={
+            capture_source_identity:()=>"source-id",
+            execute_file_operation:()=>stop?{completed:true,message:"ok"}:
+                new Promise((resolve,reject)=>{stop=()=>reject("Transfer paused");}),
+            cancel_file_operation:()=>{stop();return true;}
+        };
+    });
+    await chooseFileOperation(page,"copy");
+    await picker(page,"operation-destination").click();
+    await page.locator("#copy-conflict-policy").selectOption("overwrite");
+    await picker(page,"copy-backup-path").click();
+    await page.locator("#operation-confirm").click();
+    await navigate(page,"queue");
+    await page.getByRole("button",{name:"Pause transfer",exact:true}).click();
+    await page.getByRole("button",{name:"Resume transfer",exact:true}).click();
+    await expect(page.locator("#queue-list [data-state=completed]")).toHaveCount(1);
+    const requests=await calls(page,"execute_file_operation");
+    expect(requests).toHaveLength(2);
+    expect(requests[0].args.request).toMatchObject({backup,policy:"overwrite",resumable:true});
+    expect(requests[1].args.request).toEqual(requests[0].args.request);
+});

@@ -66,7 +66,7 @@ fn file(
     dst: &Path,
     expected: &FileIdentity,
     control: &Control,
-    mut progress: impl FnMut(u64),
+    progress: impl FnMut(u64),
 ) -> io::Result<()> {
     if !checked(root, dst)?.is_file() {
         return Err(invalid("Invalid stage"));
@@ -84,6 +84,17 @@ fn file(
     {
         return Err(invalid("Partial copy does not match source"));
     }
+    stream_remaining(&mut reader, &mut out, n, total, control, progress)?;
+    out.sync_all()
+}
+fn stream_remaining(
+    reader: &mut impl Read,
+    out: &mut impl Write,
+    n: u64,
+    total: u64,
+    control: &Control,
+    mut progress: impl FnMut(u64),
+) -> io::Result<()> {
     let mut count = n;
     progress(n);
     let mut buf = vec![0; 256 * 1024];
@@ -95,22 +106,38 @@ fn file(
         count += limit as u64;
         progress(count);
     }
-    out.sync_all()
+    Ok(())
 }
-pub(super) fn copy(
+#[cfg(test)]
+fn copy(root: &Path, src: &Path, dst: &Path, control: &Control) -> io::Result<OperationResponse> {
+    transfer(root, src, dst, control, None)
+}
+pub(super) fn transfer(
     root: &Path,
     src: &Path,
     dst: &Path,
     control: &Control,
+    backup: Option<&Path>,
 ) -> io::Result<OperationResponse> {
-    if !src.is_absolute() || !dst.is_absolute() || dst.try_exists()? {
+    let replacement = if let Some(path) = backup {
+        if !path.is_absolute() || !checked(root, dst)?.is_file() || !checked(root, src)?.is_file() {
+            return Err(invalid("Invalid overwrite paths"));
+        }
+        crate::protected_data::protect(root, path)?;
+        Some(fileworks::core::overwrite::plan_overwrite(src, dst, path)?)
+    } else {
+        None
+    };
+    if !src.is_absolute() || !dst.is_absolute() || (replacement.is_none() && dst.try_exists()?) {
         return Err(invalid("Choose a new destination"));
     }
     let folder = checked(root, src)?.is_dir();
-    if folder {
-        batch::plan_directory_copy(src, dst)?;
-    } else {
-        operations::plan_copy(src, dst)?;
+    if replacement.is_none() {
+        if folder {
+            batch::plan_directory_copy(src, dst)?;
+        } else {
+            operations::plan_copy(src, dst)?;
+        }
     }
     let parent = dst
         .parent()
@@ -121,7 +148,15 @@ pub(super) fn copy(
     fs::create_dir_all(&state)?;
     let record = state.join(digest(&serde_json::to_vec(&(src, dst))?)?);
     let before = snapshot(root, src)?;
-    let signature = digest(&serde_json::to_vec(&before)?)?;
+    let signature = if let Some(plan) = &replacement {
+        digest(&serde_json::to_vec(&(
+            &before,
+            plan.backup(),
+            plan.original(),
+        ))?)?
+    } else {
+        digest(&serde_json::to_vec(&before)?)?
+    };
     let total = before.values().map(|x| u128::from(x.1)).sum();
     let files = before.values().filter(|x| x.2.is_some()).count();
     let mut session: Session = if record.try_exists()? {
@@ -243,7 +278,27 @@ pub(super) fn copy(
     }
     interrupted(control)?;
     let journal = Journal::open(root.join("journal"))?;
-    if folder {
+    if let Some(plan) = replacement {
+        use fileworks::core::overwrite::{OverwriteOutcome, publish_overwrite};
+        let report = publish_overwrite(&journal, &plan, &session.stage, &session.id, || {
+            interrupted(control)
+        })?;
+        match report.outcome {
+            OverwriteOutcome::OriginalNotMoved(e) => return Err(e),
+            OverwriteOutcome::BackupRetained(e) => {
+                return Err(io::Error::other(format!(
+                    "{} {}: {e}",
+                    crate::localize("Check backup", "Yedeği kontrol edin"),
+                    plan.backup().display()
+                )));
+            }
+            OverwriteOutcome::Replaced(_) => {
+                if let Some(e) = report.journal_error {
+                    return Err(e);
+                }
+            }
+        }
+    } else if folder {
         let plan = directory_move::plan_directory_move(&session.stage, dst)?;
         let result = directory_move::execute_directory_move(&journal, &plan)?;
         result.result?;
@@ -317,6 +372,64 @@ mod tests {
             );
             assert!(copy(state.path(), &src, &dst, &c).is_err());
         }
+    }
+    #[test]
+    fn paused_replacement_preserves_destination_and_rejects_stale_retry() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let p = temp.path();
+        let src = p.join("source");
+        let dst = p.join("dest");
+        let backup = p.join("backup");
+        fs::write(&src, b"new").unwrap();
+        fs::write(&dst, b"old").unwrap();
+        let c = Control::new("test".into(), true);
+        let run = || transfer(state.path(), &src, &dst, &c, Some(&backup));
+        c.cancel.store(true, Ordering::Relaxed);
+        assert!(run().is_err());
+        assert!(!backup.exists());
+        assert_eq!(fs::read(&dst).unwrap(), b"old");
+        c.cancel.store(false, Ordering::Relaxed);
+        fs::write(&dst, b"changed").unwrap();
+        assert!(run().is_err());
+        assert!(!backup.exists());
+        fs::write(&dst, b"old").unwrap();
+        assert!(run().unwrap().completed);
+        assert_eq!(fs::read(&dst).unwrap(), b"new");
+        assert_eq!(fs::read(backup).unwrap(), b"old");
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn full_device_keeps_last_progress_then_resumes() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path();
+        let a = p.join("input");
+        let b = p.join("stage");
+        fs::write(&a, b"abcdef").unwrap();
+        fs::write(&b, b"abc").unwrap();
+        let control = Control::new("disk".into(), true);
+        let mut progress = Vec::new();
+        let mut out = fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/full")
+            .unwrap();
+        let err = stream_remaining(&mut &b"def"[..], &mut out, 3, 6, &control, |n| {
+            progress.push(n)
+        })
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::StorageFull);
+        assert_eq!(progress, [3]);
+        file(
+            &p.join("state"),
+            &a,
+            &b,
+            &file_identity(&b).unwrap(),
+            &control,
+            |n| progress.push(n),
+        )
+        .unwrap();
+        assert_eq!(progress, [3, 3, 6]);
+        assert_eq!(fs::read(&b).unwrap(), b"abcdef");
     }
     #[test]
     fn partial_prefix_must_match() {

@@ -304,6 +304,9 @@ fn join(root: &Path, folder: &Path, dest: &Path) -> Result<()> {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase")]
 pub enum Tool {
+    Salvage {
+        destination: PathBuf,
+    },
     Verify {
         password: String,
     },
@@ -316,6 +319,8 @@ pub enum Tool {
     },
     Combine {
         destination: PathBuf,
+        #[serde(default)]
+        password: String,
     },
     Extract {
         destination: PathBuf,
@@ -344,6 +349,7 @@ pub async fn archive_tool(
             .map_err(|_| "Operation engine is busy")?;
         let _lock = crate::process_lock::acquire(&root.join("journal"))?;
         match tool {
+            Tool::Salvage { destination } => salvage(&root, &path, &destination),
             Tool::Verify { password } => verify_archive(&root, &path, &password).map(|()| vec![]),
             Tool::List { password } => {
                 browse_with_password(&root, &path, None, password.as_deref().unwrap_or(""))
@@ -351,9 +357,10 @@ pub async fn archive_tool(
             Tool::Number { destination, mib } => {
                 volumes::number(&root, &path, &destination, u64::from(mib) << 20).map(|()| vec![])
             }
-            Tool::Combine { destination } => {
-                volumes::combine(&root, &path, &destination).map(|()| vec![])
-            }
+            Tool::Combine {
+                destination,
+                password,
+            } => volumes::combine(&root, &path, &destination, &password).map(|()| vec![]),
             Tool::Extract {
                 destination,
                 index,
@@ -369,6 +376,66 @@ pub async fn archive_tool(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+// Opt-in local-header fallback for interrupted ZIP writers. Never scan arbitrary
+// payload bytes for magic or infer a missing size. Publish only complete members.
+fn salvage(root: &Path, path: &Path, dest: &Path) -> Result<Vec<Member>> {
+    if ext(path) != "zip" || !checked(root, path)?.is_file() {
+        return Err("Invalid ZIP".into());
+    }
+    let before = fingerprint_file(path)?;
+    let tmp = tempfile::tempdir_in(destination(root, dest)?)?;
+    let mut input = BufReader::new(fs::File::open(path)?);
+    let mut limits = budget();
+    let mut saved = Vec::new();
+    let mut names = 0;
+    while let Ok(Some(mut item)) = zip::read::read_zipfile_from_stream(&mut input) {
+        let n = item.size();
+        limits.reserve_entry(n)?;
+        if item.is_dir() || item.is_symlink() {
+            continue;
+        }
+        let Ok(name) = item.name() else {
+            continue;
+        };
+        let Ok(relative) = validate_entry_path(&name.replace(char::from(92), "/"), false) else {
+            continue;
+        };
+        let name = name.into_owned();
+        names += name.len();
+        if names > 16 * 1024 * 1024 {
+            return Err("Archive directory too large".into());
+        }
+        let target = tmp.path().join(relative);
+        if target.try_exists()? {
+            continue;
+        }
+        space(tmp.path(), n)?;
+        let mut file = tempfile::NamedTempFile::new_in(tmp.path())?;
+        match io::copy(&mut (&mut item).take(n.saturating_add(1)), &mut file) {
+            Ok(len) if len == n => {}
+            Err(e) if e.kind() == io::ErrorKind::StorageFull => return Err(e.into()),
+            _ => continue,
+        }
+        file.as_file().sync_all()?;
+        fs::create_dir_all(target.parent().ok_or("Invalid target")?)?;
+        file.persist_noclobber(target)?;
+        saved.push(Member {
+            index: saved.len(),
+            name,
+            size: n,
+            dir: false,
+        });
+    }
+    if saved.is_empty() {
+        return Err("No readable ZIP files found".into());
+    }
+    if before != fingerprint_file(path)? {
+        return Err("Archive changed".into());
+    }
+    publish(root, tmp.path(), dest)?;
+    Ok(saved)
 }
 
 fn verify_archive(root: &Path, path: &Path, password: &str) -> Result<()> {
@@ -559,6 +626,35 @@ mod tests {
         assert!(verify_archive(&root, &path, "").is_err());
         browse(&root, &path, Some((&dest, 1, "good", ""))).unwrap();
         assert_eq!(fs::read(dest.join("good")).unwrap(), b"fixture-bytes");
+    }
+    #[test]
+    fn salvage_local_headers_skips_bad_crc_and_unsafe_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let p = temp.path();
+        let src = p.join("broken.zip");
+        let dest = p.join("saved");
+        let mut z = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+        for name in ["bad", "../escape", "docs/good"] {
+            z.start_file(
+                name,
+                zip::write::SimpleFileOptions::default()
+                    .compression_method(zip::CompressionMethod::Stored),
+            )
+            .unwrap();
+            z.write_all(b"example").unwrap();
+        }
+        let mut bytes = z.finish().unwrap().into_inner();
+        let cd = bytes.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+        bytes.truncate(cd);
+        bytes[33] ^= 1;
+        fs::write(&src, bytes).unwrap();
+        let result = salvage(state.path(), &src, &dest).unwrap();
+        assert_eq!(result.len(), 1);
+        assert_eq!(fs::read(dest.join("docs/good")).unwrap(), b"example");
+        assert!(!dest.join("bad").exists());
+        assert!(!p.join("escape").exists());
+        assert!(salvage(state.path(), &src, &dest).is_err());
     }
     #[test]
     fn zip_member_only() {

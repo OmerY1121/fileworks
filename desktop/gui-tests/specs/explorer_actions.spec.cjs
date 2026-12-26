@@ -278,3 +278,37 @@ test("archive check reads only on request and reports a plain result",async({pag
     await expect(dialog(page).getByRole("status")).toContainText("No errors detected");
     expect((await calls(page,"archive_tool"))[0].tool.action).toBe("verify");
 });
+
+test("split ZIP sends the password only after explicit confirmation",async({page})=>{
+    await page.evaluate(()=>{
+        window.__fwWorkspaceMock.handlers.list_directory=({path})=>({path,entries:[
+            {name:"file.z01",path:path+"/file.z01",kind:"file",bytes:16,modified:1}
+        ]});
+        window.__fwWorkspaceMock.handlers.archive_tool=()=>[];
+    });
+    await page.locator('#primary-panel [data-action="refresh"]').click();
+    await row(page).first().dblclick();
+    await dialog(page).locator('input[type=password]').fill("fixture");
+    expect(await calls(page,"archive_tool")).toHaveLength(0);
+    await btn(dialog(page),"Join parts").click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect((await calls(page,"archive_tool"))[0].tool).toMatchObject({action:"combine",password:"fixture"});
+});
+
+test("damaged ZIP recovery requires approval and lists recovered files",async({page})=>{
+    await page.evaluate(()=>{
+        window.__fwWorkspaceMock.handlers.list_directory=({path})=>({path,entries:[
+            {name:"broken.zip",path:path+"/broken.zip",kind:"file",bytes:128,modified:1}
+        ]});
+        window.__fwWorkspaceMock.handlers.archive_tool=()=>[{name:"good.txt"}];
+    });
+    await page.locator('#primary-panel [data-action="refresh"]').click();
+    await row(page).first().click({button:"right"});
+    await btn(page,"Recover readable ZIP files").click();
+    expect(await calls(page,"archive_tool")).toHaveLength(0);
+    await btn(dialog(page),"Recover readable ZIP files").click();
+    await expect(dialog(page)).toContainText("good.txt");
+    const [{tool}]=await calls(page,"archive_tool");
+    expect(tool.action).toBe("salvage");
+    expect(tool.destination).toMatch(/broken.zip.recovered$/);
+});

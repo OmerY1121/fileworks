@@ -394,7 +394,8 @@ pub async fn execute_file_operation(
 
     let job = super::progress::register(
         job_id,
-        matches!(action, Action::Copy) && !matches!(&policy, CopyConflictPolicy::Overwrite { .. }),
+        matches!(action, Action::Copy)
+            && (resumable || !matches!(&policy, CopyConflictPolicy::Overwrite { .. })),
     )?;
 
     tauri::async_runtime::spawn_blocking(move || {
@@ -414,13 +415,20 @@ pub async fn execute_file_operation(
 
         if resumable
             && matches!(action, Action::Copy)
-            && matches!(policy, CopyConflictPolicy::Reject)
+            && matches!(
+                &policy,
+                CopyConflictPolicy::Reject | CopyConflictPolicy::Overwrite { .. }
+            )
         {
-            return resume::copy(
+            return resume::transfer(
                 &app_root,
                 Path::new(&source),
                 Path::new(&destination),
                 &job.control,
+                match &policy {
+                    CopyConflictPolicy::Overwrite { backup } => Some(backup.as_path()),
+                    _ => None,
+                },
             )
             .map_err(|e| match e.kind() {
                 io::ErrorKind::StorageFull => "Disk full. Free space and resume.".to_owned(),

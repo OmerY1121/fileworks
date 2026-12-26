@@ -2,6 +2,11 @@
 
 // English UI keys only. {} slots are populated after translation.
 globalThis.fileWorksTurkish = Object.freeze({
+    "Recover readable ZIP files": "Okunabilen ZIP dosyalarını kurtar",
+    "Partial recovery only. Keep the original archive. Encrypted or incomplete files may be skipped.": "Kurtarma kısmi olabilir. Orijinal arşivi saklayın. Şifreli veya eksik dosyalar atlanabilir.",
+    "Recovered files: {}": "Kurtarılan dosya sayısı: {}",
+    "No readable ZIP files found": "ZIP arşivinde okunabilen dosya bulunamadı",
+    "Preparing replacement. Pause is available until the backup step.": "Yeni dosya hazırlanıyor. Yedekleme başlayana kadar duraklatabilirsiniz.",
     "Check archive": "Arşivi denetle",
     "All entries could be read. No errors detected.": "Tüm öğeler okundu. Hata bulunamadı.",
     "Could not verify the archive. Check the password and all parts.": "Arşiv doğrulanamadı. Parolayı ve tüm parçaları kontrol edin.",

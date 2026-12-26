@@ -75,10 +75,93 @@ fn u16at(b: &[u8], i: usize) -> usize {
 fn u32at(b: &[u8], i: usize) -> u64 {
     u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as u64
 }
-// Convert standard split ZIP offsets in a private temporary file. ZIP64 spans fail closed.
-fn normalize(f: &mut fs::File, starts: &[u64]) -> Result<()> {
+fn u64at(b: &[u8], i: usize) -> u64 {
+    u64::from_le_bytes(b[i..i + 8].try_into().unwrap())
+}
+fn absolute(starts: &[u64], disk: u64, offset: u64) -> Result<u64> {
+    let index = usize::try_from(disk)?;
+    let pos = starts
+        .get(index)
+        .ok_or("Missing ZIP volume")?
+        .checked_add(offset)
+        .ok_or("Bad ZIP offset")?;
+    if starts.get(index + 1).is_some_and(|end| pos >= *end) {
+        return Err("Bad disk offset".into());
+    }
+    Ok(pos)
+}
+
+// ZIP64 fields appear in sentinel order. Preserve sizes and unrelated extras,
+// replacing the volume-local offset with the absolute position in the joined ZIP.
+fn relocate(header: &mut [u8; 46], extra: &mut Vec<u8>, starts: &[u64], start: u64) -> Result<()> {
+    let mut disk = u16at(header, 34) as u64;
+    let mut offset = u32at(header, 42);
+    let wide_offset = offset == u32::MAX as u64;
+    let wide_disk = disk == 65535;
+    let sizes = [24, 20]
+        .iter()
+        .filter(|&&i| u32at(header, i) == u32::MAX as u64)
+        .count()
+        * 8;
+    let mut pos = 0;
+    let mut wide = None;
+    while pos < extra.len() {
+        if extra.len() - pos < 4 {
+            return Err("Truncated ZIP extra".into());
+        }
+        let end = pos + 4 + u16at(extra, pos + 2);
+        if end > extra.len() {
+            return Err("Invalid ZIP extra".into());
+        }
+        if u16at(extra, pos) == 1 {
+            if wide.is_some() {
+                return Err("Duplicate ZIP64 extra".into());
+            }
+            wide = Some(pos..end);
+        }
+        pos = end;
+    }
+    let mut payload = Vec::new();
+    if wide_offset || wide_disk || sizes != 0 {
+        let range = wide.ok_or("Missing ZIP64 extra")?;
+        let data = &extra[range.start + 4..range.end];
+        if data.len() != sizes + 8 * usize::from(wide_offset) + 4 * usize::from(wide_disk) {
+            return Err("Invalid ZIP64 extra".into());
+        }
+        payload.extend_from_slice(&data[..sizes]);
+        if wide_offset {
+            offset = u64at(data, sizes);
+        }
+        if wide_disk {
+            disk = u32at(data, data.len() - 4);
+        }
+        extra.drain(range);
+    } else if let Some(range) = wide {
+        extra.drain(range);
+    }
+    let local = absolute(starts, disk, offset)?;
+    if local >= start {
+        return Err("Invalid local ZIP header".into());
+    }
+    header[34..36].fill(0);
+    header[42..46].copy_from_slice(&u32::try_from(local).unwrap_or(u32::MAX).to_le_bytes());
+    if local >= u32::MAX as u64 {
+        payload.extend(local.to_le_bytes());
+        if u16at(header, 6) < 45 {
+            header[6..8].copy_from_slice(&45u16.to_le_bytes());
+        }
+    }
+    if !payload.is_empty() {
+        extra.extend([1, 0, payload.len() as u8, 0]);
+        extra.extend(payload);
+    }
+    header[30..32].copy_from_slice(&u16::try_from(extra.len())?.to_le_bytes());
+    Ok(())
+}
+
+fn normalize(f: &mut fs::File, starts: &[u64], parent: &Path) -> Result<()> {
     let n = f.metadata()?.len();
-    let mut tail = vec![0; n.min(65557) as usize];
+    let mut tail = vec![0; n.min(65577) as usize];
     f.seek(SeekFrom::End(-(tail.len() as i64)))?;
     f.read_exact(&mut tail)?;
     let i = (0..tail.len().saturating_sub(21))
@@ -86,43 +169,96 @@ fn normalize(f: &mut fs::File, starts: &[u64]) -> Result<()> {
         .find(|&i| &tail[i..i + 4] == b"PK\x05\x06" && i + 22 + u16at(&tail, i + 20) == tail.len())
         .ok_or("Invalid ZIP directory")?;
     let end = n - (tail.len() - i) as u64;
-    let e = &mut tail[i..];
-    let count = u16at(e, 10);
-    let start = starts.get(u16at(e, 6)).ok_or("Missing ZIP volume")? + u32at(e, 16);
-    if u16at(e, 4) + 1 != starts.len() || count == 65535 || start + u32at(e, 12) != end {
-        return Err("Unsupported split ZIP or missing volume".into());
+    let (prefix, e) = tail.split_at_mut(i);
+    let locator = prefix
+        .last_chunk::<20>()
+        .filter(|v| &v[..4] == b"PK\x06\x07");
+    let (count, start, size, stop) = if let Some(loc) = locator {
+        if u32at(loc, 16) != starts.len() as u64 {
+            return Err("Missing ZIP64 volume".into());
+        }
+        let pos = absolute(starts, u32at(loc, 4), u64at(loc, 8))?;
+        if pos.checked_add(76) != Some(end) {
+            return Err("Unsupported ZIP64 trailer".into());
+        }
+        let mut z = [0; 56];
+        f.seek(SeekFrom::Start(pos))?;
+        f.read_exact(&mut z)?;
+        if &z[..4] != b"PK\x06\x06" || u64at(&z, 4) != 44 || u32at(&z, 16) != u32at(loc, 4) {
+            return Err("Invalid ZIP64 directory".into());
+        }
+        (
+            u64at(&z, 32),
+            absolute(starts, u32at(&z, 20), u64at(&z, 48))?,
+            u64at(&z, 40),
+            pos,
+        )
+    } else {
+        if u16at(e, 4) + 1 != starts.len() {
+            return Err("Missing ZIP volume".into());
+        }
+        (
+            u16at(e, 10) as u64,
+            absolute(starts, u16at(e, 6) as u64, u32at(e, 16))?,
+            u32at(e, 12),
+            end,
+        )
+    };
+    if start.checked_add(size) != Some(stop) || count > ArchiveLimits::default().max_entries {
+        return Err("Invalid ZIP directory size".into());
     }
-    let mut off = start;
+    let mut cd = tempfile::tempfile_in(parent)?;
+    f.seek(SeekFrom::Start(start))?;
     for _ in 0..count {
-        let mut header = [0u8; 46];
-        f.seek(SeekFrom::Start(off))?;
-        f.read_exact(&mut header)?;
-        if &header[..4] != b"PK\x01\x02" {
-            return Err("Invalid central directory".into());
+        let mut h = [0; 46];
+        f.read_exact(&mut h)?;
+        if &h[..4] != b"PK\x01\x02" {
+            return Err("Invalid ZIP entry".into());
         }
-        let local =
-            starts.get(u16at(&header, 34)).ok_or("Missing ZIP volume")? + u32at(&header, 42);
-        if local >= start {
-            return Err("Invalid ZIP offset".into());
+        let mut name = vec![0; u16at(&h, 28)];
+        let mut extra = vec![0; u16at(&h, 30)];
+        let mut comment = vec![0; u16at(&h, 32)];
+        f.read_exact(&mut name)?;
+        f.read_exact(&mut extra)?;
+        f.read_exact(&mut comment)?;
+        relocate(&mut h, &mut extra, starts, start)?;
+        for data in [&h[..], &name, &extra, &comment] {
+            cd.write_all(data)?;
         }
-        header[34..36].fill(0);
-        header[42..46].copy_from_slice(&u32::try_from(local)?.to_le_bytes());
-        f.seek(SeekFrom::Start(off))?;
-        f.write_all(&header)?;
-        off += 46 + (u16at(&header, 28) + u16at(&header, 30) + u16at(&header, 32)) as u64;
     }
-    if off != end {
+    if f.stream_position()? != stop {
         return Err("Invalid directory length".into());
     }
+    let len = cd.stream_position()?;
+    cd.rewind()?;
+    f.seek(SeekFrom::Start(start))?;
+    io::copy(&mut cd, f)?;
     e[4..8].fill(0);
-    e[8..10].copy_from_slice(&(count as u16).to_le_bytes());
-    e[16..20].copy_from_slice(&u32::try_from(start)?.to_le_bytes());
-    f.seek(SeekFrom::Start(end))?;
+    for index in [8, 10] {
+        e[index..index + 2]
+            .copy_from_slice(&u16::try_from(count).unwrap_or(u16::MAX).to_le_bytes());
+    }
+    e[12..16].copy_from_slice(&u32::try_from(len).unwrap_or(u32::MAX).to_le_bytes());
+    e[16..20].copy_from_slice(&u32::try_from(start).unwrap_or(u32::MAX).to_le_bytes());
+    if locator.is_some() || count >= 65535 || len.max(start) >= u32::MAX as u64 {
+        let pos = f.stream_position()?;
+        f.write_all(b"PK\x06\x06")?;
+        f.write_all(&44u64.to_le_bytes())?;
+        f.write_all(&[45, 0, 45, 0])?;
+        for value in [0, count, count, len, start] {
+            f.write_all(&value.to_le_bytes())?;
+        }
+        f.write_all(b"PK\x06\x07\0\0\0\0")?;
+        f.write_all(&pos.to_le_bytes())?;
+        f.write_all(&1u32.to_le_bytes())?;
+    }
     f.write_all(e)?;
+    let end = f.stream_position()?;
+    f.set_len(end)?;
     Ok(())
 }
 
-pub(super) fn combine(root: &Path, first: &Path, dest: &Path) -> Result<()> {
+pub(super) fn combine(root: &Path, first: &Path, dest: &Path, password: &str) -> Result<()> {
     let parent = tools::destination(root, dest)?;
     let parts = paths(root, first)?;
     let mut temp = tempfile::NamedTempFile::new_in(parent)?;
@@ -137,7 +273,7 @@ pub(super) fn combine(root: &Path, first: &Path, dest: &Path) -> Result<()> {
         })?;
     }
     if ext(first) == "z01" {
-        normalize(temp.as_file_mut(), &starts)?;
+        normalize(temp.as_file_mut(), &starts, parent)?;
     }
     temp.as_file().sync_all()?;
     let stem = first
@@ -148,10 +284,10 @@ pub(super) fn combine(root: &Path, first: &Path, dest: &Path) -> Result<()> {
         let mut zip = zip::ZipArchive::new(temp.reopen()?)?;
         let mut limits = budget();
         for i in 0..zip.len() {
-            let mut entry = zip.by_index(i)?;
+            let mut entry = zip.by_index_decrypt(i, password.as_bytes())?;
             limits.reserve_entry(entry.size())?;
             let n = entry.size();
-            if io::copy(&mut (&mut entry).take(n + 1), &mut io::sink())? != n {
+            if io::copy(&mut (&mut entry).take(n.saturating_add(1)), &mut io::sink())? != n {
                 return Err("Invalid ZIP member".into());
             }
         }
@@ -267,7 +403,60 @@ mod tests {
         let part = p.join("test.z01");
         fs::write(&part, &bytes[..offset]).unwrap();
         fs::write(&zip, &bytes[offset..]).unwrap();
-        combine(&root, &part, &p.join("joined.zip")).unwrap();
+        combine(&root, &part, &p.join("joined.zip"), "").unwrap();
+    }
+    #[test]
+    fn encrypted_zip64_split_requires_password() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path();
+        let state = tempfile::tempdir().unwrap();
+        let root = state.path();
+        let source = p.join("file");
+        fs::write(&source, b"test-data").unwrap();
+        let zip = p.join("a.zip");
+        run(root, &[source], &zip, "secret", true).unwrap();
+        let bytes = fs::read(&zip).unwrap();
+        let end = bytes.len() - 22;
+        let offset = u32at(&bytes, end + 16) as usize;
+        let part = p.join("a.z01");
+        fs::write(&part, &bytes[..offset]).unwrap();
+        let mut last = bytes[offset..end].to_vec();
+        let size = last.len() as u64;
+        last.extend(b"PK\x06\x06");
+        last.extend(44u64.to_le_bytes());
+        last.extend([45, 0, 45, 0]);
+        for v in [1u32, 1] {
+            last.extend(v.to_le_bytes());
+        }
+        for v in [1, 1, size, 0] {
+            last.extend(v.to_le_bytes());
+        }
+        last.extend(b"PK\x06\x07");
+        last.extend(1u32.to_le_bytes());
+        last.extend(size.to_le_bytes());
+        last.extend(2u32.to_le_bytes());
+        last.extend(b"PK\x05\x06");
+        last.extend([255; 16]);
+        last.extend([0; 2]);
+        fs::write(&zip, last).unwrap();
+        let out = p.join("out.zip");
+        assert!(combine(root, &part, &out, "wrong").is_err());
+        assert!(!out.exists());
+        combine(root, &part, &out, "secret").unwrap();
+        let dest = p.join("extracted");
+        run(root, &[out], &dest, "secret", false).unwrap();
+        assert_eq!(fs::read(dest.join("file")).unwrap(), b"test-data");
+    }
+    #[test]
+    fn promoted_offset_keeps_other_extra_fields() {
+        let mut h = [0; 46];
+        h[34] = 1;
+        h[42] = 4;
+        let mut extra = vec![2, 0, 1, 0, 99];
+        relocate(&mut h, &mut extra, &[0, 1 << 32], (1 << 32) + 100).unwrap();
+        assert_eq!(u32at(&h, 42), u32::MAX as u64);
+        assert_eq!(u64at(&extra, 9), (1 << 32) + 4);
+        assert_eq!(extra[..5], [2, 0, 1, 0, 99]);
     }
     #[test]
     fn standard_roundtrip() {
@@ -281,7 +470,7 @@ mod tests {
         let parts = dir.join("parts");
         number(&root, &source, &parts, 3).unwrap();
         let target = dir.join("output");
-        combine(&root, &parts.join("example.bin.001"), &target).unwrap();
+        combine(&root, &parts.join("example.bin.001"), &target, "").unwrap();
         assert_eq!(fs::read(target).unwrap(), b"abcdefg");
         fs::remove_file(parts.join("example.bin.002")).unwrap();
         assert!(paths(&root, &parts.join("example.bin.001")).is_err());

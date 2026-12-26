@@ -28,6 +28,10 @@ impl OverwritePlan {
         &self.backup
     }
 
+    pub fn original(&self) -> &FileFingerprint {
+        &self.destination_fingerprint
+    }
+
     pub fn bytes(&self) -> u64 {
         self.source_fingerprint.bytes
     }
@@ -112,6 +116,34 @@ pub fn plan_overwrite(
 }
 
 pub fn execute_overwrite(journal: &Journal, plan: &OverwritePlan) -> io::Result<OverwriteReport> {
+    execute_prepared(journal, plan, None, || Ok(()))
+}
+
+/// Consume a verified sibling stage. Cancellation is honored only before the backup move.
+pub fn publish_overwrite(
+    journal: &Journal,
+    plan: &OverwritePlan,
+    stage: &Path,
+    identity: &super::identity::FileIdentity,
+    before_commit: impl FnOnce() -> io::Result<()>,
+) -> io::Result<OverwriteReport> {
+    if stage.parent() != plan.destination().parent()
+        || !stage
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with(".fileworks-resume-"))
+        || identity == &plan.source_fingerprint.identity
+        || identity == &plan.destination_fingerprint.identity
+    {
+        return Err(invalid("Invalid replacement stage"));
+    }
+    execute_prepared(journal, plan, Some((stage, identity)), before_commit)
+}
+fn execute_prepared(
+    journal: &Journal,
+    plan: &OverwritePlan,
+    prepared: Option<(&Path, &super::identity::FileIdentity)>,
+    before_commit: impl FnOnce() -> io::Result<()>,
+) -> io::Result<OverwriteReport> {
     let id = journal.begin_overwrite(
         plan.source(),
         plan.destination(),
@@ -135,23 +167,22 @@ pub fn execute_overwrite(journal: &Journal, plan: &OverwritePlan) -> io::Result<
             .parent()
             .ok_or_else(|| invalid("Missing destination parent"))?;
 
-        let staging = tempfile::Builder::new()
-            .prefix(".fileworks-overwrite-")
-            .tempdir_in(parent)?;
-
-        let staged_path = staging.path().join("replacement");
-
-        let copy_plan = plan_copy(plan.source(), &staged_path)?;
-
-        let staged = execute_copy(&copy_plan)?;
-
-        if staged.hash != plan.source_fingerprint.hash || staged.bytes_copied != plan.bytes() {
-            return Err(invalid("Replacement content changed"));
-        }
+        let staging;
+        let staged_path = if let Some((path, _)) = prepared {
+            path.to_owned()
+        } else {
+            staging = tempfile::Builder::new()
+                .prefix(".fileworks-overwrite-")
+                .tempdir_in(parent)?;
+            let path = staging.path().join("replacement");
+            execute_copy(&plan_copy(plan.source(), &path)?)?;
+            path
+        };
 
         let staged_fingerprint = fingerprint_file(&staged_path)?;
 
-        if staged_fingerprint.hash != plan.source_fingerprint.hash
+        if prepared.is_some_and(|(_, id)| id != &staged_fingerprint.identity)
+            || staged_fingerprint.hash != plan.source_fingerprint.hash
             || staged_fingerprint.bytes != plan.bytes()
         {
             return Err(invalid("Staged copy verification failed"));
@@ -165,6 +196,7 @@ pub fn execute_overwrite(journal: &Journal, plan: &OverwritePlan) -> io::Result<
             return Err(invalid("Destination changed before replacement"));
         }
 
+        before_commit()?;
         execute_move(&plan.backup_move)?;
         backed_up = true;
 
@@ -184,8 +216,8 @@ pub fn execute_overwrite(journal: &Journal, plan: &OverwritePlan) -> io::Result<
         Ok(CopyResult {
             source: plan.source.clone(),
             destination: plan.destination.clone(),
-            bytes_copied: staged.bytes_copied,
-            hash: staged.hash,
+            bytes_copied: plan.bytes(),
+            hash: plan.source_fingerprint.hash.clone(),
         })
     })();
 

@@ -462,6 +462,24 @@ globalThis.fwWorkspace = (() => {
         if (!clipboard) throw Error(fwText("Copy or cut a selection in FileWorks first."));
         transfer(clipboard.items,panel.current,clipboard.action,clipboard);
     }
+    function salvageZip(path){
+        const d=dialog(fwText("Recover readable ZIP files"));
+        const dest=field(fwText("New output folder"),path+".recovered");
+        d.append(node("pre",path),node("p",fwText("Partial recovery only. Keep the original archive. Encrypted or incomplete files may be skipped.")));
+        labelInput(d,fwText("New output folder"),dest);
+        d.append(button(fwText("Choose folder"),async()=>{
+            const dir=await window.__TAURI__.dialog.open({directory:true});
+            if(dir)dest.value=joinedPath(dir,basename(dest.value));
+        }));
+        submit(d,fwText("Recover readable ZIP files"),async()=>{
+            ensureReady();
+            const destination=dest.value;
+            const files=await explorerInvoke("archive_tool",{path,tool:{action:"salvage",destination}});
+            await refreshExplorerPanels();
+            const report=dialog(fwText("Recovered files: {}",files.length));
+            report.append(node("pre",destination),node("pre",files.map(file=>file.name).join("\n")));
+        });
+    }
     function checkArchive(path){
         const d=dialog(fwText("Check archive"));
         const input=field(fwText("Password (optional)"),"","password");
@@ -588,9 +606,16 @@ globalThis.fwWorkspace = (() => {
         const dest=field(fwText("Destination"),join?joinedPath(parent(path),"Restored-"+basename(path).replace(/\.parts$/i,"")):path+".parts");
         const mib=field(fwText("Part size (MiB)"),"100","number");
         mib.min="1";
+        const zipParts=standard && /[.](z01|zip[.]001)$/i.test(path);
+        const secret=field(fwText("Password (optional)"),"","password");
+        secret.autocomplete="off";
+        if(zipParts){
+            labelInput(d,fwText("Password (optional)"),secret);
+            d.addEventListener("close",()=>{secret.value="";});
+        }
         if(standard){
             dest.value=joinedPath(parent(path),"Restored-"+basename(path).replace(/[.]001$/i,"").replace(/[.]z01$/i,".zip"));
-            d.append(node("small",fwText("Raw parts have no checksum. Check that all numbered files are present.")));
+            if(!zipParts)d.append(node("small",fwText("Raw parts have no checksum. Check that all numbered files are present.")));
         }
         d.append(node("pre",path));
         if(!join){
@@ -607,6 +632,7 @@ globalThis.fwWorkspace = (() => {
             ensureReady();
             const tool={action:standard?"combine":join?"join":number.checked?"number":"split",destination:dest.value};
             if(!join)tool.mib=Number(mib.value);
+            if(zipParts)tool.password=secret.value;
             await explorerInvoke("archive_tool",{path,tool});
             await refreshExplorerPanels();
         });
@@ -749,6 +775,7 @@ globalThis.fwWorkspace = (() => {
             const entry=panel.selected;
             add(fwText("Browse archive"),()=>browseArchive(panel,entry));
             add(fwText("Check archive"),()=>checkArchive(entry.path));
+            if(/[.]zip$/i.test(entry.path))add(fwText("Recover readable ZIP files"),()=>salvageZip(entry.path));
         }
         if (panel.selected?.kind==="file") add(fwText("Split into parts"),()=>parts(panel,false));
         if (panel.selected?.kind==="directory") add(fwText("Join parts"),()=>parts(panel,true));

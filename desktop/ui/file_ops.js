@@ -194,7 +194,7 @@ function createJobElement(job) {
 
     card.append(header, paths, bar, detail);
 
-    if (job.action==="copy" && job.policy==="reject") {
+    if (job.action==="copy" && ["reject","overwrite"].includes(job.policy)) {
         job.resumeButton=document.createElement("button");
         job.resumeButton.type="button";
         job.resumeButton.textContent=fwText("Resume transfer");
@@ -231,7 +231,6 @@ function updateJob(job) {
 
     job.bar.hidden =
         job.action !== "copy" ||
-        job.policy === "overwrite" ||
         job.state === "cancelled";
 
     job.bar.value =
@@ -242,8 +241,7 @@ function updateJob(job) {
 
     job.cancelButton.hidden =
         job.state !== "queued" &&
-        !(running && job.action === "copy"
-            && job.policy !== "overwrite");
+        !(running && job.action === "copy");
 
     job.cancelButton.disabled = job.cancelRequested;
 
@@ -255,7 +253,7 @@ function updateJob(job) {
         job.resumeButton.hidden=job.state!=="incomplete";
         if(running)job.cancelButton.textContent=job.cancelRequested?fwText("Pausing…"):fwText("Pause transfer");
     }
-    if (!running || !job.progress || job.policy === "overwrite") {
+    if (!running || !job.progress) {
         job.detail.textContent = job.message;
         return;
     }
@@ -308,7 +306,6 @@ async function cancelJob(job) {
     if (
         job.state !== "running" ||
         job.action !== "copy" ||
-        job.policy === "overwrite" ||
         job.cancelRequested
     ) return;
 
@@ -340,7 +337,7 @@ async function executeJob(job) {
 
     job.state = "running";
     job.message = job.policy === "overwrite"
-        ? fwText("Preparing backup-based overwrite (not cancellable)...")
+        ? fwText("Preparing replacement. Pause is available until the backup step.")
         : fwText("Preparing operation...");
     updateJob(job);
 
