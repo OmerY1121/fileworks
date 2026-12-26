@@ -31,3 +31,5 @@ rustc-ice-*.txt
 # Python validation cache
 __pycache__/
 *.py[cod]
+/fileworks-0.9.0-log.txt
+/fileworks-0.9.0-regresyon-tekrar.txt
