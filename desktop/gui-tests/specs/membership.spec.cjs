@@ -14,7 +14,7 @@ async function open(page, plan="Free", first=false, campaign=0) {
             if (name === "license_status") return plan;
             if (name !== "license_portal") return invoke(name,args);
             window.actions.push(args.action);
-            const receipt = {version:"0.10.4-draft.6",time:1000,locale:"en"};
+            const receipt = {version:"0.10.4-draft.7",time:1000,locale:"en"};
             switch (args.action) {
                 case "info": return {plan,betaEnd,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
                 case "sync":

@@ -5,6 +5,13 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const {render} = require("./beta_review.cjs");
 const source = fs.readFileSync("desktop/ui/legal.js", "utf8");
+const published = vm.runInNewContext(source + "\nfileWorksLegal", {}, {timeout:1000});
+for (const [locale, closure] of [["tr", "talebiniz kapandıktan 90 gün sonra"],
+    ["en", "90 days after your request is closed"]]) {
+    const privacy = published[locale][1][1];
+    assert.ok(privacy.some(line => line.includes(closure) && line.includes("GitHub")));
+    assert.ok(privacy.some(line => line.includes("Cloudflare D1") && line.includes("7 ")));
+}
 const sample = {
     TR: "Sadece otomatik test girdisidir. ".repeat(4),
     EN: "Automated test fixture only. ".repeat(4)
@@ -18,13 +25,12 @@ if (source.includes("Evaluation draft")) {
     assert.throws(() => render(source, {...sample, CONTROLLER:"Old value"}), /new form/);
     const result = render(source, sample);
     assert.doesNotMatch(result, /draft|taslak|\{\{/i);
-    const original = vm.runInNewContext(source + "\nfileWorksLegal", {}, {timeout:1000});
     const terms = vm.runInNewContext(result + "\nfileWorksLegal", {}, {timeout:1000});
     for (const locale of ["tr", "en"]) {
         assert.equal(terms[locale].length, 3);
         assert.ok(terms[locale][1][1][0].includes("fileworks.support@gmail.com"));
         for (const section of [0, 1]) {
-            assert.equal(terms[locale][section][1][0], original[locale][section][1][0]);
+            assert.equal(terms[locale][section][1][0], published[locale][section][1][0]);
             assert.ok(terms[locale][section][1][0].includes("(Türkiye)"));
         }
         assert.ok(terms[locale][1][1].some(s => s.includes(sample[locale.toUpperCase()].trim())));

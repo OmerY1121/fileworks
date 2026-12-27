@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.4-draft.6", plan: "Free" }, timer;
+    let info = { version: "0.10.4-draft.7", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -344,6 +344,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const support = add(root,"p",t("Destek ve öneriler · ","Support and suggestions · "));
         const email = add(support,"strong","fileworks.support@gmail.com");
         email.id = "fw-support-email";
+        add(root,"small",t("İlk mesajda uygulama sürümünü ve sorunu yazmanız yeterli. Dosya veya günlük eklemeyin.",
+            "Start with the app version and a description of the problem. Leave out files and logs."));
+        add(root,"br");
         button(support,t("E-postayı kopyala","Copy email address"),async () => {
             await navigator.clipboard.writeText(email.textContent);
             result.textContent = t("E-posta adresi kopyalandı.","Email address copied.");
