@@ -66,6 +66,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     function showGuide(firstUse) {
         if (guide.open) return;
         const pages = [
+            ["home", t("FileWorks’ü neden yaptık?", "Why we built FileWorks"),
+                t("Dosyalarınızı düzenlerken neyin değişeceğini önceden görmenizi ve işiniz bittiğinde sonucu kolayca kontrol etmenizi istiyoruz.",
+                  "We built FileWorks to help you see what will change before you organise your files and check the result afterwards."),
+                t("Örneğin, fotoğraflarınızı harici diske yedeklerken iki klasörü karşılaştırın. Eksik fotoğrafları kopyalayın, sonra tekrar karşılaştırıp gözden kaçan bir şey var mı bakın.",
+                  "Backing up photos to an external drive? Compare the two folders, copy the missing photos, then compare again to see if you missed anything.")],
             ["columns", t("İki klasörü yan yana açın", "Open two folders side by side"),
                 t("Dosyalar’da Çift panel’e basın. Solda fotoğraflarınızı, sağda yedek klasörünüzü açın. Her iki tarafta da Klasör seç’i kullanabilirsiniz.",
                   "In Files, turn on Dual pane. Open your photos on the left and your backup folder on the right. Use the folder picker on either side."),
