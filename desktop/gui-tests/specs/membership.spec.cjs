@@ -14,7 +14,7 @@ async function open(page, plan="Free", first=false, campaign=false) {
             if (name === "license_status") return plan;
             if (name !== "license_portal") return invoke(name,args);
             window.actions.push(args.action);
-            const receipt = {version:"0.10.3-draft.2",time:1000,locale:"en"};
+            const receipt = {version:"0.10.4-draft.2",time:1000,locale:"en"};
             switch (args.action) {
                 case "info": return {plan,betaEnd,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
                 case "sync":
@@ -24,7 +24,7 @@ async function open(page, plan="Free", first=false, campaign=false) {
                     }
                     return {plan};
                 case "accept": return receipt;
-                case "activate": plan = "Pro"; return {plan};
+                case "activate": plan = "Pro"; return {plan,paidUntil:Math.floor(Date.now()/1000)+86400};
                 case "refresh":
                     if (campaign && Date.now() < betaEnd*1000) {
                         plan = "Beta";
@@ -63,9 +63,11 @@ test("activation and refund update protected controls",async ({page})=>{
     await page.getByRole("button",{name:"Settings",exact:true}).click();
     await page.getByLabel("Activation code").fill("sample");
     await page.getByRole("button",{name:"Activate",exact:true}).click();
+    await expect(page.locator("#membership")).toContainText("Offline licence access until");
     await expect(page.locator("#fileflow-preview")).toBeEnabled();
     await expect(page.locator("#fw-cs-mode option[value=sync]")).toHaveJSProperty("disabled",false);
     await page.getByText("Check licence",{exact:true}).click();
+    await expect(page.locator("#membership")).not.toContainText("Offline licence access until");
     await expect(page.locator("#delivery-full")).toBeDisabled();
     await expect(page.locator("#delivery-recover")).toBeEnabled();
     await expect(page.locator("#license-plan")).toHaveText("FileWorks Free");

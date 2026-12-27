@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.4
+
+Development. Windows validation and licensing safeguards.
+
+- Sign the expected NSIS executable after Tauri's bundle marker substitution. Verify the actual extracted bytes and the detached signature.
+- Check the validation issuer and separation of keys before compiling a private installer.
+- Bind paid sandbox access to signed issue time. Show the offline deadline and renewal notice in Turkish and English. Keep Free and recovery available.
+- Reject malformed requests before writing D1 rate counters. Check restored databases offline.
+- Check the reviewed source identity and length before appending to paused transfers.
+- Native Windows validation and commercial approval remain pending.
+
 ## 0.10.3
 
 Development. Improve beta readiness, licensing, transfer safety and Explorer usability.

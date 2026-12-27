@@ -2,7 +2,6 @@
 use super::*;
 use serde_json::{Value, json};
 use std::process::{Command, Stdio};
-use std::time::Duration;
 
 pub fn server() -> Option<&'static str> {
     let origin = option_env!("FILEWORKS_LICENSE_SERVER")?;
@@ -82,13 +81,10 @@ pub fn refresh(force: bool) -> Result<(), &'static str> {
     if old.plan == Plan::Free {
         return Ok(());
     }
-    let stamp = path()?.with_file_name(format!("checked-{}", old.id));
     if !force
-        && fs::metadata(&stamp)
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|m| m.elapsed().ok())
-            .is_some_and(|d| d < Duration::from_secs(86400))
+        && paid_access(&old)
+            .zip(old.issued)
+            .is_some_and(|(now, issued)| now.saturating_sub(issued) < 86400)
     {
         return Ok(());
     }
@@ -101,11 +97,6 @@ pub fn refresh(force: bool) -> Result<(), &'static str> {
     }
     check_revision(&old, &new)?;
     install_checked(next, Some(&receipt))?;
-    if let Some(dir) = stamp.parent()
-        && let Ok(tmp) = tempfile::NamedTempFile::new_in(dir)
-    {
-        let _ = tmp.persist(stamp);
-    }
     Ok(())
 }
 
@@ -120,7 +111,7 @@ pub fn manage(action: &str, input: &str, retire: Option<String>) -> Result<Value
                 return Err("refused");
             }
             install(&token)?;
-            Ok(json!({"plan":status()}))
+            Ok(json!({"plan":status(),"paidUntil":paid_until()}))
         }
         "request" | "devices" | "recover" => {
             let body = if action == "request" {

@@ -16,7 +16,7 @@ pub fn end() -> Option<u64> {
     start.checked_add(LENGTH)
 }
 
-fn now() -> Option<u64> {
+pub(super) fn now() -> Option<u64> {
     static ANCHOR: OnceLock<(u64, Instant)> = OnceLock::new();
     let clock = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
     let (base, at) = ANCHOR.get_or_init(|| (clock, Instant::now()));
@@ -75,7 +75,7 @@ fn verify_lease(
 
 // A best-effort local high-water mark survives application restarts. The
 // issuer can restore access after the user corrects an accidentally fast clock.
-fn clock_ok(marker: &std::path::Path, time: u64) -> bool {
+pub(super) fn clock_ok(marker: &std::path::Path, time: u64) -> bool {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let Ok(_guard) = LOCK.lock() else {
         return false;

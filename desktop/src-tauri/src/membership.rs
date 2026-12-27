@@ -5,7 +5,7 @@ use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
-const TERMS: &str = "0.10.3-draft.2";
+const TERMS: &str = "0.10.4-draft.2";
 
 #[tauri::command]
 pub async fn license_portal(
@@ -23,8 +23,15 @@ pub async fn license_portal(
         .app_local_data_dir()
         .map_err(|_| "storage")?;
     let record = dir.join("terms-acceptance.json");
-    let saved = std::fs::read(&record)
+    let saved = std::fs::File::open(&record)
+        .and_then(|file| {
+            use std::io::Read;
+            let mut data = Vec::new();
+            file.take(4097).read_to_end(&mut data)?;
+            Ok(data)
+        })
         .ok()
+        .filter(|s| s.len() <= 4096)
         .and_then(|s| serde_json::from_slice::<Value>(&s).ok())
         .filter(|obj| obj["version"] == TERMS && obj["accepted"] == true && obj["time"].is_u64());
     if action == "notices" {
@@ -32,7 +39,7 @@ pub async fn license_portal(
     }
     if action == "info" {
         return Ok(
-            json!({"version":TERMS,"record":saved,"plan":license::status(),
+            json!({"version":TERMS,"record":saved,"plan":license::status(),"paidUntil":license::paid_until(),
             "device":license::device().ok().map(|id|id[..16].to_owned()),
             "server":online::server(),"betaEnd":license::beta::end(),"betaUntil":license::beta::until(),"integrity":option_env!("FILEWORKS_INTEGRITY_PUBLIC_KEY").is_some()}),
         );
@@ -64,11 +71,11 @@ pub async fn license_portal(
         match action.as_str() {
             "sync" | "refresh" => {
                 online::refresh(action == "refresh")?;
-                Ok(json!({"plan":license::status(),"betaUntil":license::beta::until()}))
+                Ok(json!({"plan":license::status(),"paidUntil":license::paid_until(),"betaUntil":license::beta::until()}))
             }
             "install" => {
                 license::install(input.trim())?;
-                Ok(json!({"plan":license::status()}))
+                Ok(json!({"plan":license::status(),"paidUntil":license::paid_until()}))
             }
             _ => online::manage(&action, input.trim(), retire).map_err(str::to_owned),
         }

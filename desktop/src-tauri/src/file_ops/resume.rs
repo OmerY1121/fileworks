@@ -87,6 +87,7 @@ fn file(
     root: &Path,
     src: &Path,
     dst: &Path,
+    approved: (&FileIdentity, u64),
     expected: &FileIdentity,
     control: &Control,
     progress: impl FnMut(u64),
@@ -94,18 +95,38 @@ fn file(
     if !checked(root, dst)?.is_file() {
         return Err(invalid("Invalid stage"));
     }
+    if !checked(root, src)?.is_file() || approved.0 == expected {
+        return Err(invalid("Invalid resume source"));
+    }
     let mut reader = fs::File::open(src)?;
+    let unchanged = || -> io::Result<bool> {
+        Ok(identity_from_handle(&reader)? == *approved.0
+            && file_identity(src)? == *approved.0
+            && reader.metadata()?.len() == approved.1)
+    };
+    if !unchanged()? {
+        return Err(invalid("Resume source changed"));
+    }
     let mut out = fs::OpenOptions::new().read(true).append(true).open(dst)?;
     if identity_from_handle(&out)? != *expected || file_identity(dst)? != *expected {
         return Err(invalid("Staged file changed"));
     }
     let n = out.metadata()?.len();
-    let total = reader.metadata()?.len();
+    let total = approved.1;
     if n > total {
         return Err(invalid("Partial copy does not match source"));
     }
     verify_prefix(&mut reader, &mut out, n, control)?;
+    interrupted(control)?;
+    if file_identity(src)? != *approved.0
+        || reader.metadata()?.len() != total
+        || file_identity(dst)? != *expected
+        || out.metadata()?.len() != n
+    {
+        return Err(invalid("Transfer changed during prefix verification"));
+    }
     stream_remaining(&mut reader, &mut out, n, total, control, progress)?;
+    interrupted(control)?;
     out.sync_all()
 }
 fn stream_remaining(
@@ -222,7 +243,7 @@ pub(super) fn transfer(
     let started = Instant::now();
     let mut offset = 0u128;
     let mut done = 0;
-    for (rel, (_, size, hash)) in &before {
+    for (rel, (source_id, size, hash)) in &before {
         interrupted(control)?;
         let source = here(src, rel);
         let target = here(&session.stage, rel);
@@ -257,23 +278,31 @@ pub(super) fn transfer(
             save(&record, &session)?;
             id
         };
-        file(root, &source, &target, &id, control, |n| {
-            control.copy_progress(
-                CopyProgress {
-                    phase: CopyPhase::Copying,
-                    bytes_copied: n,
-                    total_bytes: *size,
-                    elapsed: started.elapsed(),
-                    bytes_per_second: 0.,
-                    remaining_seconds: None,
-                },
-                &source,
-                offset,
-                done,
-                total,
-                files,
-            )
-        })?;
+        file(
+            root,
+            &source,
+            &target,
+            (source_id, *size),
+            &id,
+            control,
+            |n| {
+                control.copy_progress(
+                    CopyProgress {
+                        phase: CopyPhase::Copying,
+                        bytes_copied: n,
+                        total_bytes: *size,
+                        elapsed: started.elapsed(),
+                        bytes_per_second: 0.,
+                        remaining_seconds: None,
+                    },
+                    &source,
+                    offset,
+                    done,
+                    total,
+                    files,
+                )
+            },
+        )?;
         if fingerprint_file(&target)?.hash != *hash {
             return Err(invalid("Copy verification failed"));
         }
@@ -445,6 +474,7 @@ mod tests {
             &p.join("state"),
             &a,
             &b,
+            (&file_identity(&a).unwrap(), 6),
             &file_identity(&b).unwrap(),
             &control,
             |n| progress.push(n),
@@ -468,6 +498,30 @@ mod tests {
         assert_eq!(source.len(), 1);
     }
     #[test]
+    fn changed_resume_source_never_appends_even_if_prefix_matches() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("state");
+        let src = dir.path().join("src");
+        let dst = dir.path().join("dst");
+        fs::write(&src, b"abcdef").unwrap();
+        fs::write(&dst, b"abc").unwrap();
+        let id = file_identity(&src).unwrap();
+        let staged = file_identity(&dst).unwrap();
+        let control = Control::new("test".into(), true);
+        let resume = || {
+            file(&root, &src, &dst, (&id, 6), &staged, &control, |_| {
+                panic!("unexpected write")
+            })
+        };
+        fs::write(&src, b"abcdefg").unwrap();
+        assert!(resume().is_err());
+        fs::rename(&src, dir.path().join("original")).unwrap();
+        fs::write(&src, b"abcXYZ").unwrap();
+        assert!(resume().is_err());
+        assert_eq!(fs::read(dst).unwrap(), b"abc");
+    }
+
+    #[test]
     fn partial_prefix_must_match() {
         let t = tempfile::tempdir().unwrap();
         let root = t.path().join("state");
@@ -477,13 +531,30 @@ mod tests {
         fs::write(&b, b"abc").unwrap();
         let c = Control::new("test".into(), true);
         let mut progress = vec![];
-        file(&root, &a, &b, &file_identity(&b).unwrap(), &c, |n| {
-            progress.push(n)
-        })
+        file(
+            &root,
+            &a,
+            &b,
+            (&file_identity(&a).unwrap(), 6),
+            &file_identity(&b).unwrap(),
+            &c,
+            |n| progress.push(n),
+        )
         .unwrap();
         assert_eq!(progress, [3, 6]);
         assert_eq!(fs::read(&b).unwrap(), b"abcdef");
         fs::write(&a, b"xxxxxx").unwrap();
-        assert!(file(&root, &a, &b, &file_identity(&b).unwrap(), &c, |_| {}).is_err());
+        assert!(
+            file(
+                &root,
+                &a,
+                &b,
+                (&file_identity(&a).unwrap(), 6),
+                &file_identity(&b).unwrap(),
+                &c,
+                |_| {}
+            )
+            .is_err()
+        );
     }
 }

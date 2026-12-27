@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.3-draft.2", plan: "Free" }, timer;
+    let info = { version: "0.10.4-draft.2", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -120,6 +120,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                     : t("Beta · Son "+days+" gün", "Beta · "+days+" days left");
             }
         }
+        if (!text && info.record && info.paidUntil > now && info.paidUntil - now <= 3*86400)
+            text = t("Lisansı yenilemek için bağlanın", "Connect to refresh licence");
         notice.hidden = !text;
         notice.textContent = text;
     }
@@ -127,7 +129,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let requestId = 0;
     function schedule() {
         clearTimeout(deadline);
-        const remaining = (info.betaUntil || info.betaEnd) * 1000 - Date.now();
+        const remaining = (info.betaUntil || info.paidUntil || info.betaEnd) * 1000 - Date.now();
         if (remaining > 0 && remaining < 2e9)
             deadline = setTimeout(() => sync(false).catch(() => {}), remaining + 100);
     }
@@ -138,7 +140,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         catch (error) { failure = error; response = await call("info"); }
         if (request !== requestId) return;
         const changed = response.plan !== info.plan;
-        const renewed = response.betaUntil !== info.betaUntil;
+        const renewed = response.betaUntil !== info.betaUntil || response.paidUntil !== info.paidUntil;
+        info.paidUntil = response.paidUntil;
         info.plan = response.plan;
         info.betaUntil = response.betaUntil;
         schedule();
@@ -227,6 +230,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
             return;
         }
+        if (info.paidUntil && ["Personal","Pro"].includes(info.plan)) {
+            add(root,"p",t("Çevrimdışı lisans erişimi sonu · ","Offline licence access until · ") +
+                new Date(info.paidUntil*1000).toLocaleString(lang));
+        }
         if (info.device) add(root,"p",t("Bu cihaz · ","This device · ") + info.device);
         const plans = section(root,t("Paketleri karşılaştır","Compare plans"));
         plans.id = "plan-options";
@@ -243,6 +250,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         add(plans,"p",t("Önerilen tek seferlik USD fiyatları. Satış kapalı. Satışın ilk 30 günü Early Supporter · Personal $19.99 / Pro $39.99.",
             "Proposed one-time USD prices. Sales closed. Early Supporter for the first 30 days of sales · Personal $19.99 / Pro $39.99."));
+        add(plans,"p",t("Ücretli özellikler her doğrulamadan sonra en fazla 30 gün çevrimdışı çalışır. Süre dolarsa internete bağlanıp lisansı kontrol edin. Free ve kurtarma açık kalır.",
+            "Paid features work offline for up to 30 days after verification. Reconnect and check your licence to restore access. Free and recovery stay available."));
         if (info.server && !info.betaEnd) {
             add(plans,"p",t("Yalnızca test ödemesi için tarayıcıda açın.","Open in a browser for sandbox payments only."));
             add(plans,"output",info.server + "/sandbox");
@@ -253,7 +262,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             button(root,t("Etkinleştir","Activate"),async () => {
                 const code = input.value.trim();
                 input.value = "";
-                info.plan = (await call("activate",code)).plan;
+                const updated = await call("activate",code);
+                ++requestId;
+                info.plan = updated.plan;
+                info.paidUntil = updated.paidUntil;
+                schedule();
                 await showLicense();
                 render();
                 result.textContent = t("Lisans etkinleştirildi.","Licence activated.");
@@ -268,7 +281,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             button(offline,t("Doğrula ve yükle","Verify and install"),async () => {
                 const receipt = token.value;
                 token.value = "";
-                info.plan = (await call("install",receipt)).plan;
+                const updated = await call("install",receipt);
+                ++requestId;
+                info.plan = updated.plan;
+                info.paidUntil = updated.paidUntil;
+                schedule();
                 await showLicense();
                 render();
                 result.textContent = t("Belge doğrulandı.","Document verified.");

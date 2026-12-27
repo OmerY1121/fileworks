@@ -122,6 +122,19 @@ struct Grant<'a> {
     id: &'a str,
     revision: u64,
     plan: Plan,
+    issued: Option<u64>,
+}
+
+// Evaluation policy for paid sandbox receipts. Revocation and refresh
+// must still accept expired and legacy receipts as proof of identity.
+const PAID_OFFLINE: u64 = 30 * 86400;
+
+impl Grant<'_> {
+    fn valid_at(&self, now: u64) -> bool {
+        self.issued.is_some_and(|issued| {
+            now.saturating_add(300) >= issued && now.saturating_sub(issued) < PAID_OFFLINE
+        })
+    }
 }
 
 fn verify<'a>(token: &'a str, device: &str, key: &str) -> Result<Grant<'a>, &'static str> {
@@ -134,9 +147,11 @@ fn verify<'a>(token: &'a str, device: &str, key: &str) -> Result<Grant<'a>, &'st
         .verify_strict(payload.as_bytes(), &Signature::from_bytes(&decode(sig)?))
         .map_err(|_| INVALID)?;
     let mut fields = payload.split('|');
-    if fields.next() != Some("FileWorks/v1") {
-        return Err(INVALID);
-    }
+    let dated = match fields.next() {
+        Some("FileWorks/v2") => true,
+        Some("FileWorks/v1") => false,
+        _ => return Err(INVALID),
+    };
     let id = fields.next().ok_or(INVALID)?;
     decode::<16>(id)?;
     if fields.next() != Some(device) {
@@ -153,10 +168,25 @@ fn verify<'a>(token: &'a str, device: &str, key: &str) -> Result<Grant<'a>, &'st
         Some("revoked") => Plan::Free,
         _ => return Err(INVALID),
     };
+    let issued = if dated {
+        let value = fields.next().ok_or(INVALID)?;
+        if value.len() != 10 || !value.bytes().all(|c| c.is_ascii_digit()) || value.starts_with('0')
+        {
+            return Err(INVALID);
+        }
+        Some(value.parse().map_err(|_| INVALID)?)
+    } else {
+        None
+    };
     if revision == 0 || fields.next().is_some() {
         return Err(INVALID);
     }
-    Ok(Grant { id, revision, plan })
+    Ok(Grant {
+        id,
+        revision,
+        plan,
+        issued,
+    })
 }
 
 fn read_token() -> Result<String, &'static str> {
@@ -173,22 +203,35 @@ fn read_token() -> Result<String, &'static str> {
 
 const KEY: Option<&str> = option_env!("FILEWORKS_LICENSE_PUBLIC_KEY");
 
+fn paid_access(grant: &Grant<'_>) -> Option<u64> {
+    let now = beta::now()?;
+    let marker = path()
+        .ok()?
+        .with_file_name(format!("paid-clock-{}", grant.id));
+    (grant.plan != Plan::Free && grant.valid_at(now) && beta::clock_ok(&marker, now)).then_some(now)
+}
+
 pub fn current() -> Plan {
     if beta::until().is_some() {
         return Plan::Pro;
     }
-    let Some(key) = KEY else { return Plan::Free };
-    let Ok(token) = read_token() else {
-        return Plan::Free;
-    };
-    let Ok(id) = device() else { return Plan::Free };
-    let Ok(grant) = verify(&token, &id, key) else {
-        return Plan::Free;
-    };
-    if !history_allows(&grant, &id, key).is_ok_and(|file| file.is_file()) {
-        return Plan::Free;
-    }
-    grant.plan
+    active_paid().map_or(Plan::Free, |(plan, _)| plan)
+}
+
+fn active_paid() -> Option<(Plan, u64)> {
+    let key = KEY?;
+    let token = read_token().ok()?;
+    let id = device().ok()?;
+    let grant = verify(&token, &id, key).ok()?;
+    paid_access(&grant)?;
+    history_allows(&grant, &id, key)
+        .ok()?
+        .is_file()
+        .then_some((grant.plan, grant.issued? + PAID_OFFLINE))
+}
+
+pub fn paid_until() -> Option<u64> {
+    active_paid().map(|(_, until)| until)
 }
 
 pub fn status() -> &'static str {
@@ -204,7 +247,8 @@ pub fn status() -> &'static str {
 
 fn check_revision(old: &Grant<'_>, new: &Grant<'_>) -> Result<(), &'static str> {
     if old.id == new.id
-        && (new.revision < old.revision || (new.revision == old.revision && new.plan != old.plan))
+        && (new.revision < old.revision
+            || (new.revision == old.revision && (new.plan != old.plan || new.issued < old.issued)))
     {
         return Err("Stale license response");
     }
@@ -243,6 +287,23 @@ fn install_checked(token: &str, expected: Option<&str>) -> Result<Plan, &'static
         check_revision(&old, &grant)?;
     }
     // Retain the last signed revision even after switching to another purchase.
+    if grant.plan != Plan::Free && expected.is_some() {
+        let now = beta::now().ok_or("clock")?;
+        if !grant
+            .issued
+            .is_some_and(|issued| now.abs_diff(issued) <= 300)
+        {
+            return Err("clock");
+        }
+        persist_token(
+            dir,
+            &dir.join(format!("paid-clock-{}", grant.id)),
+            &now.to_string(),
+        )?;
+    }
+    if grant.plan != Plan::Free && paid_access(&grant).is_none() {
+        return Err("Connect to renew this license or check the system clock");
+    }
     let history = history_allows(&grant, &device, key)?;
     persist_token(dir, &history, token)?;
     persist_token(dir, &path, token)?;
@@ -320,6 +381,33 @@ mod tests {
     }
 
     #[test]
+    fn paid_window_requires_signed_time_and_never_extends_on_replay() {
+        let (token, key) = signed("pro");
+        let legacy = verify(&token, "device", &key).unwrap();
+        let issued = 1800000000;
+        assert!(!legacy.valid_at(issued));
+        let current = Grant {
+            issued: Some(issued),
+            ..legacy
+        };
+        assert!(current.valid_at(issued + PAID_OFFLINE - 1));
+        assert!(!current.valid_at(issued + PAID_OFFLINE));
+        assert!(!current.valid_at(issued - 301));
+        assert!(check_revision(&current, &legacy).is_err());
+        assert!(check_revision(&legacy, &current).is_ok());
+        assert!(
+            check_revision(
+                &current,
+                &Grant {
+                    issued: Some(issued - 1),
+                    ..current
+                }
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
     fn signed_device_only() {
         let (token, key) = signed("personal");
         assert_eq!(verify(&token, "device", &key).unwrap().plan, Plan::Personal);
@@ -344,7 +432,8 @@ mod tests {
                     &Grant {
                         id: revoked.id,
                         revision,
-                        plan: Plan::Pro
+                        plan: Plan::Pro,
+                        issued: None,
                     }
                 )
                 .is_err()
