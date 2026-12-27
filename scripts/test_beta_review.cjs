@@ -9,6 +9,10 @@ const published = vm.runInNewContext(source + "\nfileWorksLegal", {}, {timeout:1
 for (const [locale, closure] of [["tr", "talebiniz kapandıktan 90 gün sonra"],
     ["en", "90 days after your request is closed"]]) {
     const privacy = published[locale][1][1];
+    const scope = locale === "tr" ? "yalnızca lisans doğrulaması" : "only to verify licences";
+    const payload = locale === "tr" ? "ortak beta başlangıç zamanını" : "shared beta start time";
+    assert.ok(privacy.some(line => line.includes("Cloudflare") && line.includes(scope)));
+    assert.ok(privacy.some(line => line.includes(payload) && line.includes("IP")));
     assert.ok(privacy.some(line => line.includes(closure) && line.includes("GitHub")));
     assert.ok(privacy.some(line => line.includes("Cloudflare D1") && line.includes("7 ")));
 }

@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.4-draft.7", plan: "Free" }, timer;
+    let info = { version: "0.10.4-draft.8", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -163,8 +163,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         add(dialog,"h2",required ? t("FileWorks’e hoş geldiniz","Welcome to FileWorks") : t("Koşullar ve gizlilik","Terms and privacy")).id = "terms-title";
         add(dialog,"small",info.version + (info.version.includes("draft") ? " · " + t("Taslak", "Draft") : ""));
         if (required) add(dialog,"p",t(
-            "Dosyalarınız cihazınızda işlenir. Devam ettiğinizde ücretsiz beta için internet üzerinden cihaz özetiyle doğrulama yapılır. Ortak süre 60 gündür.",
-            "Files are processed on your device. Continuing checks free beta access online using a device digest. The shared beta lasts 60 days."));
+            "Dosyalarınız cihazınızda işlenir. Ortak 60 günlük beta için Cloudflare üzerinden lisans kontrolü yapılır. Cihaz özeti ve bağlantı bilgileri ülkeniz dışında işlenebilir.",
+            "Files are processed on your device. The shared 60-day beta uses Cloudflare for licence checks. Your device digest and connection data may be processed outside your country."));
         const docs = add(dialog,"div");
         docs.className = "documents";
         fileWorksLegal[lang].forEach(([title, paragraphs], index) => {

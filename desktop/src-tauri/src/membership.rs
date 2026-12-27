@@ -5,7 +5,7 @@ use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
-const TERMS: &str = "0.10.4-draft.7";
+const TERMS: &str = "0.10.4-draft.8";
 
 #[tauri::command]
 pub async fn license_portal(

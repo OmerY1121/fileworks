@@ -4,6 +4,8 @@ Development prerelease. Free evaluation for Windows x64.
 
 [Read the licence and privacy notice before downloading / İndirmeden önce koşulları ve gizlilik bildirimini okuyun](https://github.com/OmerY1121/fileworks-releases/blob/HEAD/TERMS.md)
 
+FileWorks uses Cloudflare in the free beta only to verify licences and protect that service from abuse. File names, paths and contents are never sent to the licence server. Your device digest and IP address may be processed outside your country.
+
 ## Added
 
 - Shared beta countdown and offline access deadline.
@@ -34,6 +36,8 @@ Publication requires successful Desktop CI on the candidate commit and verificat
 Priorities will follow beta feedback and reproducible Windows issues.
 
 ## Türkçe
+
+FileWorks ücretsiz betada Cloudflare’ı yalnızca lisans doğrulaması ve bu hizmetin kötüye kullanımını önlemek için kullanır. Dosya adlarınız, yollarınız ve içerikleriniz lisans sunucusuna gönderilmez. Cihaz özeti ve IP adresi ülkeniz dışında işlenebilir.
 
 Ücretsiz deneme için hesap veya kart gerekmez. Ortak 60 günlük süre kurulumla yenilenmez. İlk doğrulama ve yenileme için internet gerekir. Çevrimdışı erişim en fazla 14 gündür ve beta bitişini aşamaz. Dosyalarınızı yedekleyin ve yalnızca deneme kopyalarıyla çalışın. Windows güvenlik ayarlarını kapatmayın.
 
