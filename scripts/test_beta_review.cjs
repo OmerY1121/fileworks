@@ -6,7 +6,6 @@ const vm = require("node:vm");
 const {render} = require("./beta_review.cjs");
 const source = fs.readFileSync("desktop/ui/legal.js", "utf8");
 const sample = {
-    CONTROLLER: 'Example "Test" $& Ltd.',
     TR: "Sadece otomatik test girdisidir. ".repeat(4),
     EN: "Automated test fixture only. ".repeat(4)
 };
@@ -16,16 +15,18 @@ if (source.includes("Evaluation draft")) {
     }
     assert.throws(() => render(source, {...sample, TR:"taslak".repeat(20)}), /Incomplete/);
     assert.throws(() => render(source, {...sample, NAME:"Private", ADDRESS:"Home"}), /new form/);
-    for (const value of ["FileWorks", "fileworks.support@gmail.com"]) {
-        assert.throws(() => render(source, {...sample, CONTROLLER:value}), /Incomplete/);
-    }
+    assert.throws(() => render(source, {...sample, CONTROLLER:"Old value"}), /new form/);
     const result = render(source, sample);
     assert.doesNotMatch(result, /draft|taslak|\{\{/i);
+    const original = vm.runInNewContext(source + "\nfileWorksLegal", {}, {timeout:1000});
     const terms = vm.runInNewContext(result + "\nfileWorksLegal", {}, {timeout:1000});
     for (const locale of ["tr", "en"]) {
         assert.equal(terms[locale].length, 3);
         assert.ok(terms[locale][1][1][0].includes("fileworks.support@gmail.com"));
-        assert.ok(terms[locale][0][1][0].includes(sample.CONTROLLER));
+        for (const section of [0, 1]) {
+            assert.equal(terms[locale][section][1][0], original[locale][section][1][0]);
+            assert.ok(terms[locale][section][1][0].includes("(Türkiye)"));
+        }
         assert.ok(terms[locale][1][1].some(s => s.includes(sample[locale.toUpperCase()].trim())));
     }
     assert.throws(() => render(result, sample), /original review/);

@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.4-draft.5", plan: "Free" }, timer;
+    let info = { version: "0.10.4-draft.6", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
