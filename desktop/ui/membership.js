@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.4-draft.4", plan: "Free" }, timer;
+    let info = { version: "0.10.4-draft.5", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -341,6 +341,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         result.textContent = "";
         language(root, render);
         button(root,t("Koşullar ve gizlilik","Terms and privacy"),() => legal(false));
+        const support = add(root,"p",t("Destek ve öneriler · ","Support and suggestions · "));
+        const email = add(support,"strong","fileworks.support@gmail.com");
+        email.id = "fw-support-email";
+        button(support,t("E-postayı kopyala","Copy email address"),async () => {
+            await navigator.clipboard.writeText(email.textContent);
+            result.textContent = t("E-posta adresi kopyalandı.","Email address copied.");
+        });
         if (info.record) add(root,"p",t("Kabul kaydı · ","Accepted · ") + info.version + " · " +
             new Date(info.record.time*1000).toLocaleDateString(lang) + " · " + info.record.locale);
         link.textContent = t("Paketleri karşılaştır","Compare plans");
@@ -365,8 +372,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (info.plan === "Beta") {
             add(root,"p",t("Ücretsiz beta · Tüm paket özellikleri açık. Ödeme gerekmez.","Free beta · All plan features are available without payment."));
-            add(root,"p",t("Geri bildirim için bu adresi tarayıcıda açın. Bildirimler herkese açık. Dosya yollarını ve kişisel bilgileri silin.",
-                "Open this address in a browser for feedback. Reports are public. Remove paths and personal details."));
+            add(root,"p",t("GitHub’da öneriler ve hata bildirimleri herkese açıktır. Dosya yollarını ve kişisel bilgileri silin. Güvenlik sorunlarını e-postayla bildirin.",
+                "GitHub issues are public. Remove paths and personal details. Report security issues by email."));
             const feedback = add(root,"output","https://github.com/OmerY1121/fileworks-releases/issues/new/choose");
             button(root,t("Bağlantıyı kopyala","Copy feedback link"),async () => {
                 await navigator.clipboard.writeText(feedback.textContent);

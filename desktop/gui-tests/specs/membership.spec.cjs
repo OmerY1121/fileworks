@@ -14,7 +14,7 @@ async function open(page, plan="Free", first=false, campaign=0) {
             if (name === "license_status") return plan;
             if (name !== "license_portal") return invoke(name,args);
             window.actions.push(args.action);
-            const receipt = {version:"0.10.4-draft.4",time:1000,locale:"en"};
+            const receipt = {version:"0.10.4-draft.5",time:1000,locale:"en"};
             switch (args.action) {
                 case "info": return {plan,betaEnd,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
                 case "sync":
@@ -82,6 +82,8 @@ test("guide reopens from settings and supports buttons, arrows and Escape",async
     const guide = page.locator("#fw-guide");
     await expect(guide).not.toBeVisible();
     await page.getByRole("button",{name:"Settings",exact:true}).click();
+    await expect(page.locator("#fw-support-email")).toHaveText("fileworks.support@gmail.com");
+    await expect(page.getByRole("button",{name:"Copy email address"})).toBeVisible();
     const launch = page.getByRole("button",{name:"User guide",exact:true});
     await launch.click();
     const back = guide.getByRole("button",{name:/Back/});
