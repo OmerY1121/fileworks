@@ -1,0 +1,30 @@
+// node scripts/test_beta_review.cjs
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const {render} = require("./beta_review.cjs");
+const source = fs.readFileSync("desktop/ui/legal.js", "utf8");
+const sample = {
+    NAME: 'Example "Test" $&', ADDRESS: "Test Street 42",
+    TR: "Sadece otomatik test girdisidir. ".repeat(4),
+    EN: "Automated test fixture only. ".repeat(4)
+};
+if (source.includes("Evaluation draft")) {
+    for (const key of Object.keys(sample)) {
+        assert.throws(() => render(source, {...sample, [key]: ""}), /Incomplete/);
+    }
+    assert.throws(() => render(source, {...sample, TR:"taslak".repeat(20)}), /Incomplete/);
+    const result = render(source, sample);
+    assert.doesNotMatch(result, /draft|taslak|\{\{/i);
+    const terms = vm.runInNewContext(result + "\nfileWorksLegal", {}, {timeout:1000});
+    for (const locale of ["tr", "en"]) {
+        assert.equal(terms[locale].length, 5);
+        assert.ok(terms[locale][0][1][0].includes(sample.NAME));
+        assert.ok(terms[locale][3][1].some(s => s.includes(sample[locale.toUpperCase()].trim())));
+    }
+    assert.throws(() => render(result, sample), /original review/);
+} else {
+    require("node:child_process").execFileSync(process.execPath, ["scripts/beta_terms.cjs", "--check"]);
+}
+console.log("Beta legal review checks passed");

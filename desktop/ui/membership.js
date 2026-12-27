@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.4-draft.2", plan: "Free" }, timer;
+    let info = { version: "0.10.4-draft.3", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -62,13 +62,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (lang !== globalThis.fileWorksLocale) add(dialog,"p",t("Ana arayüz bir sonraki açılışta Türkçe olacak.","The workspace will use English on next launch."));
         language(dialog, () => legal(required));
         add(dialog,"h2",t("Koşullar ve gizlilik","Terms and privacy")).id = "terms-title";
-        add(dialog,"small",info.version + " · " + t("Taslak", "Draft"));
+        add(dialog,"small",info.version + (info.version.includes("draft") ? " · " + t("Taslak", "Draft") : ""));
         const docs = add(dialog,"div");
         docs.className = "documents";
         fileWorksLegal[lang].forEach(([title, paragraphs], index) => {
             const group = section(docs, title);
             group.open = index === 0;
-            for (const paragraph of paragraphs) add(group,"p",paragraph);
+            for (const paragraph of paragraphs) add(group,"p",paragraph.replace(
+                /\{\{\w+\}\}/g, t("[inceleme bekliyor]", "[pending review]")));
             if (index === 4 && native) button(group,t("Bağımlılıkları göster","Show dependencies"),async () => {
                 const text = await call("notices");
                 (group.querySelector("pre") || add(group,"pre")).textContent = text;
