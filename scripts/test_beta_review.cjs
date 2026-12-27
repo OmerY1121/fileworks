@@ -9,6 +9,11 @@ const published = vm.runInNewContext(source + "\nfileWorksLegal", {}, {timeout:1
 for (const [locale, closure] of [["tr", "talebiniz kapandıktan 90 gün sonra"],
     ["en", "90 days after your request is closed"]]) {
     const privacy = published[locale][1][1];
+    const local = locale === "tr" ? "bilgisayarınızda işlenir" : "processed on your computer";
+    const noUpload = locale === "tr" ? "lisans sunucusuna gönderilmez" : "never sent to the licence server";
+    assert.ok(privacy[0].includes(local) && privacy[0].includes(noUpload));
+    assert.ok(privacy.some(line => line.includes("Gmail") && line.includes(
+        locale === "tr" ? "göndermeyin" : "Do not send")));
     const scope = locale === "tr" ? "yalnızca lisans doğrulaması" : "only to verify licences";
     const payload = locale === "tr" ? "ortak beta başlangıç zamanını" : "shared beta start time";
     assert.ok(privacy.some(line => line.includes("Cloudflare") && line.includes(scope)));
