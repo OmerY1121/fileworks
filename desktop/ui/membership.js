@@ -56,6 +56,100 @@ document.addEventListener("DOMContentLoaded", async () => {
             redraw();
         };
     }
+    // Keep the guide separate from acceptance and licence requests.
+    const guide = add(document.body, "dialog");
+    guide.id = "fw-guide";
+    guide.setAttribute("aria-labelledby", "fw-guide-title");
+    const guideButton = byId("open-guide");
+    guideButton.onclick = () => showGuide(false);
+
+    function showGuide(firstUse) {
+        if (guide.open) return;
+        const pages = [
+            ["columns", t("İki klasörü yan yana açın", "Open two folders side by side"),
+                t("Dosyalar’da Çift panel’e basın. Solda fotoğraflarınızı, sağda yedek klasörünüzü açın. Her iki tarafta da Klasör seç’i kullanabilirsiniz.",
+                  "In Files, turn on Dual pane. Open your photos on the left and your backup folder on the right. Use the folder picker on either side."),
+                t("Üst klasöre dönmek için adres satırının altındaki klasör adına tıklayın.",
+                  "Click a folder name below the address bar to go back up.")],
+            ["copy", t("Önce bir dosya kopyalayın", "Copy one file first"),
+                t("Soldan bir fotoğraf seçin. Kopyala’ya basın, hedef klasörü seçin ve işlem ekranında yolu kontrol edip onaylayın.",
+                  "Select a photo on the left. Click Copy, pick the destination folder, then check the path and confirm."),
+                t("Kopyala, fotoğrafın aslını yerinde bırakır. Taşı, fotoğrafı yeni konuma götürür.",
+                  "Copy leaves the original in place. Move puts it in the new location.")],
+            ["archive", t("Birden çok dosyayı tek ZIP’te toplayın", "Put several files in one ZIP"),
+                t("Dosyalar’da Ctrl tuşunu basılı tutarak dosyaları seçin. ZIP’e basın ve arşivin kaydedileceği yeri seçin.",
+                  "In Files, hold Ctrl while selecting files. Click ZIP and choose where to save the archive."),
+                t("Bir ZIP’i açmak için dosyayı seçin ve Çıkart’a basın. İçindekileri boş bir klasöre çıkartın.",
+                  "To unpack a ZIP, select it and click Extract. Choose an empty folder for its contents.")],
+            ["storage", t("Diskte ne yer kaplıyor?", "What’s taking up space?"),
+                t("Depolama’da incelemek istediğiniz klasörü tarayın. Büyük dosyalara göz atın. Aynı dosyanın başka bir kopyasını arıyorsanız Yinelenenler’i açın.",
+                  "Scan a folder in Storage to find large files. Open Duplicates to look for other copies of the same file."),
+                t("Bir kopyayı silmeden önce hangi klasörde olduğunu kontrol edin. Yedeğiniz olabilir.",
+                  "Check the folder before removing a copy. It might be your backup.")],
+            ["compare", t("İki sürüm arasındaki farkı bulun", "Find changes between versions"),
+                t("Karşılaştır’da bir belgenin eski ve yeni hâlini seçin. İki klasörün tamamını incelemek için Karşılaştır ve birleştir’i açın.",
+                  "In Compare, select the old and new versions of a document. For two entire folders, open Compare & Merge."),
+                t("İndirdiğiniz dosyanın sağlamlığını kontrol etmek için Dosya doğrula’da yayıncının verdiği özeti kullanın.",
+                  "To check a download, use the publisher’s checksum in Verify file.")],
+            ["flow", t("Tekrarlanan işleri kaydedin", "Save a routine"),
+                t("Her hafta aynı tür dosyaları ayırıyorsanız FileFlow’da bir kural oluşturun. Önizlemede hangi dosyaların seçildiğine bakın.",
+                  "If you sort the same types of files every week, set up a rule in FileFlow. Preview it to see which files match."),
+                t("Bir klasörü paylaşmadan önce DeliveryGuard’da paket içeriğini ve uyarıları inceleyin.",
+                  "Before sharing a folder, review the package contents and warnings in DeliveryGuard.")],
+            ["recovery", t("Bir işlem yarım kalırsa", "If an operation stops"),
+                t("İşlem Kuyruğu’nda bekleyen adımı kontrol edin. Geçmiş’te önceki işlemleri görebilirsiniz. Geri alma seçenekleri için Kurtarma’da İşlemlere göz at’a basın.",
+                  "Check the Queue for a pending step. History lists earlier operations. In Recovery, browse operations to see available undo options."),
+                t("Her işlem geri alınamaz. Bu kılavuzu Ayarlar’dan tekrar açabilirsiniz.",
+                  "Some actions can’t be undone. You can reopen this guide in Settings.")]
+        ];
+        guide.replaceChildren();
+        guide.lang = lang;
+        const bar = add(guide,"div");
+        bar.className = "guide-bar";
+        add(bar,"strong",t("Kullanım kılavuzu","User guide")).id = "fw-guide-title";
+        button(bar,firstUse ? t("Atla","Skip") : t("Kapat","Close"),() => guide.close());
+        const body = add(guide,"div");
+        body.className = "guide-page";
+        body.setAttribute("aria-live","polite");
+        body.setAttribute("aria-atomic","true");
+        const controls = add(guide,"div");
+        controls.className = "guide-controls";
+        let index = 0;
+        const back = add(controls,"button","← " + t("Geri","Back"));
+        back.type = "button";
+        back.onclick = () => move(-1);
+        const count = add(controls,"span");
+        const next = button(controls,"",() => {
+            if (index === pages.length - 1) guide.close();
+            else move(1);
+        });
+        function move(step) {
+            index = Math.max(0, Math.min(pages.length - 1, index + step));
+            const [symbol,title,description,tip] = pages[index];
+            body.replaceChildren();
+            // Only built-in artwork, never file or user data.
+            add(body,"span").innerHTML = icon(symbol);
+            add(body,"h2",title);
+            add(body,"p",description);
+            add(body,"p",tip).className = "guide-tip";
+            body.scrollTop = 0;
+            count.textContent = (index + 1) + " / " + pages.length;
+            back.disabled = index === 0;
+            next.textContent = index === pages.length - 1 ? t("Bitir","Done") : t("İleri","Next") + " →";
+            if (!index && step < 0) next.focus();
+        }
+        guide.onkeydown = event => {
+            if (event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            event.stopPropagation();
+            move(event.key === "ArrowRight" ? 1 : -1);
+        };
+        move(0);
+        guide.showModal();
+        next.focus();
+    }
+
     function legal(required) {
         dialog.replaceChildren();
         dialog.lang = lang;
@@ -102,6 +196,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                 dialog.close();
                 render();
                 startSync();
+                try {
+                    if (localStorage.getItem("fileworks.guide.seen") === "1") return;
+                    localStorage.setItem("fileworks.guide.seen","1");
+                } catch { /* The acceptance record still prevents repeat prompts at startup. */ }
+                showGuide(true);
             });
             accept.disabled = true;
             agree.onchange = read.onchange = () => { accept.disabled = !agree.checked || !read.checked; };
@@ -229,6 +328,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
     function render() {
+        guideButton.lang = lang;
+        guideButton.textContent = t("Kullanım kılavuzu","User guide");
         updateNotice();
         root.replaceChildren();
         root.lang = lang;

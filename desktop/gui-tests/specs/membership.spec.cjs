@@ -68,6 +68,35 @@ test("first use separates notice and agreement, supports Turkish and prevents di
     await accept.click();
     await expect(dialog).not.toBeVisible();
     expect(await page.evaluate(()=>window.actions)).toContain("accept");
+    const guide = page.locator("#fw-guide");
+    await expect(guide).toBeVisible();
+    await expect(guide.locator("h2")).toHaveText("İki klasörü yan yana açın");
+    await guide.getByText("Atla",{exact:true}).click();
+    await expect(guide).not.toBeVisible();
+});
+test("guide reopens from settings and supports buttons, arrows and Escape",async ({page})=>{
+    await open(page);
+    const guide = page.locator("#fw-guide");
+    await expect(guide).not.toBeVisible();
+    await page.getByRole("button",{name:"Settings",exact:true}).click();
+    const launch = page.getByRole("button",{name:"User guide",exact:true});
+    await launch.click();
+    const back = guide.getByRole("button",{name:/Back/});
+    await expect(back).toBeDisabled();
+    await page.keyboard.press("ArrowRight");
+    await expect(guide.locator("h2")).toHaveText("Copy one file first");
+    await back.click();
+    await expect(back).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(guide).not.toBeVisible();
+    await launch.click();
+    for (let i=1;i<7;i++) await guide.getByRole("button",{name:/Next/}).click();
+    await expect(guide.getByText("7 / 7",{exact:true})).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(guide.getByText("6 / 7",{exact:true})).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await guide.getByRole("button",{name:"Done"}).click();
+    await expect(guide).not.toBeVisible();
 });
 test("activation and refund update protected controls",async ({page})=>{
     await open(page);
