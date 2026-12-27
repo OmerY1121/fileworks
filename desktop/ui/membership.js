@@ -104,20 +104,34 @@ document.addEventListener("DOMContentLoaded", async () => {
         openWorkspacePage("settings");
         root.scrollIntoView({block:"center"});
     };
+    const day = 86400;
+    let countdownTimer;
+    function countdown(left) {
+        const days = Math.ceil(left / day);
+        return days === 1 ? t("Betanın son günü", "Last day of beta")
+            : t("Beta · "+days+" gün kaldı", "Beta · "+days+" days left");
+    }
     function updateNotice() {
+        clearTimeout(countdownTimer);
         const now = Date.now()/1000;
         const left = info.betaEnd - now;
         const offline = info.betaUntil - now;
         let text = "";
-        if (info.record && info.betaEnd && left > 0 && left <= 60*86400) {
-            if (info.plan !== "Beta" || offline <= 0)
-                text = t("Betayı etkinleştir", "Activate beta");
-            else if (offline < left && offline <= 86400)
-                text = t("Çevrimdışı süreyi yenile", "Renew offline access");
-            else if (left <= 7*86400) {
-                const days = Math.ceil(left/86400);
-                text = days === 1 ? t("Betanın son günü", "Last day of beta")
-                    : t("Beta · Son "+days+" gün", "Beta · "+days+" days left");
+        if (info.record && left > 0) {
+            // The campaign clock is independent of the signed offline lease.
+            const active = left <= 60*day;
+            const next = active ? left - (Math.ceil(left/day)-1)*day : left - 60*day;
+            countdownTimer = setTimeout(refreshCountdown, Math.min(next,day)*1000 + 50);
+            if (active) {
+                text = countdown(left);
+                const label = root.querySelector("#beta-countdown");
+                if (label) label.textContent = text;
+                const week = root.querySelector("#beta-final-week");
+                if (week) week.hidden = left > 7*day;
+                if (info.plan !== "Beta" || offline <= 0)
+                    text += t(" · Betayı etkinleştir", " · Activate beta");
+                else if (offline < left && offline <= day)
+                    text += t(" · Çevrimdışı süreyi yenile", " · Renew offline access");
             }
         }
         if (!text && info.record && info.paidUntil > now && info.paidUntil - now <= 3*86400)
@@ -125,6 +139,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         notice.hidden = !text;
         notice.textContent = text;
     }
+    function refreshCountdown() {
+        if (!info.record || !info.betaEnd) return;
+        const left = info.betaEnd - Date.now()/1000;
+        const active = left > 0 && left <= 60*day;
+        if (active !== Boolean(root.querySelector("#beta-countdown"))) render();
+        else updateNotice();
+    }
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) refreshCountdown();
+    });
     let deadline;
     let requestId = 0;
     function schedule() {
@@ -207,12 +231,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             const date = seconds => new Date(seconds * 1000).toLocaleString(lang);
             const remaining = info.betaEnd * 1000 - Date.now();
             if (remaining > 0) {
-                if (remaining > 60*86400000) {
-                    add(root,"p",t("Beta başlangıcı · ", "Beta starts · ") + date(info.betaEnd-60*86400));
+                if (remaining > 60*day*1000) {
+                    add(root,"p",t("Beta başlangıcı · ", "Beta starts · ") + date(info.betaEnd-60*day));
                     return;
                 }
+                add(root,"p",countdown(remaining/1000)).id = "beta-countdown";
                 add(root,"p",t("Ortak beta bitişi · ","Beta ends · ") + date(info.betaEnd));
-                if (remaining <= 7 * 86400000) add(root,"p",t("Son hafta. Beta bitince Free veya lisanslı paketiniz devam eder.","Final week. FileWorks will switch to Free or your licensed plan."));
+                const week = add(root,"p",t("Son hafta. Beta bitince Free veya lisanslı paketiniz devam eder.","Final week. FileWorks will switch to Free or your licensed plan."));
+                week.id = "beta-final-week";
+                week.hidden = remaining > 7*day*1000;
                 if (info.betaUntil) add(root,"p",t("Çevrimdışı erişim sonu · ","Offline access until · ") + date(info.betaUntil));
                 else add(root,"p",t("Beta için internet bağlantısı gerekiyor. Free çevrimdışı çalışır.","Connect to activate or renew the beta. Free works offline."));
                 button(root,t("Betayı kontrol et","Check beta"),() => sync(true));

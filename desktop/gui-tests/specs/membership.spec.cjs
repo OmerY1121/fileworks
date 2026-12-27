@@ -2,13 +2,13 @@
 const {test,expect} = require("../fixtures.cjs");
 const {installWorkspaceMock} = require("../workspace-mock.cjs");
 
-async function open(page, plan="Free", first=false, campaign=false) {
+async function open(page, plan="Free", first=false, campaign=0) {
     await installWorkspaceMock(page);
     await page.addInitScript(({plan,first,campaign}) => {
         window.__TAURI_INTERNALS__ = {};
         const core = window.__TAURI__.core;
         const invoke = core.invoke;
-        const betaEnd = campaign ? Math.floor(Date.now()/1000)+3600 : null;
+        const betaEnd = campaign ? Math.floor(Date.now()/1000)+campaign : null;
         window.actions = [];
         core.invoke = async (name,args) => {
             if (name === "license_status") return plan;
@@ -99,10 +99,10 @@ test("beta has no commercial prompts",async ({page})=>{
 });
 test("same install can renew beta, expire offline and accept a paid code",async ({page})=>{
     await page.clock.install();
-    await open(page,"Free",false,true);
+    await open(page,"Free",false,3600);
     await page.getByRole("button",{name:"Settings",exact:true}).click();
     await expect(page.locator("#membership")).toContainText("Connect to activate");
-    await expect(page.locator("#beta-notice")).toHaveText("Activate beta");
+    await expect(page.locator("#beta-notice")).toHaveText("Last day of beta · Activate beta");
     await page.getByText("Check beta",{exact:true}).click();
     await expect(page.locator("#license-plan")).toHaveText("FileWorks Beta");
     await expect(page.locator("#membership")).toContainText("Offline access until");
@@ -115,4 +115,33 @@ test("same install can renew beta, expire offline and accept a paid code",async 
     await page.getByLabel("Activation code").fill("sample");
     await page.getByRole("button",{name:"Activate",exact:true}).click();
     await expect(page.locator("#license-plan")).toHaveText("FileWorks Pro");
+});
+
+test("campaign countdown follows the shared end even without activation",async ({page})=>{
+    const day = 86400;
+    await page.clock.install();
+    await open(page,"Free",false,56*day+120);
+    const notice = page.locator("#beta-notice");
+    await expect(notice).toHaveText("Beta · 57 days left · Activate beta");
+    await notice.click();
+    const label = page.locator("#beta-countdown");
+    await expect(label).toBeVisible();
+    await page.context().setOffline(true);
+    const actions = await page.evaluate(()=>window.actions);
+    await page.clock.fastForward(121000);
+    await expect(label).toHaveText("Beta · 56 days left");
+    expect(await page.evaluate(()=>window.actions)).toEqual(actions);
+    await page.locator("#membership select").first().selectOption("tr");
+    await expect(notice).toHaveText("Beta · 56 gün kaldı · Betayı etkinleştir");
+    await expect(page.locator("#delivery-full")).toBeDisabled();
+});
+test("campaign starts at the shared timestamp while the app is open",async ({page})=>{
+    await page.clock.install();
+    await open(page,"Beta",false,60*86400+120);
+    await page.getByRole("button",{name:"Settings",exact:true}).click();
+    await expect(page.locator("#membership")).toContainText("Beta starts");
+    await expect(page.locator("#beta-notice")).toBeHidden();
+    await page.clock.fastForward(121000);
+    await expect(page.locator("#beta-notice")).toHaveText("Beta · 60 days left");
+    await expect(page.locator("#beta-countdown")).toHaveText("Beta · 60 days left");
 });

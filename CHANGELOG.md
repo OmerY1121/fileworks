@@ -4,6 +4,7 @@
 
 Development. Windows validation and licensing safeguards.
 
+- Show the shared 60-day beta countdown in Turkish and English, independently of activation and offline access.
 - Sign the expected NSIS executable after Tauri's bundle marker substitution. Verify the actual extracted bytes and the detached signature.
 - Check the validation issuer and separation of keys before compiling a private installer.
 - Bind paid sandbox access to signed issue time. Show the offline deadline and renewal notice in Turkish and English. Keep Free and recovery available.
