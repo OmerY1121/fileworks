@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.3
+
+Development. Improve beta readiness, licensing, transfer safety and Explorer usability.
+
+- Preserve multi-selection and keyboard modifiers, clear filters with Escape and use the drop target for archive extraction.
+- Pause during transfer prefix verification and stop recycling if the reviewed copy was replaced.
+- Recheck entitlements before delayed operations. Show shared beta deadlines and renewal reminders in Turkish and English.
+- Bind private candidates to signing configuration and separate Windows validation artifacts from public packages.
+- Add D1 sandbox orders, Paddle signature verification, first-month offers, delivery retries, upgrade reversals and refund review.
+
 ## 0.10.2
 
 Development. Improve archive browsing, split transfers and everyday Explorer controls.

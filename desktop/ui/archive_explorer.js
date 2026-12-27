@@ -288,13 +288,16 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         return dest;
     }
 
-    function prepare(paths, operation, existing = []) {
+    function prepare(paths, operation, existing = [], folder = null) {
         if (!paths.length || paths.some(path => !path || /[\r\n\0]/.test(path))) {
             throw new Error(fwText("Unsupported file name."));
         }
         if (operation !== "create" && !archivePattern.test(paths[0])) return;
         const values = operation === "create" ? { sources: paths.join("\n") } : { source: paths[0] };
-        if (operation !== "inspect") values.destination = propose(paths, operation, existing);
+        if (operation !== "inspect") {
+            const atTarget = folder ? [joinedPath(folder,paths[0].split(/[\\/]/).at(-1))] : paths;
+            values.destination = propose(atTarget, operation, existing);
+        }
         if (!transfer({ panel: operation, values })) return;
         const form = document.querySelector("#archive-studio-view .fw-archive-panel-body form");
         if (operation === "create") {
@@ -395,13 +398,22 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             if (payload.type !== "drop" || !payload.paths?.length ||
                 document.querySelector("dialog[open]") || byId("explorer-view").hidden) return;
             try {
+                const pos = payload.position;
+                const hovered = pos && document.elementFromPoint(pos.x/window.devicePixelRatio,pos.y/window.devicePixelRatio);
+                const target = hovered && typeof explorerPanels !== "undefined"
+                    ? Object.values(explorerPanels).find(p=>p.element.contains(hovered)) : null;
+                const panel = target || activeExplorerPanel;
+                if (!panel || panel.busy || !panel.current) return;
+                if (target) target.activate();
                 const paths = payload.paths;
                 if (paths.length === 1 && /\.(7z|rar)$/i.test(paths[0])) {
-                    globalThis.fwWorkspace.native(activeExplorerPanel,false,[{path:paths[0]}]);
+                    globalThis.fwWorkspace.native(panel,false,[{path:paths[0]}],false,target?.current);
                     return;
                 }
-                if(paths.length===1 && archivePattern.test(paths[0]))prepare(paths,"extract");
-                else globalThis.fwWorkspace.drop(paths,activeExplorerPanel);
+                if(paths.length===1 && archivePattern.test(paths[0])) {
+                    prepare(paths,"extract",(panel.allEntries||[]).map(e=>e.path).filter(Boolean),target?.current);
+                }
+                else globalThis.fwWorkspace.drop(paths,panel);
             } catch (error) {
                 activeExplorerPanel.status.textContent = String(error.message || error);
             }

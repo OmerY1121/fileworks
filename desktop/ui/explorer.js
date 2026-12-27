@@ -352,7 +352,11 @@ class ExplorerPanel {
                     }
 
                     event.preventDefault();
-                    this.select(entry, row);
+                    if (!this.marked.has(entry)) this.select(entry, row);
+                    if (this.marked.size > 1) {
+                        globalThis.fwWorkspace.menu(this);
+                        return;
+                    }
 
                     const bounds = row.getBoundingClientRect();
 

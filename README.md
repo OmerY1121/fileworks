@@ -5,7 +5,7 @@ under development for Windows. The core also runs on Linux.
 
 ## Current version
 
-0.10.2
+0.10.3
 
 ## Features
 

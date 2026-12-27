@@ -109,14 +109,17 @@ fn cached(end: u64, time: u64) -> Option<Lease> {
     }
     let path = path().ok()?.with_file_name("beta.v1");
     let file = fs::File::open(&path).ok()?;
-    if !clock_ok(
-        &path.with_file_name(format!("beta-clock-{end}")),
-        if time >= end {
-            end.saturating_add(301)
-        } else {
-            time
-        },
-    ) || time >= end
+    let marker = path.with_file_name(format!("beta-clock-{end}"));
+    if !marker.is_file()
+        || !clock_ok(
+            &marker,
+            if time >= end {
+                end.saturating_add(301)
+            } else {
+                time
+            },
+        )
+        || time >= end
     {
         return None;
     }
@@ -152,7 +155,12 @@ pub(super) fn refresh(force: bool) -> Result<(), &'static str> {
     let response = online::post("beta", serde_json::json!({"device":id,"start":end-LENGTH}))?;
     let result: serde_json::Value = serde_json::from_str(&response).map_err(|_| INVALID)?;
     let token = result["receipt"].as_str().ok_or(INVALID)?;
+    let time = now().ok_or("clock")?;
     let lease = verify_lease(token, &id, PUBLIC.ok_or("setup")?, end, time)?;
+    // A delayed response must not reset the persisted clock after a rollback.
+    if time.abs_diff(lease.issued) > 300 {
+        return Err("clock");
+    }
     if old.is_some_and(|l| l.issued > lease.issued) {
         return Err(INVALID);
     }

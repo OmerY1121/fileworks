@@ -556,9 +556,11 @@ async fn run_reviewed_merge(
             let volumes = if multi_volume {
                 use tauri_plugin_dialog::DialogExt;
                 if cfg!(windows) && !cfg!(feature = "beta-native-validation") {
-                    return Err(
-                        "Multi-volume execution requires the Windows validation build".into(),
-                    );
+                    return Err(crate::localize(
+                        "Multi-volume execution requires the Windows validation build",
+                        "Birden fazla diskte uygulama için Windows doğrulama sürümü gerekir",
+                    )
+                    .into());
                 }
                 let Some(selected) = app
                     .dialog()
@@ -583,6 +585,7 @@ async fn run_reviewed_merge(
             } else {
                 None
             };
+            fileworks::license::Feature::Studio.require()?;
             let Phase::Draft { value, .. } = std::mem::replace(&mut session.phase, Phase::Consumed)
             else {
                 return Err("Missing reviewed draft".into());

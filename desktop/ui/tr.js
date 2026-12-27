@@ -72,6 +72,7 @@ globalThis.fileWorksTurkish = Object.freeze({
     "Space": "Boşluk",
     "Reopen closed tab": "Kapatılan sekmeyi yeniden aç",
     "Choose different shortcuts.": "Farklı kısayollar seçin.",
+    "Preview only. Changing existing files requires the Windows validation build.": "Yalnızca önizleme. Mevcut dosyaları değiştirmek için Windows doğrulama sürümü gerekir.",
     "Dropped files": "Bırakılan dosyalar",
     "Enable notifications": "Bildirimleri aç",
     "Disable notifications": "Bildirimleri kapat",

@@ -185,7 +185,7 @@ pub fn current() -> Plan {
     let Ok(grant) = verify(&token, &id, key) else {
         return Plan::Free;
     };
-    if history_allows(&grant, &id, key).is_err() {
+    if !history_allows(&grant, &id, key).is_ok_and(|file| file.is_file()) {
         return Plan::Free;
     }
     grant.plan
@@ -258,7 +258,11 @@ fn history_allows(grant: &Grant<'_>, device: &str, key: &str) -> Result<PathBuf,
             .take((LIMIT + 1) as u64)
             .read_to_string(&mut text)
             .map_err(|_| STORAGE)?;
-        check_revision(&verify(&text, device, key)?, grant)?;
+        let saved = verify(&text, device, key)?;
+        if saved.id != grant.id {
+            return Err(INVALID);
+        }
+        check_revision(&saved, grant)?;
     }
     Ok(history)
 }

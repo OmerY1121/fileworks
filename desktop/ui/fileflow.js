@@ -345,7 +345,9 @@
                         fwText("{} — {}, {} payload bytes{}", (label), (reviewLabels[step.review]), (step.destination_payload_bytes), (counts))
                         + (step.detail ? ` · ${step.detail}` : "")));
                 });
-                const status = result.skipped ? fwText("Conditions did not match.") : fwText("Preview ready for review. No files changed.");
+                const status = result.validation_required
+                    ? fwText("Preview only. Changing existing files requires the Windows validation build.")
+                    : result.skipped ? fwText("Conditions did not match.") : fwText("Preview ready for review. No files changed.");
                 message(status);
                 history(`${draft.name} · ${status}`);
             } catch (error) {

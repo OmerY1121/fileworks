@@ -172,6 +172,7 @@ pub struct Response {
     skipped: bool,
     steps: Vec<Step>,
     copy_review: bool,
+    validation_required: bool,
     action_review: Option<String>,
 }
 
@@ -371,15 +372,19 @@ pub async fn fileflow_preview(
         }
         let skipped=preview.state==RunState::Skipped;
         let mut action_review=None;
+        let mut validation_required=false;
         if !copy_review && !wait_for_trigger.unwrap_or(false) {
             let actions=ReviewedAction::sequence(preview,&mut action_context(&job.0)?).map_err(|e|e.to_string())?;
-            if !actions.is_empty() && (cfg!(not(windows)) || cfg!(feature="beta-native-validation") || !actions.iter().any(ReviewedAction::changes_existing_files)) {
+            validation_required = cfg!(windows) && !cfg!(feature="beta-native-validation")
+                && actions.iter().any(ReviewedAction::changes_existing_files);
+            if !actions.is_empty() && !validation_required {
                 action_review=Some(actions.iter().map(|action| action.localized_description(crate::turkish())).collect::<Vec<_>>().join("\n"));
                 REGISTRY.lock().map_err(|_|"FileFlow session unavailable")?.action=Some(actions);
             }
         }
         Ok(Response {
             action_review,
+            validation_required,
             skipped,
             steps,
             copy_review,
@@ -446,6 +451,16 @@ pub async fn fileflow_confirm_action(
                 completed.push("Stopped before the next action.".into());
                 break;
             }
+            if job.0.is_cancelled() {
+                completed.push(
+                    crate::localize(
+                        "Stopped before the next action.",
+                        "Sonraki işlemden önce durduruldu.",
+                    )
+                    .to_string(),
+                );
+                break;
+            }
             let result = execute_step(step, &root, &mut ctx);
             match result {
                 Ok(message) => completed.push(message),
@@ -475,6 +490,7 @@ fn execute_step(
         crate::protected_data::protect(root, path).map_err(|e| e.to_string())?;
     }
     let _process = crate::process_lock::acquire(&journal_path)?;
+    fileworks::license::Feature::FileFlow.require()?;
     let journal = Journal::open(&journal_path).map_err(|e| e.to_string())?;
     action.execute(&journal, root, ctx)
 }
@@ -546,6 +562,7 @@ pub async fn fileflow_confirm_copy(
         let journal_path = app_root.join("journal");
         let _process_guard = crate::process_lock::acquire(&journal_path)?;
         let journal = Journal::open(journal_path).map_err(|error| error.to_string())?;
+        fileworks::license::Feature::FileFlow.require()?;
         let result = inbox.approve(copy_id).map_err(|error| error.to_string())?
             .execute_with_cancellation(&journal, &job.0).map_err(|error| error.to_string())?;
         match (result.result, result.journal_error) {
@@ -688,6 +705,10 @@ pub async fn fileflow_monitor(
                         let mut messages = Vec::new();
                         let mut ctx = action_context(&job.0)?;
                         for action in actions {
+                            if job.0.is_cancelled() {
+                                messages.push(crate::localize("Stopped before the next action.", "Sonraki işlemden önce durduruldu.").to_string());
+                                break;
+                            }
                             match execute_step(action, &app_root, &mut ctx) {
                                 Ok(summary) => messages.push(summary),
                                 Err(error) => {

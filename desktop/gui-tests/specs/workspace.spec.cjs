@@ -646,3 +646,24 @@ test("paused replacement resumes with the approved backup path",async({page})=>{
     expect(requests[0].args.request).toMatchObject({backup,policy:"overwrite",resumable:true});
     expect(requests[1].args.request).toEqual(requests[0].args.request);
 });
+
+test("external ZIP drop uses the panel under the pointer without writing", async ({page})=>{
+    await installWorkspaceMock(page,["E:\\Backup"]);
+    await page.addInitScript(()=>{
+        window.__TAURI__.webview={getCurrentWebview:()=>({
+            async onDragDropEvent(listener){window.simulateDrop=listener;}
+        })};
+    });
+    await page.goto("/");
+    await page.locator("#dual-toggle").click();
+    await picker(page,"explorer-secondary").click();
+    await expect(page.locator("#secondary-panel .path-input")).toHaveValue("E:\\Backup");
+    await page.locator("#primary-panel .file-row").first().click();
+    await page.locator("#secondary-panel").evaluate(panel=>{
+        const r=panel.getBoundingClientRect();
+        const position={x:(r.left+r.width/2)*devicePixelRatio,y:(r.top+r.height/2)*devicePixelRatio};
+        window.simulateDrop({payload:{type:"drop",paths:["C:\\Photos\\Holiday.zip"],position}});
+    });
+    await expect(page.locator('[data-archive-handoff="destination"]')).toHaveValue("E:\\Backup\\Holiday");
+    expect(await calls(page,"archive_studio_run")).toHaveLength(0);
+});

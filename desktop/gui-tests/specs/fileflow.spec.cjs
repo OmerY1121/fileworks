@@ -27,7 +27,7 @@ async function open(page) {
                 if (window.fileflowMock.hold) {
                     return new Promise((resolve, reject) => { rejectPreview = reject; });
                 }
-                return { skipped: false, action_review: window.fileflowMock.actionReview, copy_review: window.fileflowMock.copyReview, steps: JSON.parse(args.document).workflow.actions.map(action => ({
+                return { skipped: false, validation_required: window.fileflowMock.validation, action_review: window.fileflowMock.actionReview, copy_review: window.fileflowMock.copyReview, steps: JSON.parse(args.document).workflow.actions.map(action => ({
                     review: action.kind === "hash" ? "read_only" : "new_output",
                     destination_payload_bytes: action.kind === "hash" ? 0 : 4,
                     detail: action.kind === "hash" ? "BLAKE3 sample" : null
@@ -230,4 +230,15 @@ test("arming a monitor sends the selected input and explicit trigger approval re
     await expect(view.getByRole("status")).toContainText("recent results");
     const calls=await page.evaluate(()=>window.fileflowMock.calls);
     expect(calls[0].args).toMatchObject({source:"report.csv",runReviewed:true});
+});
+
+test("Windows preview-only actions explain why approval is unavailable",async({page})=>{
+    const view=await open(page);
+    await page.evaluate(()=>{window.fileflowMock.validation=true;});
+    await addAction(view,"zip");
+    await view.getByLabel("Relative .zip destination",{exact:true}).fill("out.zip");
+    await view.getByLabel("Preview input relative to the source folder").fill("report.csv");
+    await view.getByRole("button",{name:"Preview workflow"}).click();
+    await expect(view.getByRole("status")).toContainText("Windows validation build");
+    await expect(view.getByRole("button",{name:"Review and run action"})).toBeHidden();
 });

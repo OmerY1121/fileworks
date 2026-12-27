@@ -1240,3 +1240,14 @@ p {
     .navigation-buttons button:enabled:hover svg,.file-row:hover .file-name svg {transform:translateY(-1px) scale(1.08);}
 }
 .workspace-dialog input[type="checkbox"] {width:auto; justify-self:start;}
+
+#beta-notice {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-color: #89a849;
+}
+@media (max-height: 620px) {
+    .sidebar-footer { max-height: 32vh; overflow-y: auto; }
+    .workspace-dialog { max-height: 90vh; overflow: auto; }
+}

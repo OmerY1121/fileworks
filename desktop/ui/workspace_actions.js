@@ -247,11 +247,11 @@ globalThis.fwWorkspace = (() => {
             }),status);
     }
 
-    function native(panel, create, entries = [...panel.marked],here=false) {
+    function native(panel, create, entries = [...panel.marked],here=false,folder=null) {
         if (!entries.length || panel.busy) return;
         const paths = entries.map(item => item.path);
         const d = dialog(create ? fwText("Create ZIP or 7Z") : fwText("Extract archive"));
-        const dest = field(fwText("Destination"), FileWorksArchiveExplorer.propose(paths, create ? "create" : "extract",
+        const dest = field(fwText("Destination"), FileWorksArchiveExplorer.propose(folder ? [joinedPath(folder,basename(paths[0]))] : paths, create ? "create" : "extract",
             (panel.allEntries || []).map(e => e.path).filter(Boolean)));
         const format = node("select");
         const fast=field(fwText("Fast compression"),"","checkbox");
@@ -847,6 +847,7 @@ globalThis.fwWorkspace = (() => {
     }
     function menu(panel) {
         const d=dialog(fwText("File actions"));
+        if (panel.marked.size > 1) d.append(node("strong",fwText("{} items",panel.marked.size)));
         for (const action of commands(panel)) d.append(button(action.label,()=>{d.close();action.run();}));
         d.append(button(fwText("Undo"),()=>{d.close();return undo();}));
     }
@@ -938,6 +939,14 @@ globalThis.fwWorkspace = (() => {
             panel.updateControls();
         }
         search.oninput=filter;
+        search.addEventListener("keydown",event=>{
+            if(event.key==="Escape" && !panel.busy) {
+                event.preventDefault();
+                search.value="";
+                filter();
+                panel.list.querySelector(".file-row")?.focus();
+            }
+        });
         heads.forEach((head,i)=>{
             const control=button(head.textContent,()=>{
                 direction=sort===columns[i]?-direction:1;
@@ -984,6 +993,10 @@ globalThis.fwWorkspace = (() => {
                     if(action[0]==="Properties" && panel.selected)return properties(panel);
                     return;
                 }
+            }
+            if (event.altKey && keyName==="enter" && panel.selected) {
+                event.preventDefault();
+                return properties(panel);
             }
             if (event.ctrlKey && !event.altKey) {
                 switch (keyName) {
@@ -1057,7 +1070,7 @@ globalThis.fwWorkspace = (() => {
         const {source,row,entry}=drag;
         clear();
         const target=panels.find(p=>p!==source && p.element.contains(e.target));
-        if (!dualPane || !target?.current || target.busy || !row.isConnected) return;
+        if (!dualPane || !target?.current || target.busy || source.busy || !row.isConnected || document.querySelector("dialog[open]")) return;
         if (!source.marked.has(entry)) source.select(entry,row);
         batch(source,e.shiftKey?"move":"copy",target.current);
     });
@@ -1068,7 +1081,7 @@ globalThis.fwWorkspace = (() => {
             !["c","x","v","z","t","w","f"].includes(event.key.toLowerCase())) return;
         event.preventDefault();
         activeExplorerPanel.element.dispatchEvent(new KeyboardEvent("keydown",{
-            key:event.key,ctrlKey:true,cancelable:true
+            key:event.key,ctrlKey:true,shiftKey:event.shiftKey,cancelable:true
         }));
     });
     return {crossVolume,finishMove,drop:guard(drop),completion,commands,menu,open,native,batch,decorate,browseArchive:guard(browseArchive)};

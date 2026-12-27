@@ -60,6 +60,29 @@ fn interrupted(control: &Control) -> io::Result<()> {
         Ok(())
     }
 }
+// Compare in lockstep, stopping at the first mismatch. Both handles remain
+// positioned at the exact resume offset, including short reads.
+fn verify_prefix(
+    source: &mut impl Read,
+    staged: &mut impl Read,
+    mut remaining: u64,
+    control: &Control,
+) -> io::Result<()> {
+    let mut a = vec![0; 128 * 1024];
+    let mut b = vec![0; a.len()];
+    while remaining > 0 {
+        interrupted(control)?;
+        let n = remaining.min(a.len() as u64) as usize;
+        source.read_exact(&mut a[..n])?;
+        staged.read_exact(&mut b[..n])?;
+        if a[..n] != b[..n] {
+            return Err(invalid("Partial copy does not match source"));
+        }
+        remaining -= n as u64;
+    }
+    Ok(())
+}
+
 fn file(
     root: &Path,
     src: &Path,
@@ -78,12 +101,10 @@ fn file(
     }
     let n = out.metadata()?.len();
     let total = reader.metadata()?.len();
-    if n > total
-        || hash_reader((&mut reader).take(n), HashAlgorithm::Blake3)?
-            != hash_reader((&mut out).take(n), HashAlgorithm::Blake3)?
-    {
+    if n > total {
         return Err(invalid("Partial copy does not match source"));
     }
+    verify_prefix(&mut reader, &mut out, n, control)?;
     stream_remaining(&mut reader, &mut out, n, total, control, progress)?;
     out.sync_all()
 }
@@ -263,6 +284,7 @@ pub(super) fn transfer(
         offset += u128::from(*size);
         done += 1;
     }
+    interrupted(control)?;
     let after = snapshot(root, &session.stage)?;
     if before != snapshot(root, src)?
         || before.len() != after.len()
@@ -430,6 +452,20 @@ mod tests {
         .unwrap();
         assert_eq!(progress, [3, 3, 6]);
         assert_eq!(fs::read(&b).unwrap(), b"abcdef");
+    }
+    #[test]
+    fn prefix_check_stops_before_read_on_pause_and_rejects_truncation() {
+        let c = Control::new("test".into(), true);
+        let data = vec![42; 131073];
+        let mut source = &data[..];
+        c.cancel.store(true, Ordering::Relaxed);
+        assert!(verify_prefix(&mut source, &mut &data[..], 131073, &c).is_err());
+        assert_eq!(source.len(), data.len());
+        c.cancel.store(false, Ordering::Relaxed);
+        assert!(verify_prefix(&mut source, &mut &data[..131072], 131073, &c).is_err());
+        let mut source = &data[..];
+        verify_prefix(&mut source, &mut &data[..], 131072, &c).unwrap();
+        assert_eq!(source.len(), 1);
     }
     #[test]
     fn partial_prefix_must_match() {

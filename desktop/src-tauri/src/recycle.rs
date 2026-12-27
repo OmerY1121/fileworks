@@ -38,7 +38,7 @@ mod engine {
         if single && copy.is_none() {
             return Err(io::Error::other("Verified copy required"));
         }
-        let verify = || -> io::Result<()> {
+        let verify = || -> io::Result<Option<crate::workspace_actions::Tree>> {
             if let Some(path) = copy {
                 let other = snapshot(root, path)?;
                 if other.len() != before.len()
@@ -50,10 +50,11 @@ mod engine {
                 {
                     return Err(io::Error::other("Destination does not match the source"));
                 }
+                return Ok(Some(other));
             }
-            Ok(())
+            Ok(None)
         };
-        verify()?;
+        let approved_destination = verify()?;
         let bytes = before
             .values()
             .try_fold(0u64, |n, v| n.checked_add(v.1))
@@ -61,7 +62,9 @@ mod engine {
         if !approve(if single { 1 } else { before.len() - 1 }, bytes) {
             return Err(io::Error::other("Windows operation cancelled"));
         }
-        verify()?;
+        if verify()? != approved_destination {
+            return Err(io::Error::other("Destination replaced after approval"));
+        }
         let journal = Journal::open(root.join("journal"))?;
         if snapshot(root, source)? != before {
             return Err(io::Error::other("Source changed before recycling"));
@@ -408,6 +411,34 @@ pub async fn recycle_folder(
 }
 
 #[cfg(test)]
+#[test]
+fn recycling_rejects_a_different_copy_with_identical_contents() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let a = dir.join("source");
+    let b = dir.join("destination");
+    std::fs::write(&a, b"same").unwrap();
+    std::fs::write(&b, b"same").unwrap();
+    let result = engine::folder(
+        &dir.join("state"),
+        &a,
+        Some(&b),
+        |_, _| {
+            std::fs::rename(&b, dir.join("previous")).unwrap();
+            std::fs::write(&b, b"same").unwrap();
+            true
+        },
+        |_| panic!("must not recycle"),
+    );
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("Destination replaced")
+    );
+    assert!(a.exists());
+}
+
 #[test]
 fn folder_rechecks_content_and_destination() {
     let files = tempfile::tempdir().unwrap();

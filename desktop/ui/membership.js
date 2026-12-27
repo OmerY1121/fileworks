@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.2-draft.2", plan: "Free" }, timer;
+    let info = { version: "0.10.3-draft.2", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -99,7 +99,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     dialog.oncancel = event => { if (native && !info.record) event.preventDefault(); };
 
+    const notice = byId("beta-notice");
+    notice.onclick = () => {
+        openWorkspacePage("settings");
+        root.scrollIntoView({block:"center"});
+    };
+    function updateNotice() {
+        const now = Date.now()/1000;
+        const left = info.betaEnd - now;
+        const offline = info.betaUntil - now;
+        let text = "";
+        if (info.record && info.betaEnd && left > 0 && left <= 60*86400) {
+            if (info.plan !== "Beta" || offline <= 0)
+                text = t("Betayı etkinleştir", "Activate beta");
+            else if (offline < left && offline <= 86400)
+                text = t("Çevrimdışı süreyi yenile", "Renew offline access");
+            else if (left <= 7*86400) {
+                const days = Math.ceil(left/86400);
+                text = days === 1 ? t("Betanın son günü", "Last day of beta")
+                    : t("Beta · Son "+days+" gün", "Beta · "+days+" days left");
+            }
+        }
+        notice.hidden = !text;
+        notice.textContent = text;
+    }
     let deadline;
+    let requestId = 0;
     function schedule() {
         clearTimeout(deadline);
         const remaining = (info.betaUntil || info.betaEnd) * 1000 - Date.now();
@@ -107,14 +132,17 @@ document.addEventListener("DOMContentLoaded", async () => {
             deadline = setTimeout(() => sync(false).catch(() => {}), remaining + 100);
     }
     async function sync(force) {
+        const request = ++requestId;
         let response, failure;
         try { response = await call(force ? "refresh" : "sync"); }
         catch (error) { failure = error; response = await call("info"); }
+        if (request !== requestId) return;
         const changed = response.plan !== info.plan;
         const renewed = response.betaUntil !== info.betaUntil;
         info.plan = response.plan;
         info.betaUntil = response.betaUntil;
         schedule();
+        updateNotice();
         if (changed) await showLicense();
         if (changed || renewed || (info.betaEnd && !root.querySelector("#plan-options") && Date.now() >= info.betaEnd * 1000)) render();
         if (failure) throw failure;
@@ -163,6 +191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
     function render() {
+        updateNotice();
         root.replaceChildren();
         root.lang = lang;
         result.textContent = "";
@@ -175,6 +204,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             const date = seconds => new Date(seconds * 1000).toLocaleString(lang);
             const remaining = info.betaEnd * 1000 - Date.now();
             if (remaining > 0) {
+                if (remaining > 60*86400000) {
+                    add(root,"p",t("Beta başlangıcı · ", "Beta starts · ") + date(info.betaEnd-60*86400));
+                    return;
+                }
                 add(root,"p",t("Ortak beta bitişi · ","Beta ends · ") + date(info.betaEnd));
                 if (remaining <= 7 * 86400000) add(root,"p",t("Son hafta. Beta bitince Free veya lisanslı paketiniz devam eder.","Final week. FileWorks will switch to Free or your licensed plan."));
                 if (info.betaUntil) add(root,"p",t("Çevrimdışı erişim sonu · ","Offline access until · ") + date(info.betaUntil));
@@ -187,7 +220,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             add(root,"p",t("Ücretsiz beta · Tüm paket özellikleri açık. Ödeme gerekmez.","Free beta · All plan features are available without payment."));
             add(root,"p",t("Geri bildirim için bu adresi tarayıcıda açın. Bildirimler herkese açık. Dosya yollarını ve kişisel bilgileri silin.",
                 "Open this address in a browser for feedback. Reports are public. Remove paths and personal details."));
-            add(root,"output","https://github.com/OmerY1121/fileworks-releases/issues/new/choose");
+            const feedback = add(root,"output","https://github.com/OmerY1121/fileworks-releases/issues/new/choose");
+            button(root,t("Bağlantıyı kopyala","Copy feedback link"),async () => {
+                await navigator.clipboard.writeText(feedback.textContent);
+                result.textContent = t("Bağlantı kopyalandı.","Link copied.");
+            });
             return;
         }
         if (info.device) add(root,"p",t("Bu cihaz · ","This device · ") + info.device);

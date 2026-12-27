@@ -346,3 +346,17 @@ test("private names switch ZIP to encrypted 7Z only on request",async({page})=>{
     await expect(hide).toBeHidden();
     expect(await calls(page,"native_archive")).toHaveLength(0);
 });
+
+test("Escape clears filter and Shift F10 retains a multi-selection",async({page})=>{
+    const search=page.locator(primary).getByRole("searchbox");
+    await search.fill("photos");
+    await expect(row(page)).toHaveCount(1);
+    await search.press("Escape");
+    await expect(row(page)).toHaveCount(3);
+    await row(page).first().click();
+    await row(page).nth(1).click({modifiers:["Control"]});
+    await row(page).nth(1).press("Shift+F10");
+    await expect(dialog(page)).toContainText("2 items");
+    await expect(row(page).and(page.locator(".selected"))).toHaveCount(2);
+    expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+});

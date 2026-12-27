@@ -33,3 +33,6 @@ __pycache__/
 *.py[cod]
 /fileworks-0.9.0-log.txt
 /fileworks-0.9.0-regresyon-tekrar.txt
+
+# Local encrypted signing backup
+/FileWorks-Signing-Backup.tar.gpg

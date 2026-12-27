@@ -14,7 +14,7 @@ async function open(page, plan="Free", first=false, campaign=false) {
             if (name === "license_status") return plan;
             if (name !== "license_portal") return invoke(name,args);
             window.actions.push(args.action);
-            const receipt = {version:"0.10.2-draft.2",time:1000,locale:"en"};
+            const receipt = {version:"0.10.3-draft.2",time:1000,locale:"en"};
             switch (args.action) {
                 case "info": return {plan,betaEnd,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
                 case "sync":
@@ -100,10 +100,13 @@ test("same install can renew beta, expire offline and accept a paid code",async 
     await open(page,"Free",false,true);
     await page.getByRole("button",{name:"Settings",exact:true}).click();
     await expect(page.locator("#membership")).toContainText("Connect to activate");
+    await expect(page.locator("#beta-notice")).toHaveText("Activate beta");
     await page.getByText("Check beta",{exact:true}).click();
     await expect(page.locator("#license-plan")).toHaveText("FileWorks Beta");
     await expect(page.locator("#membership")).toContainText("Offline access until");
+    await expect(page.locator("#beta-notice")).toHaveText("Last day of beta");
     await page.clock.fastForward(3602000);
+    await expect(page.locator("#beta-notice")).toBeHidden();
     await expect(page.locator("#license-plan")).toHaveText("FileWorks Free");
     await expect(page.locator("#delivery-full")).toBeDisabled();
     await expect(page.locator("#membership")).not.toContainText("/sandbox");
