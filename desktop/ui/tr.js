@@ -2,6 +2,8 @@
 
 // English UI keys only. {} slots are populated after translation.
 globalThis.fileWorksTurkish = Object.freeze({
+    "Beside first source": "İlk dosyanın veya klasörün yanına",
+    "Select a file or folder first.": "Önce bir dosya veya klasör seçin.",
     "Repair RAR": "RAR arşivini onar",
     "Requires a recovery record inside the RAR. The original stays unchanged.": "RAR içinde kurtarma kaydı gerekir. Orijinal dosya korunur.",
     "Repaired and verified: {}": "Onarıldı ve doğrulandı: {}",

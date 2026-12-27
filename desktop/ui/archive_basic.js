@@ -98,9 +98,28 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             ["maximum", fwText("Maximum")]
         ], "balanced");
 
+        const hint = ui.element("small", "fw-archive-muted", "");
+        hint.setAttribute("role", "status");
+        let suggested = "";
+        function suggestDestination() {
+            const first = sources.input.value.split(/\r?\n/).find(path => path.trim());
+            const base = first?.replace(/[\\/]+$/, "");
+            if (!base || !/^(?:[a-z]:[\\/]|\\\\[^\\]+\\[^\\]+\\|\/).+/i.test(base)) {
+                hint.textContent = fwText("Select a file or folder first.");
+                return;
+            }
+            const extension = { zip: "zip", tar: "tar", tar_gz: "tar.gz", gzip: "gz" };
+            suggested = base + "." + extension[format.input.value];
+            destination.input.value = suggested;
+            hint.textContent = "";
+        }
+        destination.row.append(ui.button(fwText("Beside first source"), suggestDestination), hint);
+        destination.input.addEventListener("input", () => { suggested = ""; });
+
         let previousLevel = "balanced";
 
         format.input.addEventListener("change", () => {
+            if (suggested && destination.input.value === suggested) suggestDestination();
             if (format.input.value === "tar") {
                 previousLevel = compression.input.value;
                 compression.input.value = "store";

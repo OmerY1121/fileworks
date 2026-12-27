@@ -56,6 +56,8 @@ test("first use separates notice and agreement, supports Turkish and prevents di
     await expect(accept).toBeDisabled();
     await expect(dialog.locator("input:checked")).toHaveCount(0);
     await dialog.locator("summary").filter({hasText:"KVKK"}).click();
+    await expect(dialog.locator("details[open] summary").first()).toHaveCSS("cursor", /ginger\.svg/);
+    await expect(dialog.locator("details[open] p").first()).toHaveCSS("cursor", /ginger-text\.svg/);
     await expect(dialog.getByText(/KVKK m.11/)).toBeVisible();
     expect(await page.evaluate(()=>window.actions)).toEqual(["info"]);
     await dialog.locator("#terms-agreement").check();

@@ -38,6 +38,13 @@ function updateRecoveryForm() {
         (mutates && !byId("recovery-confirm").checked);
 }
 
+// Windows journals can contain extended paths. Keep the stored paths intact.
+function historyDisplayPath(path) {
+    if (/^\\\\\?\\UNC\\/i.test(path)) return "\\\\" + path.slice(8);
+    if (/^\\\\\?\\[a-z]:\\/i.test(path)) return path.slice(4);
+    return path;
+}
+
 function selectHistoryEntry(entry) {
     if (recoveryRunning) return;
 
@@ -47,12 +54,12 @@ function selectHistoryEntry(entry) {
         fwText("Operation: {}", fwText(entry.kind)),
         fwText("Status: {}", fwText(entry.outcome)),
         ...(entry.archive_inputs?.length
-            ? entry.archive_inputs.map(path => fwText("Input: {}", (path)))
-            : [fwText("Source: {}", (entry.source))]),
+            ? entry.archive_inputs.map(path => fwText("Input: {}", historyDisplayPath(path)))
+            : [fwText("Source: {}", historyDisplayPath(entry.source))]),
         entry.destination
-            ? fwText("Destination: {}", (entry.destination)) : "",
+            ? fwText("Destination: {}", historyDisplayPath(entry.destination)) : "",
         entry.backup
-            ? fwText("Backup: {}", (entry.backup)) : ""
+            ? fwText("Backup: {}", historyDisplayPath(entry.backup)) : ""
     ].filter(Boolean).join("\n");
 
     const select = byId("recovery-action");
@@ -85,7 +92,7 @@ function filterHistoryByPath(path, directory) {
 function matchesHistoryPath(entry, filter) {
     const windows = /^[A-Za-z]:[\\/]|^\\\\/.test(filter.path);
     const normalize = path => {
-        const normalized = windows ? path.replaceAll("\\", "/").toLowerCase() : path;
+        const normalized = windows ? historyDisplayPath(path).replaceAll("\\", "/").toLowerCase() : path;
         return normalized.replace(/\/+$/, "") || "/";
     };
     const query = normalize(filter.path);
@@ -124,7 +131,7 @@ function renderHistory(offset = 0) {
             fwText.status(entry.message || ""),
             entry.destination || "",
             entry.backup || ""
-        ].join(" ").toLowerCase().includes(query);
+        ].map(historyDisplayPath).join(" ").toLowerCase().includes(historyDisplayPath(query));
     });
 
     byId("history-status").textContent =
@@ -163,10 +170,10 @@ function renderHistory(offset = 0) {
 
         for (const line of [
             ...(entry.archive_inputs?.length
-                ? entry.archive_inputs
-                : [entry.source]),
-            entry.destination ? `→ ${entry.destination}` : "",
-            entry.backup ? fwText("Backup: {}", (entry.backup)) : "",
+                ? entry.archive_inputs.map(historyDisplayPath)
+                : [historyDisplayPath(entry.source)]),
+            entry.destination ? `→ ${historyDisplayPath(entry.destination)}` : "",
+            entry.backup ? fwText("Backup: {}", historyDisplayPath(entry.backup)) : "",
             new Date(entry.started_at * 1000).toLocaleString(globalThis.fileWorksLocale),
             entry.id,
             fwText.status(entry.message || "")

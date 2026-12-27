@@ -81,6 +81,10 @@ test("creates archives using native picker selections", async ({ page }) => {
 
     await submit(panel, "Add files");
     await submit(panel, "Add folder");
+    await submit(panel, "Beside first source");
+    await expect(panel.getByLabel("Destination archive")).toHaveValue(source + ".zip");
+    await panel.getByLabel("Archive format").selectOption("tar_gz");
+    await expect(panel.getByLabel("Destination archive")).toHaveValue(source + ".tar.gz");
     await submit(panel, "Browse");
 
     await expect(

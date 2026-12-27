@@ -40,6 +40,7 @@ test("sort, filter, preview and file association preserve the displayed target",
     await expect(dialog(page).locator("pre")).toHaveText("<b>safe</b>");
     await expect(dialog(page).locator("b")).toHaveCount(0);
     await expect(panel.locator(".file-row")).toHaveCSS("cursor",/ginger\.svg/);
+    await expect(panel.getByRole("searchbox")).toHaveCSS("cursor",/ginger-text\.svg/);
 });
 test("quick access, tabs, new folder and show in Explorer",async({page})=>{
     const panel=page.locator(primary);

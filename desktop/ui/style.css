@@ -1120,6 +1120,7 @@ p {
 #terms { width: min(42rem, 90vw); max-height: 90vh; padding: 1.4rem; background: var(--surface); color: var(--text); border-radius: 10px; border: 1px solid var(--border); }
 #terms::backdrop { background: rgb(15 30 45 / 65%); }
 #terms h2 { margin: .5rem 0; }
+#terms, #terms .documents { overscroll-behavior: contain; }
 #terms .documents { max-height: 48vh; overflow: auto; padding-right: .75rem; margin: .75rem 0; user-select: text; }
 #terms pre { white-space: pre-wrap; font-size: .8rem; }
 #terms label { display: block; margin: .6rem 0; }
@@ -1187,10 +1188,16 @@ p {
 
 /* The cursor is scoped to the WebView. Preserve I-beams, busy and resize cues. */
 @media (pointer: fine) and (forced-colors: none) {
-    body, button:enabled, a, select:enabled, summary, .file-row, dialog {
+    body, button:enabled, a, select:enabled, summary, .file-row, dialog,
+    dialog::backdrop, #terms summary, #membership summary, label,
+    input[type="checkbox"]:enabled, input[type="radio"]:enabled {
         cursor: url("ginger.svg") 1 1, auto;
     }
-    input, textarea, [contenteditable="true"] { cursor: text; }
+    input:not([type]), input:is([type="text"], [type="search"], [type="email"],
+        [type="url"], [type="number"], [type="password"], [type="tel"]),
+    textarea, [contenteditable="true"], #terms .documents :is(p, pre) {
+        cursor: url("ginger-text.svg") 10 13, text;
+    }
     button:disabled { cursor: not-allowed; }
 }
 .navigation-buttons input[type="search"] {
