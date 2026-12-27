@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.4-draft.3", plan: "Free" }, timer;
+    let info = { version: "0.10.4-draft.4", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -61,16 +61,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         dialog.lang = lang;
         if (lang !== globalThis.fileWorksLocale) add(dialog,"p",t("Ana arayüz bir sonraki açılışta Türkçe olacak.","The workspace will use English on next launch."));
         language(dialog, () => legal(required));
-        add(dialog,"h2",t("Koşullar ve gizlilik","Terms and privacy")).id = "terms-title";
+        add(dialog,"h2",required ? t("FileWorks’e hoş geldiniz","Welcome to FileWorks") : t("Koşullar ve gizlilik","Terms and privacy")).id = "terms-title";
         add(dialog,"small",info.version + (info.version.includes("draft") ? " · " + t("Taslak", "Draft") : ""));
+        if (required) add(dialog,"p",t(
+            "Dosyalarınız cihazınızda işlenir. Devam ettiğinizde ücretsiz beta için internet üzerinden cihaz özetiyle doğrulama yapılır. Ortak süre 60 gündür.",
+            "Files are processed on your device. Continuing checks free beta access online using a device digest. The shared beta lasts 60 days."));
         const docs = add(dialog,"div");
         docs.className = "documents";
         fileWorksLegal[lang].forEach(([title, paragraphs], index) => {
             const group = section(docs, title);
-            group.open = index === 0;
+            group.open = false;
             for (const paragraph of paragraphs) add(group,"p",paragraph.replace(
                 /\{\{\w+\}\}/g, t("[inceleme bekliyor]", "[pending review]")));
-            if (index === 4 && native) button(group,t("Bağımlılıkları göster","Show dependencies"),async () => {
+            if (index === 0 && native) button(group,t("Bağımlılıkları göster","Show dependencies"),async () => {
                 const text = await call("notices");
                 (group.querySelector("pre") || add(group,"pre")).textContent = text;
             });
@@ -80,21 +83,28 @@ document.addEventListener("DOMContentLoaded", async () => {
             const label = add(dialog,"label");
             const agree = add(label,"input");
             agree.type = "checkbox";
-            label.append(t(" Kullanım koşullarını ve bu sürüme uygulanan beta koşullarını okudum, kabul ediyorum.",
-                " I have read and accept the licence terms and any beta terms that apply to this build."));
-            add(dialog,"small",t("Gizlilik bildirimi bilgilendirme amaçlıdır. Açık rıza istenmiyor.",
-                "The privacy notice is separate. No consent is requested."));
+            agree.id = "terms-agreement";
+            label.append(t(" Kullanım ve beta koşullarını okudum, kabul ediyorum.",
+                " I have read and accept the terms of use and beta terms."));
+            const noticeLabel = add(dialog,"label");
+            const read = add(noticeLabel,"input");
+            read.type = "checkbox";
+            read.id = "privacy-read";
+            noticeLabel.append(t(" KVKK ve gizlilik bildirimini okudum.",
+                " I have read the privacy notice."));
+            add(dialog,"small",t("Bu bildirim için açık rıza istenmiyor.",
+                "Acknowledging the notice does not give consent."));
             add(dialog,"br");
             button(dialog,t("Çıkış","Exit"),() => call("decline"));
             const accept = button(dialog,t("Kabul et ve devam et","Accept and continue"),async () => {
-                if (!agree.checked) return;
+                if (!agree.checked || !read.checked) return;
                 info.record = await call("accept",lang);
                 dialog.close();
                 render();
                 startSync();
             });
             accept.disabled = true;
-            agree.onchange = () => { accept.disabled = !agree.checked; };
+            agree.onchange = read.onchange = () => { accept.disabled = !agree.checked || !read.checked; };
         } else button(dialog,t("Kapat","Close"),() => { dialog.close(); render(); });
         if (!dialog.open) dialog.showModal();
     }

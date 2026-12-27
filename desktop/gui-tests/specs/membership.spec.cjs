@@ -14,7 +14,7 @@ async function open(page, plan="Free", first=false, campaign=0) {
             if (name === "license_status") return plan;
             if (name !== "license_portal") return invoke(name,args);
             window.actions.push(args.action);
-            const receipt = {version:"0.10.4-draft.2",time:1000,locale:"en"};
+            const receipt = {version:"0.10.4-draft.4",time:1000,locale:"en"};
             switch (args.action) {
                 case "info": return {plan,betaEnd,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
                 case "sync":
@@ -46,14 +46,25 @@ test("first use separates notice and agreement, supports Turkish and prevents di
     await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
+    await dialog.locator("select").selectOption("en");
+    await expect(dialog.locator("summary")).toHaveCount(3);
+    await expect(dialog.locator("details[open]")).toHaveCount(0);
+    await dialog.locator("#privacy-read").check();
+    await expect(dialog.getByText("Accept and continue")).toBeDisabled();
     await dialog.locator("select").selectOption("tr");
     const accept = dialog.getByText("Kabul et ve devam et");
     await expect(accept).toBeDisabled();
-    await expect(dialog.locator("input")).toHaveCount(1);
-    await dialog.getByText("KVKK aydınlatması ve gizlilik").click();
+    await expect(dialog.locator("input:checked")).toHaveCount(0);
+    await dialog.locator("summary").filter({hasText:"KVKK"}).click();
     await expect(dialog.getByText(/KVKK m.11/)).toBeVisible();
     expect(await page.evaluate(()=>window.actions)).toEqual(["info"]);
-    await dialog.locator("input").check();
+    await dialog.locator("#terms-agreement").check();
+    await expect(accept).toBeDisabled();
+    await dialog.locator("#privacy-read").check();
+    await expect(accept).toBeEnabled();
+    await dialog.locator("#terms-agreement").uncheck();
+    await expect(accept).toBeDisabled();
+    await dialog.locator("#terms-agreement").check();
     await accept.click();
     await expect(dialog).not.toBeVisible();
     expect(await page.evaluate(()=>window.actions)).toContain("accept");

@@ -19,9 +19,9 @@ if (source.includes("Evaluation draft")) {
     assert.doesNotMatch(result, /draft|taslak|\{\{/i);
     const terms = vm.runInNewContext(result + "\nfileWorksLegal", {}, {timeout:1000});
     for (const locale of ["tr", "en"]) {
-        assert.equal(terms[locale].length, 5);
+        assert.equal(terms[locale].length, 3);
         assert.ok(terms[locale][0][1][0].includes(sample.NAME));
-        assert.ok(terms[locale][3][1].some(s => s.includes(sample[locale.toUpperCase()].trim())));
+        assert.ok(terms[locale][1][1].some(s => s.includes(sample[locale.toUpperCase()].trim())));
     }
     assert.throws(() => render(result, sample), /original review/);
 } else {
