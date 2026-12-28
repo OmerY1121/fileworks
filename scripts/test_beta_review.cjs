@@ -3,7 +3,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const {render} = require("./beta_review.cjs");
 const source = fs.readFileSync("desktop/ui/legal.js", "utf8");
 const published = vm.runInNewContext(source + "\nfileWorksLegal", {}, {timeout:1000});
 for (const [locale, closure] of [["tr", "talebiniz kapandıktan 90 gün sonra"],
@@ -21,31 +20,13 @@ for (const [locale, closure] of [["tr", "talebiniz kapandıktan 90 gün sonra"],
     assert.ok(privacy.some(line => line.includes(closure) && line.includes("GitHub")));
     assert.ok(privacy.some(line => line.includes("Cloudflare D1") && line.includes("7 ")));
 }
-const sample = {
-    TR: "Sadece otomatik test girdisidir. ".repeat(4),
-    EN: "Automated test fixture only. ".repeat(4)
-};
-if (source.includes("Evaluation draft")) {
-    for (const key of Object.keys(sample)) {
-        assert.throws(() => render(source, {...sample, [key]: ""}), /Incomplete/);
+for (const locale of ["tr", "en"]) {
+    assert.equal(published[locale].length, 3);
+    for (const section of [0, 1]) {
+        const line = published[locale][section][1][0];
+        assert.ok(line.includes("fileworks.support@gmail.com") && line.includes("(Türkiye)"));
     }
-    assert.throws(() => render(source, {...sample, TR:"taslak".repeat(20)}), /Incomplete/);
-    assert.throws(() => render(source, {...sample, NAME:"Private", ADDRESS:"Home"}), /new form/);
-    assert.throws(() => render(source, {...sample, CONTROLLER:"Old value"}), /new form/);
-    const result = render(source, sample);
-    assert.doesNotMatch(result, /draft|taslak|\{\{/i);
-    const terms = vm.runInNewContext(result + "\nfileWorksLegal", {}, {timeout:1000});
-    for (const locale of ["tr", "en"]) {
-        assert.equal(terms[locale].length, 3);
-        assert.ok(terms[locale][1][1][0].includes("fileworks.support@gmail.com"));
-        for (const section of [0, 1]) {
-            assert.equal(terms[locale][section][1][0], published[locale][section][1][0]);
-            assert.ok(terms[locale][section][1][0].includes("(Türkiye)"));
-        }
-        assert.ok(terms[locale][1][1].some(s => s.includes(sample[locale.toUpperCase()].trim())));
-    }
-    assert.throws(() => render(result, sample), /original review/);
-} else {
-    require("node:child_process").execFileSync(process.execPath, ["scripts/beta_terms.cjs", "--check"]);
 }
-console.log("Beta legal review checks passed");
+assert.doesNotMatch(source, /draft|taslak|\{\{/i);
+require("node:child_process").execFileSync(process.execPath, ["scripts/beta_terms.cjs", "--check"]);
+console.log("Bilingual beta notice checks passed");

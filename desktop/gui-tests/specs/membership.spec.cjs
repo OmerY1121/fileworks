@@ -14,7 +14,7 @@ async function open(page, plan="Free", first=false, campaign=0) {
             if (name === "license_status") return plan;
             if (name !== "license_portal") return invoke(name,args);
             window.actions.push(args.action);
-            const receipt = {version:"0.10.4-draft.8",time:1000,locale:"en"};
+            const receipt = {version:"0.10.4-beta.54a61c1c57e3",time:1000,locale:"en"};
             switch (args.action) {
                 case "info": return {plan,betaEnd,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
                 case "sync":
@@ -141,7 +141,7 @@ test("beta has no commercial prompts",async ({page})=>{
     await expect(page.locator("#membership")).toContainText("Free beta");
     await expect(page.locator("#membership output")).toHaveText("https://github.com/OmerY1121/fileworks-releases/issues/new/choose");
     await page.locator("#membership select").selectOption("tr");
-    await expect(page.locator("#membership")).toContainText("Bildirimler herkese açık");
+    await expect(page.locator("#membership")).toContainText("GitHub’da öneriler ve hata bildirimleri herkese açıktır.");
     await expect(page.locator("#plan-link")).toBeHidden();
     await expect(page.locator("#membership input")).toHaveCount(0);
 });
