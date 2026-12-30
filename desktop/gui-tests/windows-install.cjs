@@ -15,7 +15,9 @@ assert.equal(process.env.GITHUB_ACTIONS, "true");
 const tmp = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, "FileWorks-"));
 const dist = path.resolve(__dirname, "../../dist");
 const version = fs.readFileSync(path.resolve(__dirname, "../../VERSION"), "utf8").trim();
-const setup = path.join(dist, "FileWorks_" + version + "_x64-setup.exe");
+const signed = process.argv.includes("--signed");
+const setup = signed ? path.resolve(__dirname, "../../candidate/FileWorks-setup.exe")
+    : path.join(dist, "FileWorks_" + version + "_x64-setup.exe");
 const previous = path.join(tmp, "previous.exe");
 const installed = path.join(process.env.LOCALAPPDATA, "FileWorks");
 const app = path.join(installed, "fileworks-desktop.exe");
@@ -43,7 +45,16 @@ function install(file) {
     assert.ok(fs.existsSync(app), "Expected current-user executable");
     assert.ok(fs.existsSync(uninstall), "Missing uninstaller");
     checkExplorer(true);
-    if (file === setup) assert.equal(digest(app), digest(path.join(dist, "fileworks-desktop.exe")));
+    if (file !== setup) return;
+    const original = signed
+        ? path.resolve(__dirname, "../src-tauri/target/x86_64-pc-windows-msvc/release/fileworks-desktop.exe")
+        : path.join(dist, "fileworks-desktop.exe");
+    // Only NSIS's first Tauri bundle marker differs from the standalone build.
+    const expected = fs.readFileSync(original);
+    const offset = expected.indexOf("__TAURI_BUNDLE_TYPE_VAR_UNK");
+    if (offset !== -1) expected.write("__TAURI_BUNDLE_TYPE_VAR_NSS", offset, "ascii");
+    assert.equal(digest(app), createHash("sha256").update(expected).digest("hex"));
+    if (signed) assert.equal(digest(app + ".fw.sig"), digest(original + ".fw.sig"));
 }
 
 async function remove() {
