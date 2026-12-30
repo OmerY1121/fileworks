@@ -45,6 +45,7 @@ The previous successful v0.7.0 CI run does not validate v0.7.1. Core now has opt
 
 ## v0.9.0 signed update preparation
 
+- The Windows desktop workflow sets `FILEWORKS_UPDATE_REPO` to `OmerY1121/fileworks-releases`. Use the same value for local builds that check for official updates.
 - Set the Windows build variable `FILEWORKS_UPDATE_PUBLIC_KEYS` to the comma-separated raw 32-byte Ed25519 public keys encoded as lowercase hex. The desktop CI build uses the stable channel. Local builds can set `FILEWORKS_UPDATE_CHANNEL` to `beta` or `stable`. The update control is disabled when the build has no configured keys. Keep private signing keys outside CI build variables, the application and repository.
 - After validating the exact Windows x64 installer and version, sign the update manifest on a separate signing machine. Provide both files through the approved release distribution. The update signature authenticates FileWorks update metadata and installer content. Windows Authenticode signing is a separate release decision.
 - Rotate keys by distributing a release that trusts the current and next keys. Verify clients with both before switching signing to the next key. Withdraw the old key in a later trusted release after the transition. Validate the removal and wrong-key cases before publication.

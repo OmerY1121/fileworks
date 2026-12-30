@@ -70,6 +70,12 @@ class RustGuardTests(unittest.TestCase):
 
 
 class ReleaseCliTests(unittest.TestCase):
+    def test_desktop_update_source(self):
+        workflow = (ROOT / ".github/workflows/fileworks-desktop.yml").read_text()
+        build = workflow.split("- name: Build Windows application and installer", 1)[1].split("run:", 1)[0]
+        self.assertIn("FILEWORKS_UPDATE_REPO: OmerY1121/fileworks-releases", build)
+        self.assertIn("FILEWORKS_UPDATE_PUBLIC_KEYS: ${{ vars.FILEWORKS_UPDATE_PUBLIC_KEYS }}", build)
+
     def test_cli_smoke_checks_exact_binary(self):
         version = (ROOT / "VERSION").read_text().strip()
         with patch("subprocess.check_output", return_value=f"FileWorks {version}\n"), patch("subprocess.run") as run:
