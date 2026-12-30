@@ -31,6 +31,15 @@ system themes remain available, and reduced-motion settings are respected.
 
 FileWorks supports journaled file operations.
 
+## Try Automation
+
+1. Open **Automation** and choose **Watch a folder for new files**.
+2. Select the folder to watch and a different folder for copies.
+3. Click **Wait for the next file**. Within 60 seconds, add one small test file to the first folder.
+4. Check the name and destination. Click **Review and copy** and confirm the paths in the desktop dialog.
+
+This checks the next new file directly in the selected folder. It skips subfolders and never replaces an existing file. Click **Wait for the next file** again to repeat. For ongoing monitoring, timers or more than one action, choose **Custom rule**. Folder choices last for the current session and are kept out of exported rules.
+
 ## Build
 
 Requires Rust and Cargo.

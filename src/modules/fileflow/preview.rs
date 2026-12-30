@@ -198,7 +198,10 @@ impl StepHandler for PreviewHandler {
         }
         self.check_output_overlap(&self.source)?;
         let preview = match action {
-            Action::Copy { .. } | Action::Move { .. } | Action::Rename { .. } => {
+            Action::CopyOriginal {}
+            | Action::Copy { .. }
+            | Action::Move { .. }
+            | Action::Rename { .. } => {
                 let plan = action.plan_file(&self.source, &self.destination_root)?;
                 let destination = match &plan {
                     FileActionPlan::Copy(plan) => &plan.destination,

@@ -61,6 +61,7 @@ pub enum Condition {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    CopyOriginal {},
     Copy { destination: String },
     Move { destination: String },
     Rename { destination: String },
@@ -133,7 +134,7 @@ impl Workflow {
 
         match &self.trigger {
             Trigger::FileCreated { folder } | Trigger::FileModified { folder } => {
-                relative_path(folder)?;
+                watch_path(folder)?;
             }
             Trigger::UsbConnected { volume_label } => validate_text(volume_label)?,
             Trigger::Interval { seconds: 0 } => {
@@ -184,7 +185,7 @@ impl Workflow {
                 Action::Compare { other } => {
                     relative_path(other)?;
                 }
-                Action::Hash {} => {}
+                Action::Hash {} | Action::CopyOriginal {} => {}
             }
         }
         Ok(())
@@ -246,6 +247,13 @@ impl Action {
             ));
         }
         let destination = match self {
+            Self::CopyOriginal {} => {
+                let name = source
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .ok_or(WorkflowError::Invalid("Expected a file name"))?;
+                destination_root.join(relative_path(name)?)
+            }
             Self::Copy { destination }
             | Self::Move { destination }
             | Self::Rename { destination } => destination_root.join(relative_path(destination)?),
@@ -260,7 +268,7 @@ impl Action {
                 "Workflow rename must stay in the source directory",
             ));
         }
-        if matches!(self, Self::Copy { .. }) {
+        if matches!(self, Self::Copy { .. } | Self::CopyOriginal {}) {
             plan_copy(source, destination)
                 .map(FileActionPlan::Copy)
                 .map_err(WorkflowError::Io)
@@ -294,6 +302,15 @@ fn validate_text(value: &str) -> Result<(), WorkflowError> {
         return Err(WorkflowError::Invalid("Invalid workflow text field"));
     }
     Ok(())
+}
+
+// Only a watch trigger can refer to the selected folder itself.
+fn watch_path(value: &str) -> Result<PathBuf, WorkflowError> {
+    if value == "." {
+        Ok(PathBuf::new())
+    } else {
+        relative_path(value)
+    }
 }
 
 fn relative_path(value: &str) -> Result<PathBuf, WorkflowError> {

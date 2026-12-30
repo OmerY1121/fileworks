@@ -61,3 +61,53 @@
 #fileflow-history {
     overflow-wrap: anywhere;
 }
+
+#fileflow-custom {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+#fileflow-view,
+.fileflow-panel {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.fileflow-pick {
+    display: grid;
+    grid-template-columns: minmax(160px, 13rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+}
+
+.fileflow-pick span,
+#fileflow-summary,
+#fileflow-status,
+#fileflow-inbox {
+    overflow-wrap: anywhere;
+}
+
+#fileflow-hint,
+#fileflow-summary,
+#fileflow-status {
+    font-size: inherit;
+    line-height: 1.45;
+}
+
+#fileflow-status:empty,
+#fileflow-review:empty,
+#fileflow-inbox:empty {
+    display: none;
+}
+
+#fileflow-saved > summary {
+    cursor: pointer;
+    padding-block: 8px;
+}
+
+@media (max-width: 720px) {
+    .fileflow-pick {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+}

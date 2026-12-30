@@ -349,33 +349,53 @@
     <p id="fileflow-license" hidden>Workflow automation requires Pro.</p>
     <fieldset id="fileflow-editor" class="tool-card fileflow-panel">
         <legend>New workflow</legend>
-        <label for="fileflow-name">Workflow name</label>
-        <input id="fileflow-name" maxlength="1024" value="Untitled workflow">
-        <label for="fileflow-trigger">Trigger</label>
-        <select id="fileflow-trigger"></select>
-        <div id="fileflow-trigger-fields" class="fileflow-fields"></div>
-        <div class="fileflow-builder">
-            <section aria-labelledby="fileflow-filters-label">
-                <h2 id="fileflow-filters-label">Conditions</h2>
-                <p>All conditions must be met.</p>
-                <div class="fileflow-controls">
-                    <select id="fileflow-conditions-kind" aria-label="Condition type"></select>
-                    <button type="button" id="fileflow-conditions-add">Add condition</button>
-                </div>
-                <ol id="fileflow-conditions"></ol>
-            </section>
-            <section aria-labelledby="fileflow-actions-label">
-                <h2 id="fileflow-actions-label">Actions</h2>
-                <p>Drag or use the arrows to reorder.</p>
-                <div class="fileflow-controls">
-                    <select id="fileflow-actions-kind" aria-label="Action type"></select>
-                    <button type="button" id="fileflow-actions-add">Add action</button>
-                </div>
-                <ol id="fileflow-actions"></ol>
-            </section>
+        <label for="fileflow-mode">What do you want to do?</label>
+        <select id="fileflow-mode">
+            <option value="watch">Watch a folder for new files</option>
+            <option value="copy">Copy a file</option>
+            <option value="zip">Create a ZIP from a file</option>
+            <option value="hash">Calculate a file checksum</option>
+            <option value="custom">Custom rule</option>
+        </select>
+        <p id="fileflow-hint"></p>
+        <div class="fileflow-pick">
+            <button type="button" id="fileflow-pick-source">Choose source file</button>
+            <span id="fileflow-picked-source"></span>
         </div>
-        <label for="fileflow-source">Preview input relative to the source folder</label>
-        <input id="fileflow-source" maxlength="1024" placeholder="incoming/report.csv">
+        <div id="fileflow-target-row" class="fileflow-pick">
+            <button type="button" id="fileflow-pick-destination">Choose destination folder</button>
+            <span id="fileflow-picked-destination"></span>
+        </div>
+        <div id="fileflow-custom" hidden>
+            <label for="fileflow-name">Workflow name</label>
+            <input id="fileflow-name" maxlength="1024" value="Untitled workflow">
+            <label for="fileflow-trigger">Trigger</label>
+            <select id="fileflow-trigger"></select>
+            <div id="fileflow-trigger-fields" class="fileflow-fields"></div>
+            <div class="fileflow-builder">
+                <section aria-labelledby="fileflow-filters-label">
+                    <h2 id="fileflow-filters-label">Conditions</h2>
+                    <p>All conditions must be met.</p>
+                    <div class="fileflow-controls">
+                        <select id="fileflow-conditions-kind" aria-label="Condition type"></select>
+                        <button type="button" id="fileflow-conditions-add">Add condition</button>
+                    </div>
+                    <ol id="fileflow-conditions"></ol>
+                </section>
+                <section aria-labelledby="fileflow-actions-label">
+                    <h2 id="fileflow-actions-label">Actions</h2>
+                    <p>Drag or use the arrows to reorder.</p>
+                    <div class="fileflow-controls">
+                        <select id="fileflow-actions-kind" aria-label="Action type"></select>
+                        <button type="button" id="fileflow-actions-add">Add action</button>
+                    </div>
+                    <ol id="fileflow-actions"></ol>
+                </section>
+            </div>
+            <label for="fileflow-source">Preview input relative to the source folder</label>
+            <input id="fileflow-source" maxlength="1024" placeholder="incoming/report.csv">
+        </div>
+        <p id="fileflow-summary" hidden></p>
         <div class="fileflow-controls">
             <button type="button" class="primary-button" id="fileflow-preview">Preview workflow</button>
             <button type="button" id="fileflow-wait" hidden>Wait for trigger</button>
@@ -384,24 +404,11 @@
             <label id="fileflow-arm-option" hidden><input type="checkbox" id="fileflow-arm"> Preapprove this input once for the next matching trigger</label>
         </div>
     </fieldset>
-    <fieldset id="fileflow-library" class="tool-card fileflow-panel">
-        <legend>Saved workflows</legend>
-        <label for="fileflow-record">Record ID</label>
-        <input id="fileflow-record" maxlength="64" placeholder="weekly-reports">
-        <label><input id="fileflow-template" type="checkbox"> Store as a template</label>
-        <div class="fileflow-controls">
-            <button type="button" id="fileflow-save">Save new record</button>
-            <button type="button" id="fileflow-load">Load record</button>
-            <button type="button" id="fileflow-export">Export JSON</button>
-        </div>
-        <label for="fileflow-import">Import workflow JSON</label>
-        <input id="fileflow-import" type="file" accept=".json,application/json">
-    </fieldset>
     <p id="fileflow-status" role="status"></p>
     <button type="button" id="fileflow-cancel" hidden>Cancel preview</button>
     <section class="tool-card fileflow-panel">
         <h2>Preview review</h2>
-        <p>Monitor runs up to eight previews in five minutes by default. Continuous monitoring runs while the app is open and shows the last eight results when stopped. USB monitoring requires Windows. Manual previews can queue a copy or run reviewed file actions in order. Each write opens its own confirmation.</p>
+        <p id="fileflow-monitor-help" hidden>Monitor runs up to eight previews in five minutes by default. Continuous monitoring runs while the app is open and shows the last eight results when stopped. USB monitoring requires Windows. Manual previews can queue a copy or run reviewed file actions in order. Each write opens its own confirmation.</p>
         <ol id="fileflow-review"></ol>
         <button type="button" id="fileflow-action" hidden>Review and run action</button>
         <button type="button" id="fileflow-copy" hidden>Review and copy</button>
@@ -412,6 +419,22 @@
             <ul id="fileflow-history"></ul>
         </details>
     </section>
+    <details id="fileflow-saved">
+        <summary>Save, load or import a rule</summary>
+        <fieldset id="fileflow-library" class="tool-card fileflow-panel">
+            <legend>Saved workflows</legend>
+            <label for="fileflow-record">Record ID</label>
+            <input id="fileflow-record" maxlength="64" placeholder="weekly-reports">
+            <label><input id="fileflow-template" type="checkbox"> Store as a template</label>
+            <div class="fileflow-controls">
+                <button type="button" id="fileflow-save">Save new record</button>
+                <button type="button" id="fileflow-load">Load record</button>
+                <button type="button" id="fileflow-export">Export JSON</button>
+            </div>
+            <label for="fileflow-import">Import workflow JSON</label>
+            <input id="fileflow-import" type="file" accept=".json,application/json">
+        </fieldset>
+    </details>
 </section>
 
 <section id="duplicates-view" class="tool-view" hidden>

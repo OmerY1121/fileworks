@@ -4,6 +4,9 @@
 
 In development.
 
+- Choose a file or folder in Automation and reuse the selection for previews. A checksum needs only a file.
+- Watch the selected folder for a new file, then review the copy under its original name. Existing files are left untouched.
+- Start with a copy, ZIP, checksum or folder watch. Custom rule keeps the full editor, conditions and timers.
 - Open a help topic directly from the guide or use the ? button on the current page.
 - Find tools in a compact list with aligned names and descriptions.
 - Read shorter Turkish and English instructions for scan filters, recovery and feedback.

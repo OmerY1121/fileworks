@@ -4,7 +4,7 @@ use fileworks::modules::fileflow::reviewed_action::ReviewedAction;
 use fileworks::{
     core::{directory_move::directory_identity, journal::Journal, storage::ScanCancellation},
     modules::fileflow::{
-        FileActionPlan, Trigger, Workflow,
+        Action, FileActionPlan, Trigger, Workflow,
         engine::RunState,
         inputs::{Event, FolderWatcher, IntervalTimer},
         preview::{Review, StepPreview, preview_workflow},
@@ -169,6 +169,7 @@ pub async fn fileflow_load_definition(
 
 #[derive(Serialize)]
 pub struct Response {
+    source: String,
     skipped: bool,
     steps: Vec<Step>,
     copy_review: bool,
@@ -185,20 +186,174 @@ struct Step {
     detail: Option<String>,
 }
 
-fn pick_root(app: &tauri::AppHandle, title: &str, job: &Job) -> Result<PathBuf, String> {
+struct Selection {
+    id: u64,
+    root: PathBuf,
+    identity: fileworks::core::identity::FileIdentity,
+    file: Option<String>,
+}
+
+#[derive(Default)]
+struct Selections {
+    last: u64,
+    source: Option<Selection>,
+    destination: Option<Selection>,
+}
+
+static SELECTIONS: Mutex<Selections> = Mutex::new(Selections {
+    last: 0,
+    source: None,
+    destination: None,
+});
+
+#[derive(Serialize)]
+pub struct Picked {
+    id: u64,
+    path: String,
+    file: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Folders {
+    source: u64,
+    destination: Option<u64>,
+}
+
+impl Selections {
+    fn remember(&mut self, path: &Path, role: &str, app_root: &Path) -> Result<Picked, String> {
+        let display = path.to_str().ok_or("Invalid workflow path")?.to_owned();
+        let (root, file) = if role == "file" {
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or("Invalid workflow path")?;
+            (
+                path.parent().ok_or("Missing workflow source root")?,
+                Some(name.to_owned()),
+            )
+        } else {
+            (path, None)
+        };
+        crate::protected_data::protect(app_root, root).map_err(|e| e.to_string())?;
+        let identity = directory_identity(root).map_err(|e| e.to_string())?;
+        self.last = self
+            .last
+            .checked_add(1)
+            .ok_or("Workflow session unavailable")?;
+        let selection = Selection {
+            id: self.last,
+            root: root.to_owned(),
+            identity,
+            file: file.clone(),
+        };
+        if role == "destination" {
+            self.destination = Some(selection);
+        } else {
+            self.source = Some(selection);
+        }
+        Ok(Picked {
+            id: self.last,
+            path: display,
+            file,
+        })
+    }
+
+    fn resolve(
+        &self,
+        ids: &Folders,
+        workflow: &Workflow,
+        input: &str,
+        app_root: &Path,
+    ) -> Result<(PathBuf, PathBuf), String> {
+        let changed = "Workflow monitor folder changed. Select the folders again.";
+        let check = |slot: &Option<Selection>, id| -> Result<PathBuf, String> {
+            let picked = slot.as_ref().filter(|s| s.id == id).ok_or(changed)?;
+            crate::protected_data::protect(app_root, &picked.root).map_err(|e| e.to_string())?;
+            if directory_identity(&picked.root).map_err(|e| e.to_string())? != picked.identity {
+                return Err(changed.into());
+            }
+            Ok(picked.root.clone())
+        };
+        let source = check(&self.source, ids.source)?;
+        if let Some(file) = self.source.as_ref().and_then(|s| s.file.as_deref())
+            && (file != input || !matches!(workflow.trigger, Trigger::Manual {}))
+        {
+            return Err("Choose the source file again.".into());
+        }
+        let destination = if workflow
+            .actions
+            .iter()
+            .all(|a| matches!(a, Action::Hash {}))
+        {
+            source.clone()
+        } else {
+            check(
+                &self.destination,
+                ids.destination.ok_or("Choose a destination folder.")?,
+            )?
+        };
+        Ok((source, destination))
+    }
+}
+
+#[tauri::command]
+pub async fn fileflow_pick(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    role: String,
+) -> Result<Option<Picked>, String> {
+    authorize(&window)?;
+    fileworks::license::Feature::FileFlow.require()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog = app.dialog().file();
+        let path = match role.as_str() {
+            "file" => dialog
+                .set_title(crate::localize(
+                    "Choose source file",
+                    "Kaynak dosyayı seçin",
+                ))
+                .blocking_pick_file(),
+            "source" => dialog
+                .set_title(crate::localize(
+                    "Choose source folder",
+                    "Kaynak klasörü seçin",
+                ))
+                .blocking_pick_folder(),
+            "destination" => dialog
+                .set_title(crate::localize(
+                    "Choose destination folder",
+                    "Hedef klasörü seçin",
+                ))
+                .blocking_pick_folder(),
+            _ => return Err("Unknown workflow selection".to_owned()),
+        };
+        let Some(path) = path else { return Ok(None) };
+        let path = path.into_path().map_err(|e| e.to_string())?;
+        let selected = SELECTIONS
+            .lock()
+            .map_err(|_| "Workflow session unavailable")?
+            .remember(&path, &role, &data_root(&app)?)?;
+        Ok(Some(selected))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn selected_roots(
+    app: &tauri::AppHandle,
+    ids: &Folders,
+    workflow: &Workflow,
+    input: &str,
+    job: &Job,
+) -> Result<(PathBuf, PathBuf), String> {
     if job.0.is_cancelled() {
         return Err("Workflow preview cancelled".into());
     }
-    let root = app
-        .dialog()
-        .file()
-        .set_title(title)
-        .blocking_pick_folder()
-        .ok_or("Folder selection cancelled for this workflow")?
-        .into_path()
-        .map_err(|error| error.to_string())?;
-    crate::protected_data::protect(&data_root(app)?, &root).map_err(|error| error.to_string())?;
-    Ok(root)
+    SELECTIONS
+        .lock()
+        .map_err(|_| "Workflow session unavailable")?
+        .resolve(ids, workflow, input, &data_root(app)?)
 }
 
 enum Observer {
@@ -297,13 +452,14 @@ fn wait_for_source(
 #[tauri::command]
 pub async fn fileflow_preview(
     window: tauri::WebviewWindow,
-    app: tauri::AppHandle,
+    folders: Folders,
     id: u64,
     document: String,
     source: String,
     wait_for_trigger: Option<bool>,
 ) -> Result<Response, String> {
     authorize(&window)?;
+    let app = window.app_handle().clone();
     fileworks::license::Feature::FileFlow.require()?;
     let workflow = Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
     if source.len() > 1024 {
@@ -311,10 +467,11 @@ pub async fn fileflow_preview(
     }
     let job = Job::begin(id)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let source_root = pick_root(&app, crate::localize("Select workflow source folder", "İş akışı için kaynak klasörü seçin"), &job)?;
-        let destination_root = pick_root(&app, crate::localize("Select workflow destination folder", "İş akışı için hedef klasörü seçin"), &job)?;
+        let (source_root, destination_root) = selected_roots(&app, &folders, &workflow, &source, &job)?;
         let source = if wait_for_trigger.unwrap_or(false) {
-            wait_for_source(&workflow, &source_root, source, &job.0)?
+            let detected = wait_for_source(&workflow, &source_root, source, &job.0)?;
+            selected_roots(&app, &folders, &workflow, &detected, &job)?;
+            detected
         } else {
             source
         };
@@ -356,7 +513,7 @@ pub async fn fileflow_preview(
                 }
             })
             .collect();
-        let copy_review = !wait_for_trigger.unwrap_or(false)
+        let copy_review = (!wait_for_trigger.unwrap_or(false) || single_new_file_copy(&workflow))
             && matches!(preview.steps.as_slice(),
                 [StepPreview::File(FileActionPlan::Copy(plan))]
                     if plan.bytes <= MAX_APPROVED_COPY_BYTES);
@@ -383,6 +540,7 @@ pub async fn fileflow_preview(
             }
         }
         Ok(Response {
+            source,
             action_review,
             validation_required,
             skipped,
@@ -392,6 +550,12 @@ pub async fn fileflow_preview(
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+fn single_new_file_copy(rule: &Workflow) -> bool {
+    matches!(&rule.trigger, Trigger::FileCreated { folder } if folder == ".")
+        && rule.conditions.is_empty()
+        && matches!(rule.actions.as_slice(), [Action::CopyOriginal {}])
 }
 
 fn action_context(cancel: &ScanCancellation) -> Result<CompareContext, String> {
@@ -595,7 +759,7 @@ fn take_triggered_actions<T>(
 #[tauri::command]
 pub async fn fileflow_monitor(
     window: tauri::WebviewWindow,
-    app: tauri::AppHandle,
+    folders: Folders,
     id: u64,
     document: String,
     source: String,
@@ -603,6 +767,7 @@ pub async fn fileflow_monitor(
     run_reviewed: Option<bool>,
 ) -> Result<Vec<MonitorEntry>, String> {
     authorize(&window)?;
+    let app = window.app_handle().clone();
     fileworks::license::Feature::FileFlow.require()?;
     let workflow = Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
     if source.len() > 1024 {
@@ -612,8 +777,7 @@ pub async fn fileflow_monitor(
     tauri::async_runtime::spawn_blocking(move || {
         const LIMIT: Duration = Duration::from_secs(300);
         const MAX_EVENTS: usize = 8;
-        let source_root = pick_root(&app, crate::localize("Select the folder to monitor", "İzlenecek klasörü seçin"), &job)?;
-        let destination_root = pick_root(&app, crate::localize("Select the destination folder for monitored files", "İzlenen dosyalar için hedef klasörü seçin"), &job)?;
+        let (source_root, destination_root) = selected_roots(&app, &folders, &workflow, &source, &job)?;
         let source_id = directory_identity(&source_root).map_err(|error| error.to_string())?;
         let destination_id =
             directory_identity(&destination_root).map_err(|error| error.to_string())?;
@@ -765,6 +929,61 @@ pub fn fileflow_cancel_preview(window: tauri::WebviewWindow, id: u64) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selections_are_scoped_to_the_picked_file_and_current_folders() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("protected");
+        let root = temp.path().join("source");
+        let dest = temp.path().join("dest");
+        for dir in [&data, &root, &dest] {
+            std::fs::create_dir(dir).unwrap();
+        }
+        let file = root.join("test.txt");
+        std::fs::write(&file, "input").unwrap();
+        let mut picks = Selections::default();
+        assert!(picks.remember(&data, "source", &data).is_err());
+        let src = picks.remember(&file, "file", &data).unwrap();
+        let mut ids = Folders {
+            source: src.id,
+            destination: None,
+        };
+        let mut rule = workflow(Trigger::Manual {});
+        assert!(picks.resolve(&ids, &rule, "other.txt", &data).is_err());
+        assert_eq!(
+            picks.resolve(&ids, &rule, "test.txt", &data).unwrap(),
+            (root.clone(), root.clone())
+        );
+        rule.actions = vec![Action::CopyOriginal {}];
+        assert!(picks.resolve(&ids, &rule, "test.txt", &data).is_err());
+        ids.destination = Some(picks.remember(&dest, "destination", &data).unwrap().id);
+        assert_eq!(
+            picks.resolve(&ids, &rule, "test.txt", &data).unwrap().1,
+            dest
+        );
+        rule.trigger = Trigger::FileCreated { folder: ".".into() };
+        assert!(picks.resolve(&ids, &rule, "test.txt", &data).is_err());
+        let new = picks.remember(&root, "source", &data).unwrap();
+        assert!(picks.resolve(&ids, &rule, "", &data).is_err());
+        ids.source = new.id;
+        assert!(picks.resolve(&ids, &rule, "", &data).is_ok());
+        std::fs::rename(&dest, temp.path().join("previous")).unwrap();
+        std::fs::create_dir(&dest).unwrap();
+        assert!(picks.resolve(&ids, &rule, "", &data).is_err());
+    }
+
+    #[test]
+    fn only_the_new_file_preset_offers_copy_review_after_waiting() {
+        let mut rule = workflow(Trigger::FileCreated { folder: ".".into() });
+        assert!(!single_new_file_copy(&rule));
+        rule.actions = vec![Action::CopyOriginal {}];
+        assert!(single_new_file_copy(&rule));
+        rule.trigger = Trigger::FileModified { folder: ".".into() };
+        assert!(!single_new_file_copy(&rule));
+        rule.trigger = Trigger::FileCreated { folder: ".".into() };
+        rule.actions.push(Action::Hash {});
+        assert!(!single_new_file_copy(&rule));
+    }
 
     fn workflow(trigger: Trigger) -> Workflow {
         Workflow {

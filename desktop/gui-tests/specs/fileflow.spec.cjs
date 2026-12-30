@@ -3,7 +3,7 @@
 const { test, expect } = require("../fixtures.cjs");
 const { installWorkspaceMock } = require("../workspace-mock.cjs");
 
-async function open(page) {
+async function open(page, custom = true) {
     await installWorkspaceMock(page);
     await page.goto("/");
     await page.evaluate(() => {
@@ -12,9 +12,16 @@ async function open(page) {
         const definitions = new Map();
         const calls = [];
         let rejectPreview;
-        window.fileflowMock = { calls, hold: false, copyReview: false };
+        window.fileflowMock = { calls, picks: [], hold: false, copyReview: false };
         core.invoke = async (command, args) => {
             if (!command.startsWith("fileflow_")) return original(command, args);
+            if (command === "fileflow_pick") {
+                const mock = window.fileflowMock;
+                mock.picks.push(args.role);
+                if (mock.cancelPick) return null;
+                const path = {file: "C:\\Gelen\\örnek.pdf", source: "C:\\Gelen", destination: "D:\\Yedek"};
+                return {id:mock.picks.length, path:path[args.role], file:args.role === "file" ? "örnek.pdf" : null};
+            }
             calls.push({ command, args });
             if (command === "fileflow_validate_definition") {
                 if (args.document.includes('"unexpected":')) throw new Error("Invalid workflow document.");
@@ -27,7 +34,7 @@ async function open(page) {
                 if (window.fileflowMock.hold) {
                     return new Promise((resolve, reject) => { rejectPreview = reject; });
                 }
-                return { skipped: false, validation_required: window.fileflowMock.validation, action_review: window.fileflowMock.actionReview, copy_review: window.fileflowMock.copyReview, steps: JSON.parse(args.document).workflow.actions.map(action => ({
+                return { source: args.waitForTrigger ? "yeni.pdf" : args.source, skipped: false, validation_required: window.fileflowMock.validation, action_review: window.fileflowMock.actionReview, copy_review: window.fileflowMock.copyReview, steps: JSON.parse(args.document).workflow.actions.map(action => ({
                     review: action.kind === "hash" ? "read_only" : "new_output",
                     destination_payload_bytes: action.kind === "hash" ? 0 : 4,
                     detail: action.kind === "hash" ? "BLAKE3 sample" : null
@@ -49,7 +56,13 @@ async function open(page) {
         };
     });
     await page.getByRole("button", { name: "Automation", exact: true }).click();
-    return page.getByRole("region", { name: "Automation" });
+    const view = page.getByRole("region", { name: "Automation" });
+    if (custom) {
+        await view.locator("#fileflow-mode").selectOption("custom");
+        await view.locator("#fileflow-pick-source").click();
+        await view.locator("#fileflow-pick-destination").click();
+    }
+    return view;
 }
 
 async function addAction(view, kind) {
@@ -92,6 +105,7 @@ test("builds typed blocks and sends reordered actions to a read-only preview", a
 
 test("imports inert text, saves and restores a template, and rejects invalid imports", async ({ page }) => {
     const view = await open(page);
+    await view.locator("#fileflow-saved > summary").click();
     const uploaded = { version: 1, workflow: {
         name: "<img src=x onerror=alert(1)>", trigger: { kind: "manual" }, conditions: [], actions: [{ kind: "hash" }]
     } };
@@ -241,4 +255,85 @@ test("Windows preview-only actions explain why approval is unavailable",async({p
     await view.getByRole("button",{name:"Preview workflow"}).click();
     await expect(view.getByRole("status")).toContainText("Windows validation build");
     await expect(view.getByRole("button",{name:"Review and run action"})).toBeHidden();
+});
+
+test("new files use the selected folder itself and require a separate review", async ({page}) => {
+    const view = await open(page, false);
+    await expect(view.locator("#fileflow-custom")).toBeHidden();
+    const wait = view.getByRole("button",{name:"Wait for the next file"});
+    await wait.click();
+    await expect(view.getByRole("status")).toHaveText("Choose a source folder.");
+    expect(await page.evaluate(() => window.fileflowMock.picks)).toEqual([]);
+    await view.getByRole("button",{name:"Choose source folder"}).click();
+    await expect(view.locator("#fileflow-picked-source")).toHaveText("C:\\Gelen");
+    await wait.click();
+    await expect(view.getByRole("status")).toHaveText("Choose a destination folder.");
+    expect(await page.evaluate(() => window.fileflowMock.picks)).toEqual(["source"]);
+    await view.getByRole("button",{name:"Choose destination folder"}).click();
+    await page.evaluate(() => { window.fileflowMock.copyReview=true; });
+    await wait.click();
+    await expect(view.locator("#fileflow-review")).toContainText("yeni.pdf");
+    await expect(view.locator("#fileflow-copy")).toBeVisible();
+    const {picks,calls} = await page.evaluate(() => window.fileflowMock);
+    expect(picks).toEqual(["source","destination"]);
+    expect(calls.map(c=>c.command)).toEqual(["fileflow_preview"]);
+    expect(calls[0].args).toMatchObject({waitForTrigger:true,source:"",folders:{source:1,destination:2}});
+    expect(JSON.parse(calls[0].args.document).workflow).toMatchObject({
+        trigger:{kind:"file_created",folder:"."},actions:[{kind:"copy_original"}]
+    });
+    await view.locator("#fileflow-pick-destination").click();
+    await expect(view.locator("#fileflow-copy")).toBeHidden();
+    await expect(view.locator("#fileflow-review li")).toHaveCount(0);
+});
+
+test("quick copy keeps the file name, respects cancellation and never reopens the pickers", async ({page}) => {
+    const view = await open(page, false);
+    await view.locator("#fileflow-mode").selectOption("copy");
+    await view.locator("#fileflow-pick-source").click();
+    await view.locator("#fileflow-pick-destination").click();
+    await expect(view.locator("#fileflow-summary")).toContainText("D:\\Yedek\\örnek.pdf");
+    await page.evaluate(() => { window.fileflowMock.cancelPick=true; window.fileflowMock.copyReview=true; });
+    await view.locator("#fileflow-pick-destination").click();
+    await view.locator("#fileflow-preview").click();
+    await view.locator("#fileflow-preview").click();
+    const {picks,calls} = await page.evaluate(() => window.fileflowMock);
+    expect(picks).toEqual(["file","destination","destination"]);
+    expect(calls.map(c=>c.command)).toEqual(["fileflow_preview","fileflow_preview"]);
+    expect(calls[1].args).toMatchObject({source:"örnek.pdf",folders:{source:1,destination:2}});
+    expect(calls[1].args.document).not.toContain("Gelen");
+    expect(calls[1].args.document).not.toContain("Yedek");
+    await expect(view.locator("#fileflow-copy")).toBeVisible();
+    await view.locator("#fileflow-mode").selectOption("zip");
+    await expect(view.locator("#fileflow-copy")).toBeHidden();
+    await expect(view.locator("#fileflow-summary")).toContainText("D:\\Yedek\\örnek.pdf.zip");
+    await view.locator("#fileflow-preview").click();
+    const zip = await page.evaluate(() => window.fileflowMock.calls.at(-1).args);
+    expect(JSON.parse(zip.document).workflow.actions).toEqual([{kind:"zip",destination:"örnek.pdf.zip"}]);
+});
+
+test("checksum needs only one file and switching to a watch never grants access to its parent", async ({page}) => {
+    const view = await open(page, false);
+    await view.locator("#fileflow-mode").selectOption("hash");
+    await expect(view.locator("#fileflow-pick-destination")).toBeHidden();
+    await view.locator("#fileflow-pick-source").click();
+    await view.locator("#fileflow-preview").click();
+    await expect(view.locator("#fileflow-review")).toContainText("BLAKE3 sample");
+    const {picks,calls} = await page.evaluate(() => window.fileflowMock);
+    expect(picks).toEqual(["file"]);
+    expect(calls[0].args.folders).toEqual({source:1,destination:null});
+    await view.locator("#fileflow-mode").selectOption("watch");
+    await expect(view.locator("#fileflow-picked-source")).toHaveText("Not selected");
+});
+
+test("Turkish quick setup fits a narrow window", async ({page}) => {
+    await page.setViewportSize({width:820,height:700});
+    await page.addInitScript(() => localStorage.setItem("fileworks.legal.locale","tr"));
+    await installWorkspaceMock(page);
+    await page.goto("/");
+    await page.locator('#navigation [data-page="fileflow"]').click();
+    const view = page.locator("#fileflow-view");
+    await expect(view.locator("#fileflow-wait")).toHaveText("Yeni dosya bekle");
+    await expect(view.locator("#fileflow-pick-source")).toHaveText("Kaynak klasörü seç");
+    await expect(view.locator("#fileflow-pick-destination")).toHaveText("Hedef klasör seç");
+    expect(await view.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });

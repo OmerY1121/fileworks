@@ -186,3 +186,25 @@ fn real_file_metadata_drives_combined_filter_steps() {
     assert_eq!(run.state(), RunState::Completed);
     assert_eq!(filter.1, 1);
 }
+
+#[test]
+fn watching_the_selected_folder_only_matches_direct_children() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path();
+    fs::create_dir(root.join("nested")).unwrap();
+    let mut watcher = FolderWatcher::new(root, ".", NonZeroUsize::new(12).unwrap()).unwrap();
+    let model = workflow(Trigger::FileCreated { folder: ".".into() });
+    model.validate().unwrap();
+    fs::write(root.join("nested/ignored.txt"), "ignore").unwrap();
+    fs::write(root.join("örnek.txt"), "data").unwrap();
+    let events = watcher.poll().unwrap();
+    assert_eq!(events, [Event::Created("örnek.txt".into())]);
+    assert!(model.graph_for_event(&events[0]).unwrap().is_some());
+    assert!(
+        model
+            .graph_for_event(&Event::Created("nested/ignored.txt".into()))
+            .unwrap()
+            .is_none()
+    );
+    assert!(FolderWatcher::new(root, "..", NonZeroUsize::MIN).is_err());
+}

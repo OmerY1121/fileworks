@@ -37,7 +37,7 @@ impl Workflow {
             (Trigger::FileCreated { folder }, Event::Created(path))
             | (Trigger::FileModified { folder }, Event::Modified(path)) => {
                 let path = portable_path(path)?;
-                path.parent() == Some(relative_path(folder)?.as_path())
+                path.parent() == Some(super::watch_path(folder)?.as_path())
             }
             (
                 Trigger::UsbConnected { volume_label },
@@ -139,7 +139,7 @@ impl FolderWatcher {
         folder: &str,
         entry_limit: NonZeroUsize,
     ) -> Result<Self, WorkflowError> {
-        let folder = relative_path(folder)?;
+        let folder = super::watch_path(folder)?;
         if entry_limit.get() > 4096 {
             return Err(WorkflowError::LimitExceeded(
                 "Workflow watch limit exceeds 4096 entries",

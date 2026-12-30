@@ -19,6 +19,7 @@
             modified_after: [fwText("Modified after"), ["unix_seconds", fwText("Unix timestamp in seconds"), 0]]
         },
         actions: {
+            copy_original: [fwText("Copy with original name")],
             copy: [fwText("Copy"), ["destination", fwText("Relative destination")]],
             move: [fwText("Move"), ["destination", fwText("Relative destination")]],
             rename: [fwText("Rename"), ["destination", fwText("Relative destination")]],
@@ -36,8 +37,97 @@
     let actionReviewId;
     let lastId = 0;
 
+    const mode = () => get("mode").value;
+    const picks = {source: null, destination: null};
+    const needsFile = () => !["custom", "watch"].includes(mode());
+    let reviewedSource;
+
+    function rule() {
+        if (mode() === "custom") return draft;
+        const file = picks.source?.file;
+        const actions = {
+            copy: {kind: "copy_original"},
+            watch: {kind: "copy_original"},
+            zip: {kind: "zip", destination: file ? file + ".zip" : ""},
+            hash: {kind: "hash"}
+        };
+        return {
+            name: get("mode").selectedOptions[0].textContent,
+            trigger: mode() === "watch" ? {kind:"file_created", folder:"."} : {kind:"manual"},
+            conditions: [], actions: [actions[mode()]]
+        };
+    }
+    function needsTarget() {
+        const actions = rule().actions;
+        return !actions.length || actions.some(action => action.kind !== "hash");
+    }
+    function updatePicks() {
+        get("pick-source").textContent = needsFile() ? fwText("Choose source file") : fwText("Choose source folder");
+        get("picked-source").textContent = picks.source?.path ?? fwText("Not selected");
+        get("picked-destination").textContent = picks.destination?.path ?? fwText("Not selected");
+        get("target-row").hidden = !needsTarget();
+        const summary = get("summary");
+        summary.hidden = !picks.source || !needsTarget() || !picks.destination || mode() === "custom";
+        summary.textContent = "";
+        if (!summary.hidden) {
+            const path = picks.destination.path;
+            if (mode() === "watch") {
+                summary.textContent = fwText("After you start, add a file to the source folder within 60 seconds.");
+                return;
+            }
+            const name = mode() === "zip" ? rule().actions[0].destination : picks.source.file;
+            const output = path.replace(/[\\/]$/, "") + (path.includes("\\") ? "\\" : "/") + name;
+            summary.textContent = mode() === "zip" ? fwText("Archive location • {}", output) : fwText("Copy to {}", output);
+        }
+    }
+    function updateMode() {
+        const custom = mode() === "custom";
+        const watch = mode() === "watch";
+        if (picks.source && Boolean(picks.source.file) !== needsFile()) picks.source = null;
+        get("custom").hidden = !custom;
+        get("hint").textContent = {
+            copy: fwText("Choose a file and a folder. The copy keeps its name. Existing files are never replaced."),
+            watch: fwText("Choose the folder to watch and the folder for copies. Only new files are checked. You approve each copy."),
+            hash: fwText("Choose a file to see its BLAKE3 checksum."),
+            zip: fwText("Choose a file and the folder for its ZIP archive."),
+            custom: fwText("Choose the folders, then enter names relative to them. Use a single dot to watch the selected folder itself.")
+        }[mode()];
+        get("preview").hidden = watch;
+        get("preview").textContent = custom ? fwText("Preview workflow")
+            : mode() === "hash" ? fwText("Calculate checksum") : fwText("Preview");
+        get("wait").textContent = watch ? fwText("Wait for the next file") : fwText("Wait for trigger");
+        get("wait").classList.toggle("primary-button", watch);
+        get("continuous").checked = false;
+        updateTriggerControls();
+        updatePicks();
+        clearReview();
+        message("");
+    }
+    function folderIds() {
+        if (!picks.source) throw new Error(needsFile() ? fwText("Choose a source file.") : fwText("Choose a source folder."));
+        if (needsTarget() && !picks.destination) throw new Error(fwText("Choose a destination folder."));
+        return {source: picks.source.id, destination: needsTarget() ? picks.destination.id : null};
+    }
+    get("mode").addEventListener("change", updateMode);
+    for (const slot of ["source", "destination"]) {
+        get("pick-" + slot).addEventListener("click", () => {
+            const previous = get("status").textContent;
+            const role = slot === "source" && needsFile() ? "file" : slot;
+            return task(async () => {
+                const picked = await invoke("fileflow_pick", {role});
+                if (!picked) { message(previous); return; }
+                picks[slot] = picked;
+                get("arm").checked = false;
+                clearReview();
+                updatePicks();
+                message("");
+            }, "");
+        });
+    }
+
     const message = text => { get("status").textContent = text; };
     function clearReview() {
+        if (!busy) message("");
         get("review").replaceChildren();
         get("queue-copy").hidden = get("copy").hidden = true;
         copyReviewId = undefined;
@@ -49,7 +139,7 @@
         if (!core) throw new Error(fwText("Open the FileWorks desktop app for this action."));
         return core.invoke(command, args);
     }
-    function errorText(error) { return error instanceof Error ? error.message : fwText(String(error)); }
+    function errorText(error) { return fwText(error instanceof Error ? error.message : String(error)); }
     function element(tag, text) {
         const node = document.createElement(tag);
         if (text !== undefined) node.textContent = text;
@@ -84,6 +174,7 @@
             const input = element("input");
             input.value = block[key];
             input.required = true;
+            if (key === "folder") input.placeholder = ".";
             if (min !== undefined) {
                 input.type = "number";
                 input.min = min;
@@ -112,6 +203,7 @@
         }
     }
     function renderList(group) {
+        if (group === "actions") updatePicks();
         const list = get(group);
         list.replaceChildren();
         draft[group].forEach((block, index) => {
@@ -170,10 +262,11 @@
         clearReview();
     }
     function updateTriggerControls() {
-        const manual = draft.trigger.kind === "manual";
-        get("wait").hidden = manual;
-        get("monitor").hidden = manual;
-        get("continuous-option").hidden = get("arm-option").hidden = manual;
+        const monitor = mode() === "custom" && draft.trigger.kind !== "manual";
+        get("wait").hidden = !monitor && mode() !== "watch";
+        get("monitor").hidden = get("monitor-help").hidden = !monitor;
+        get("continuous-option").hidden = get("arm-option").hidden = !monitor;
+        get("arm").checked = false;
     }
     function shape(object, keys) {
         if (!object || typeof object !== "object" || Array.isArray(object)
@@ -218,8 +311,8 @@
         }
         return workflow;
     }
-    function encode() {
-        const document = { version: 1, workflow: draft };
+    function encode(workflow = rule()) {
+        const document = { version: 1, workflow };
         validate(document);
         const json = JSON.stringify(document);
         if (new TextEncoder().encode(json).length > limit) throw new Error(fwText("Workflow is too large."));
@@ -228,7 +321,11 @@
     function load(json) {
         if (new TextEncoder().encode(json).length > limit) throw new Error(fwText("Workflow is too large."));
         draft = validate(JSON.parse(json));
+        get("mode").value = "custom";
+        picks.source = picks.destination = null;
+        get("source").value = "";
         render();
+        updateMode();
     }
     async function task(work, start) {
         if (busy) return;
@@ -241,7 +338,7 @@
             message(errorText(error));
         } finally {
             busy = false;
-            get("editor").disabled = get("library").disabled = false;
+            get("editor").disabled = get("library").disabled = !get("license").hidden;
         }
     }
     function recordArgs() {
@@ -258,6 +355,7 @@
     initializeOptions(get("trigger"), "trigger");
     get("trigger").addEventListener("change", () => {
         draft.trigger = newBlock("trigger", get("trigger").value);
+        if ("folder" in draft.trigger) draft.trigger.folder = ".";
         renderFields("trigger", draft.trigger, get("trigger-fields"));
         updateTriggerControls();
         clearReview();
@@ -307,27 +405,34 @@
     function preview(waitForTrigger) {
         return task(async () => {
             clearReview();
-            const document = encode();
-            const source = get("source").value;
-            if (!waitForTrigger || ["interval", "usb_connected"].includes(draft.trigger.kind)) text(source);
+            const folders = folderIds();
+            const workflow = rule();
+            const document = encode(workflow);
+            const source = needsFile() ? picks.source.file : mode() === "watch" ? "" : get("source").value;
+            if (!waitForTrigger || ["interval", "usb_connected"].includes(workflow.trigger.kind)) text(source);
             lastId = Math.max(lastId + 1, Date.now());
             const request = { id: lastId, cancelled: false };
             activePreview = request;
             get("cancel").hidden = false;
             try {
-                const args = { id: request.id, document, source };
+                const args = { id: request.id, document, source, folders };
                 if (waitForTrigger) args.waitForTrigger = true;
                 const result = await invoke("fileflow_preview", args);
                 if (request.cancelled) return;
+                reviewedSource = result.source || source;
+                if (waitForTrigger && result.source) {
+                    get("review").append(element("li", result.source));
+                }
                 if (result.copy_review === true) {
                     copyReviewId = request.id;
                     get("queue-copy").textContent=fwText("Queue copy for approval");
-                    get("queue-copy").hidden = get("copy").hidden = false;
+                    get("queue-copy").hidden = mode() !== "custom";
+                    get("copy").hidden = false;
                 }
                 if (result.action_review) {
                     actionReviewId = request.id;
                     get("queue-copy").textContent=fwText("Queue actions for approval");
-                    get("queue-copy").hidden=false;
+                    get("queue-copy").hidden = mode() !== "custom";
                     get("action").hidden = false;
                     get("review").append(element("li", result.action_review));
                 }
@@ -338,18 +443,25 @@
                     sync_review: fwText("Sync review")
                 };
                 result.steps.forEach((step, index) => {
-                    const label = specs("actions", draft.actions[index].kind)[0];
+                    const label = specs("actions", workflow.actions[index].kind)[0];
+                    if (mode() !== "custom") {
+                        const detail = step.detail || (step.destination_payload_bytes
+                            ? fwText("{} bytes", step.destination_payload_bytes) : label);
+                        get("review").append(element("li", detail));
+                        return;
+                    }
                     const counts = step.review === "sync_review"
                         ? fwText(", {} replacements, {} conflicts", (step.replacements), (step.conflicts)) : "";
                     get("review").append(element("li",
                         fwText("{} — {}, {} payload bytes{}", (label), (reviewLabels[step.review]), (step.destination_payload_bytes), (counts))
                         + (step.detail ? ` · ${step.detail}` : "")));
                 });
-                const status = result.validation_required
-                    ? fwText("Preview only. Changing existing files requires the Windows validation build.")
-                    : result.skipped ? fwText("Conditions did not match.") : fwText("Preview ready for review. No files changed.");
+                let status = fwText("Preview ready for review. No files changed.");
+                if (result.validation_required) status = fwText("Preview only. Changing existing files requires the Windows validation build.");
+                else if (result.skipped) status = fwText("Conditions did not match.");
+                else if (mode() === "watch" && !result.copy_review) status = fwText("This file could only be previewed. Nothing was copied.");
                 message(status);
-                history(`${draft.name} · ${status}`);
+                history(`${workflow.name} · ${status}`);
             } catch (error) {
                 if (!request.cancelled) throw error;
             } finally {
@@ -357,13 +469,14 @@
                 get("cancel").hidden = true;
             }
         }, waitForTrigger
-            ? fwText("Choose the folders to start observing the trigger.")
-            : fwText("Choose source and destination folders in the desktop dialogs."));
+            ? fwText("Waiting up to 60 seconds for a matching event…")
+            : fwText("Checking the file…"));
     }
     get("preview").addEventListener("click", () => preview(false));
     get("wait").addEventListener("click", () => preview(true));
     get("monitor").addEventListener("click", () => task(async () => {
         clearReview();
+        const folders = folderIds();
         const document = encode();
         const source = get("source").value;
         if (["interval", "usb_connected"].includes(draft.trigger.kind)) text(source);
@@ -373,9 +486,13 @@
         get("cancel").hidden = false;
         get("cancel").textContent = fwText("Stop monitoring");
         try {
-            const args = { id: request.id, document, source };
+            const args = { id: request.id, document, source, folders };
             if (get("continuous").checked) args.continuous = true;
-            if (get("arm").checked) { text(source); args.runReviewed = true; }
+            if (get("arm").checked) {
+                text(source);
+                args.runReviewed = true;
+                get("arm").checked = false;
+            }
             const entries = await invoke("fileflow_monitor", args);
             for (const entry of entries) {
                 const row = `${entry.source} · ${fwText.status(entry.outcome)}`;
@@ -388,7 +505,7 @@
             get("cancel").hidden = true;
             get("cancel").textContent = fwText("Cancel preview");
         }
-    }, fwText("Choose folders to start monitoring.")));
+    }, fwText("Monitoring for changes…")));
     function confirmAction(id, row) {
         return task(async () => {
             if (id === undefined) return;
@@ -415,7 +532,7 @@
         const id = action ? actionReviewId : copyReviewId;
         if (id === undefined) return;
         await invoke("fileflow_queue_copy", { id });
-        const row = element("li", `${draft.name} · ${get("source").value} `);
+        const row = element("li", `${rule().name} · ${reviewedSource} `);
         row.append(button(action ? fwText("Review queued actions") : fwText("Review queued copy"), () => action ? confirmAction(id, row) : confirmCopy(id, row)),
             button(fwText("Discard"), () => task(async () => {
                 await invoke("fileflow_discard_queued", { id });
@@ -460,4 +577,5 @@
         }
     });
     render();
+    updateMode();
 })();

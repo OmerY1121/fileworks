@@ -172,3 +172,40 @@ fn batch_rename_preflights_same_directory_destinations_and_rejects_collisions() 
     assert_eq!(fs::read(root.join("b.txt")).unwrap(), b"b");
     assert!(!root.join("one.txt").exists());
 }
+
+#[test]
+fn original_name_copy_uses_only_the_leaf_and_never_overwrites() {
+    let src = tempfile::tempdir().unwrap();
+    let dst = tempfile::tempdir().unwrap();
+    fs::create_dir(src.path().join("in")).unwrap();
+    fs::write(src.path().join("in/örnek.pdf"), "test").unwrap();
+    let model = workflow(vec![Action::CopyOriginal {}]);
+    assert_eq!(
+        Workflow::from_json(model.to_json().unwrap().as_slice()).unwrap(),
+        model
+    );
+    let check = || {
+        preview_workflow(
+            &model,
+            src.path(),
+            "in/örnek.pdf",
+            dst.path(),
+            ScanCancellation::new(),
+        )
+    };
+    let result = check().unwrap();
+    let StepPreview::File(fileworks::modules::fileflow::FileActionPlan::Copy(plan)) =
+        &result.steps[0]
+    else {
+        panic!("expected a copy plan");
+    };
+    assert_eq!(
+        plan.destination,
+        fs::canonicalize(dst.path()).unwrap().join("örnek.pdf")
+    );
+    assert!(!plan.destination.exists());
+    fs::write(&plan.destination, "keep").unwrap();
+    assert!(check().is_err());
+    assert_eq!(fs::read(&plan.destination).unwrap(), b"keep");
+    assert!(workflow(vec![copy(".")]).validate().is_err());
+}

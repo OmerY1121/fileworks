@@ -48,6 +48,7 @@ fn main() {
             fileflow::fileflow_save_definition,
             fileflow::fileflow_load_definition,
             fileflow::fileflow_validate_definition,
+            fileflow::fileflow_pick,
             fileflow::fileflow_preview,
             fileflow::fileflow_cancel_preview,
             fileflow::fileflow_queue_copy,
