@@ -16,8 +16,7 @@ def chunk(kind, data):
     )
 
 
-# Back to front, on a 128-unit canvas. The paper, brass pocket and dark
-# maker's mark use strong silhouettes at the smallest Windows icon size.
+# Layers are drawn back to front on a 128 × 128 grid.
 LAYERS = [
     ([(8, 32), (14, 26), (47, 26), (60, 37), (113, 37), (119, 43),
       (119, 101), (111, 111), (13, 111), (8, 104)], (24, 44, 59), (11, 24, 35)),

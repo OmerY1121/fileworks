@@ -143,8 +143,7 @@ check("Staged Git validation", [
 record_tests(run_rust())
 record_tests(run_rust(desktop=True))
 if args.gui:
-    # Call the installed Playwright CLI via Node on both Windows and Linux.
-    # Never download dependencies implicitly or use an external shell.
+    # Use local Playwright to avoid implicit downloads.
     record_tests(run_gui(args.gui_workers))
 else:
     test_reports.append(Report("Playwright GUI", attempted=False))

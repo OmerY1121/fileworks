@@ -13,7 +13,6 @@ SUITES = {
 
 
 def run_python_suites(selected=None):
-    # Preserve order and count each requested suite only once.
     keys = SUITES if selected is None else dict.fromkeys(selected)
     return [run_tests(SUITES[key][0], [sys.executable, SUITES[key][1]], "marker")
             for key in keys]
