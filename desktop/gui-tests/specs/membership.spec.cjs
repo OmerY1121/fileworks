@@ -72,7 +72,7 @@ test("first use separates notice and agreement, supports Turkish and prevents di
     expect(await page.evaluate(()=>window.actions)).toContain("accept");
     const guide = page.locator("#fw-guide");
     await expect(guide).toBeVisible();
-    await expect(guide.locator("h2")).toHaveText("FileWorks’ü neden yaptık?");
+    await expect(guide.locator("h2")).toHaveText("FileWorks’e başlarken");
     await expect(guide.getByText("1 / 8",{exact:true})).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(guide.locator("h2")).toHaveText("İki klasörü yan yana açın");
@@ -90,7 +90,7 @@ test("guide reopens from settings and supports buttons, arrows and Escape",async
     await launch.click();
     const back = guide.getByRole("button",{name:/Back/});
     await expect(back).toBeDisabled();
-    await expect(guide.locator("h2")).toHaveText("Why we built FileWorks");
+    await expect(guide.locator("h2")).toHaveText("Getting started");
     await page.keyboard.press("ArrowRight");
     await expect(guide.locator("h2")).toHaveText("Open two folders side by side");
     await back.click();

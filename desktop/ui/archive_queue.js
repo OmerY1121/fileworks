@@ -32,8 +32,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     }
 
     const labels = {
-        create: fwText("Create Archive"),
-        extract: fwText("Extract Archive"),
+        create: fwText("Create archive"),
+        extract: fwText("Extract files"),
         inspect: fwText("Inspect Archive"),
         verify: fwText("Verify Archive"),
         hash: fwText("Archive SHA-256"),

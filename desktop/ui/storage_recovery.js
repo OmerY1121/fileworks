@@ -10,7 +10,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     const nullableText=s=>s===null||typeof s==="string";
     const statuses=new Set(["candidate","missing-fingerprint","recovery-missing","unsafe-path","recovery-unavailable","original-parent-unavailable","protected-application-data","original-occupied","original-unavailable"]);
     function validateExecution(r,plan){
-        const fail=()=>{throw Error(fwText("Invalid cleanup execution response; inspect History and Recovery Center before retrying."));};
+        const fail=()=>{throw Error(fwText("Invalid cleanup execution response; inspect History and Restore files before retrying."));};
         if(!r||!["completed","cancelled","stopped"].includes(r.status)||r.permanent_deletion!==false||r.physical_space_measured!==false||r.physical_space_reclaimed!==null||r.rescan_required!==true||!path(r.recovery_directory)||!uint(r.planned_paths)||r.planned_paths!==plan.selected_paths||r.planned_paths>MAX||!uint(r.completed_paths)||r.completed_paths>r.planned_paths||r.remaining_paths!==r.planned_paths-r.completed_paths||!Array.isArray(r.items)||r.items.length>r.planned_paths||r.items.length<r.completed_paths||r.items.length>r.completed_paths+1)fail();
         if((r.status==="completed")!==(r.remaining_paths===0))fail();
         const expected=new Map();for(const g of plan.groups)for(const p of g.selected_paths)expected.set(p,(expected.get(p)||0)+1);
@@ -30,7 +30,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         });return Object.freeze({...r,items:Object.freeze(items)});
     }
     function validateRestore(r,id){
-        if(!r||r.original_operation_id!==id||!opId(r.operation_id)||r.operation_id===id||r.rescan_required!==true||typeof r.operation_succeeded!=="boolean"||typeof r.journal_recorded!=="boolean"||r.completed!==(r.operation_succeeded&&r.journal_recorded)||!nullableText(r.error)||!nullableText(r.journal_error)||r.operation_succeeded!==(r.error===null)||r.journal_recorded!==(r.journal_error===null))throw Error(fwText("Invalid restore response; inspect History and Recovery Center before retrying."));
+        if(!r||r.original_operation_id!==id||!opId(r.operation_id)||r.operation_id===id||r.rescan_required!==true||typeof r.operation_succeeded!=="boolean"||typeof r.journal_recorded!=="boolean"||r.completed!==(r.operation_succeeded&&r.journal_recorded)||!nullableText(r.error)||!nullableText(r.journal_error)||r.operation_succeeded!==(r.error===null)||r.journal_recorded!==(r.journal_error===null))throw Error(fwText("Invalid restore response; inspect History and Restore files before retrying."));
         return Object.freeze({...r});
     }
     function createSession(invoke,plans,dir){
@@ -53,7 +53,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             publish({...state,phase:"executing",planId:plan.plan_id,page:null,execution:null,restore:null,message:fwText("Moving reviewed files to Recovery Vault…")});
             let result=null,text;
             try{result=validateExecution(await invoke("storage_execute_cleanup_plan",{planId:plan.plan_id,confirmed:true}),plan);text=fwText("Cleanup {}: {}/{} paths confirmed and journaled. {} not confirmed. Run a new scan.", (result.status), (result.completed_paths), (result.planned_paths), (result.remaining_paths));if(result.session_reset_error)text+=fwText(" Session reset warning: {}", (result.session_reset_error));}
-            catch(e){text=fwText("Cleanup result unavailable: {}. Some files may already have moved; inspect History and Recovery Center. Do not retry the old plan.", (message(e)));try{await invoke("storage_discard_cleanup_plan",{planId:plan.plan_id});}catch{/* Already consumed or unavailable. */}}
+            catch(e){text=fwText("Cleanup result unavailable: {}. Some files may already have moved; inspect History and Restore files. Do not retry the old plan.", (message(e)));try{await invoke("storage_discard_cleanup_plan",{planId:plan.plan_id});}catch{/* Already consumed or unavailable. */}}
             finally{release();active=null;publish({...state,phase:"idle",planId:null,execution:result,message:text});}return result;
         }
         async function cancel(){
@@ -79,11 +79,11 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
     function btn(text,fn){const n=el("button","",text);n.type="button";n.addEventListener("click",fn);return n;}
     function render(body){
-        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("Recovery Center requires the desktop application. No operation has been started.")));return;}
+        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("This tool requires the desktop application. No operation has been started.")));return;}
         const executeBox=el("section","fw-disk-block"),inventory=el("section","fw-disk-block"),result=el("section","fw-disk-block"),status=el("p","fw-disk-status"),summary=el("p","fw-disk-note"),rows=el("div","fw-family-content"),out=el("div","fw-family-content");status.setAttribute("role","status");
         const review=el("input");review.type="checkbox";const label=el("label","fw-duplicate-select");label.append(review,el("span","",fwText("I confirm moving the reviewed paths to Recovery Vault. This is not permanent deletion.")));
         let plan=null,selected=null,lastPage=null,resultPage=0,lastResult=null;
-        const execute=btn(fwText("Move reviewed files to Recovery Vault"),()=>session.execute(plan,review.checked)),cancel=btn(fwText("Cancel cleanup execution"),()=>session.cancel()),open=btn(fwText("Open Cleanup Simulator"),()=>globalThis.FileWorksStorageStudio.controller().open("cleanup")),refresh=btn(fwText("Refresh recovery inventory"),()=>session.load()),prev=btn(fwText("Previous recovery page"),()=>session.load(Math.max(0,(lastPage?.offset||0)-PAGE))),next=btn(fwText("Next recovery page"),()=>session.load(lastPage.next_offset));
+        const execute=btn(fwText("Move reviewed files to Recovery Vault"),()=>session.execute(plan,review.checked)),cancel=btn(fwText("Cancel cleanup execution"),()=>session.cancel()),open=btn(fwText("Preview cleanup"),()=>globalThis.FileWorksStorageStudio.controller().open("cleanup")),refresh=btn(fwText("Refresh recovery inventory"),()=>session.load()),prev=btn(fwText("Previous recovery page"),()=>session.load(Math.max(0,(lastPage?.offset||0)-PAGE))),next=btn(fwText("Next recovery page"),()=>session.load(lastPage.next_offset));
         const restoreCheck=el("input");restoreCheck.type="checkbox";const restoreLabel=el("label","fw-duplicate-select");restoreLabel.append(restoreCheck,el("span","",fwText("I confirm restoring the selected file to its original location.")));const selectedInfo=el("p","fw-disk-path"),restore=btn(fwText("Restore selected file"),()=>session.restore(selected,restoreCheck.checked));
         const prevResult=btn(fwText("Previous execution items"),()=>{resultPage--;draw();}),nextResult=btn(fwText("Next execution items"),()=>{resultPage++;draw();});
         executeBox.append(el("h3","",fwText("Execute reviewed cleanup")),el("p","fw-disk-note",fwText("Same-volume recovery moves only. A stopped operation can leave some files in Recovery Vault; physical space savings are not measured.")),summary,open,label,execute,cancel,status);
@@ -93,7 +93,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             const s=session.snapshot(),p=cleanup.session.snapshot().plan,busy=!session.available();
             if(plan!==p){plan=p;review.checked=false;}if(lastPage!==s.page){lastPage=s.page;selected=null;restoreCheck.checked=false;}
             if(lastResult!==s.execution){lastResult=s.execution;resultPage=0;}
-            status.textContent=s.message;summary.textContent=p?fwText("{} · {} paths · {} verified logical size", (p.plan_id), (p.selected_paths), (disk.formatBytes(p.verified_logical_bytes))):fwText("No current reviewed plan. Prepare one in Cleanup Simulator.");
+            status.textContent=s.message;summary.textContent=p?fwText("{} · {} paths · {} verified logical size", (p.plan_id), (p.selected_paths), (disk.formatBytes(p.verified_logical_bytes))):fwText("Review a plan in Cleanup preview first.");
             review.disabled=busy||!p;execute.disabled=review.disabled||!review.checked;cancel.disabled=s.phase!=="executing";refresh.disabled=busy;prev.disabled=busy||!s.page||s.page.offset===0;next.disabled=busy||!s.page||s.page.next_offset===null;
             restoreCheck.disabled=busy||!selected;restore.disabled=restoreCheck.disabled||!restoreCheck.checked;selectedInfo.textContent=selected?fwText("Restore to: {}", (selected.original_path)):fwText("Select a candidate to restore.");
             rows.replaceChildren();if(!s.page)rows.append(el("p","fw-disk-note",fwText("Refresh to view recovery inventory.")));else if(!s.page.items.length)rows.append(el("p","fw-disk-note",fwText("No recovery entries on this page.")));

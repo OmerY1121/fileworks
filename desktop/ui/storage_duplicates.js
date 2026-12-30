@@ -34,7 +34,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             if (directoryPhase === current.phase && directoryReport === current.report && state.directoryJobId === (current.phase === "ready" ? current.jobId : null)) return;
             directoryReport = current.report; directoryPhase = current.phase;
             selected.clear();
-            publish({phase:"idle", directoryJobId:current.phase === "ready" ? current.jobId : null, jobId:null, report:null, message:current.phase === "ready" ? fwText("Ready to find exact duplicates.") : fwText("Start a directory scan in Disk Analyzer first.")});
+            publish({phase:"idle", directoryJobId:current.phase === "ready" ? current.jobId : null, jobId:null, report:null, message:current.phase === "ready" ? fwText("Ready to find exact duplicates.") : fwText("Scan a folder in File and folder sizes first.")});
         }
         directory.subscribe(sync); sync(directory.snapshot());
         const current = (job, dir) => state.jobId === job && state.directoryJobId === dir && directory.snapshot().phase === "ready" && directory.snapshot().jobId === dir;
@@ -113,12 +113,12 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
     function button(text,fn){const node=el("button","",text);node.type="button";node.addEventListener("click",fn);return node;}
     function render(body){
-        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("Duplicate Manager requires the desktop application. No operation has been started.")));return;}
+        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("This tool requires the desktop application. No operation has been started.")));return;}
         let disposed=false, activeReport=null, token=0, loading=false, group=null, copy=null, kind="group", offset=0, rows=[], pageMessage="";
         const section=el("section","fw-disk-block");
         const actions=el("div","fw-disk-actions");
         const start=button(fwText("Find exact duplicates"),()=>session.scan()), cancel=button(fwText("Cancel duplicate scan"),()=>session.cancel()), clear=button(fwText("Clear duplicate report"),()=>session.clear());
-        actions.append(button(fwText("Open Disk Analyzer"),()=>globalThis.FileWorksStorageStudio.controller().open("disk")),start,cancel,clear);
+        actions.append(button(fwText("Show folder sizes"),()=>globalThis.FileWorksStorageStudio.controller().open("disk")),start,cancel,clear);
         const status=el("p","fw-disk-status");status.setAttribute("role","status");
         const summary=el("div","fw-disk-list"), selection=el("p","fw-disk-note");selection.setAttribute("role","status");
         const reset=button(fwText("Clear selection"),()=>session.clearSelection());

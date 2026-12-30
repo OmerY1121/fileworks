@@ -184,7 +184,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     async function execute(request) {
         if (activeJob !== null) {
             throw new Error(
-                fwText("Another Archive Studio operation is running.")
+                fwText("Another archive operation is running.")
             );
         }
 

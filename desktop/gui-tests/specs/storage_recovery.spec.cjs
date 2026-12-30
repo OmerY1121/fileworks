@@ -43,22 +43,22 @@ async function open(page, options={}){
             }
         }}};
     },options);
-    await page.goto("/");await page.getByRole("button",{name:"Storage Studio",exact:true}).click();
+    await page.goto("/");await page.getByRole("button",{name:"Disk tools",exact:true}).click();
     return page.locator("#storage-studio-view");
 }
 async function scan(view){
-    await view.getByRole("button",{name:"Disk Analyzer",exact:true}).click();await view.getByLabel("Directory path").fill("/data");await view.getByRole("button",{name:"Start scan"}).click();await expect(view.getByRole("button",{name:"Clear scan",exact:true})).toBeEnabled();
-    await view.getByRole("button",{name:"Back to overview"}).click();await view.getByRole("button",{name:"Duplicate Manager",exact:true}).click();await view.getByRole("button",{name:"Find exact duplicates"}).click();
+    await view.getByRole("button",{name:"File and folder sizes",exact:true}).click();await view.getByLabel("Directory path").fill("/data");await view.getByRole("button",{name:"Start scan"}).click();await expect(view.getByRole("button",{name:"Clear scan",exact:true})).toBeEnabled();
+    await view.getByRole("button",{name:"Back to overview"}).click();await view.getByRole("button",{name:"Duplicate files",exact:true}).click();await view.getByRole("button",{name:"Find exact duplicates"}).click();
 }
 async function selectAndOpen(view){
-    await scan(view);await view.getByRole("button",{name:"View copies"}).click();await view.getByRole("checkbox",{name:"Select copy 1"}).check();await view.getByRole("button",{name:"Back to overview"}).click();await view.getByRole("button",{name:"Cleanup Simulator",exact:true}).click();
+    await scan(view);await view.getByRole("button",{name:"View copies"}).click();await view.getByRole("checkbox",{name:"Select copy 1"}).check();await view.getByRole("button",{name:"Back to overview"}).click();await view.getByRole("button",{name:"Cleanup preview",exact:true}).click();
 }
 async function prepare(view){
     await view.getByRole("button",{name:"Run cleanup preview"}).click();const check=view.getByRole("checkbox",{name:"I reviewed the selected paths and logical size."});await expect(check).toBeEnabled();await expect(view.getByRole("button",{name:"Prepare reviewed plan"})).toBeDisabled();await check.check();await view.getByRole("button",{name:"Prepare reviewed plan"}).click();await expect(view.getByText("Prepared plan: cleanup-1",{exact:true})).toBeVisible();
 }
 
 async function preparedRecovery(page,options={}){
-    const view=await open(page,options);await selectAndOpen(view);await prepare(view);await view.getByRole("button",{name:"Open Recovery Center"}).click();return view;
+    const view=await open(page,options);await selectAndOpen(view);await prepare(view);await view.getByRole("button",{name:"Review and restore files"}).click();return view;
 }
 async function confirmExecution(view){
     const execute=view.getByRole("button",{name:"Move reviewed files to Recovery Vault"});await expect(execute).toBeDisabled();await view.getByRole("checkbox",{name:"I confirm moving the reviewed paths to Recovery Vault. This is not permanent deletion."}).check();await execute.click();
@@ -66,14 +66,14 @@ async function confirmExecution(view){
 test("reviewed cleanup requires separate confirmation and invalidates old scan",async({page})=>{
     const view=await preparedRecovery(page);await confirmExecution(view);await expect(view.getByText("completed: 2/2 paths confirmed",{exact:true})).toBeVisible();await expect(view.getByRole("button",{name:"Move reviewed files to Recovery Vault"})).toBeDisabled();
     const calls=await page.evaluate(()=>window.__cleanupMock.calls);expect(calls.filter(c=>c.command==="storage_execute_cleanup_plan").map(c=>c.args)).toEqual([{planId:"cleanup-1",confirmed:true}]);expect(calls.some(c=>c.command==="storage_discard_cleanup_plan")).toBe(false);
-    await view.getByRole("button",{name:"Back to overview"}).click();await view.getByRole("button",{name:"Disk Analyzer",exact:true}).click();await expect(view.getByRole("button",{name:"Clear scan",exact:true})).toBeDisabled();await expect(view.getByRole("button",{name:"Start scan"})).toBeEnabled();
+    await view.getByRole("button",{name:"Back to overview"}).click();await view.getByRole("button",{name:"File and folder sizes",exact:true}).click();await expect(view.getByRole("button",{name:"Clear scan",exact:true})).toBeDisabled();await expect(view.getByRole("button",{name:"Start scan"})).toBeEnabled();
 });
 test("cancelled execution waits for result and reports confirmed partial moves",async({page})=>{
     const view=await preparedRecovery(page,{pendingExecution:true});await confirmExecution(view);await view.getByRole("button",{name:"Cancel cleanup execution"}).click();await expect(view.locator(".fw-disk-status")).toContainText("Previously moved files remain");await expect(view.getByRole("button",{name:"Refresh recovery inventory"})).toBeDisabled();await page.evaluate(()=>window.__cleanupMock.resolveExecution());await expect(view.getByText("cancelled: 1/2 paths confirmed",{exact:true})).toBeVisible();await expect(view.locator(".fw-disk-status")).toContainText("1 not confirmed");
 });
 test("recovery inventory blocks occupied originals and requires restore confirmation",async({page})=>{
-    const view=await open(page);await view.getByRole("button",{name:"Recovery Center",exact:true}).click();await view.getByRole("button",{name:"Refresh recovery inventory"}).click();await expect(view.getByRole("button",{name:"Select op-b"})).toBeDisabled();await view.getByRole("button",{name:"Select op-a"}).click();await expect(view.getByRole("button",{name:"Restore selected file"})).toBeDisabled();await view.getByRole("checkbox",{name:"I confirm restoring the selected file to its original location."}).check();await view.getByRole("button",{name:"Restore selected file"}).click();await expect(view.locator(".fw-disk-status")).toContainText("Restore completed and journaled");expect(await page.evaluate(()=>window.__cleanupMock.calls.find(c=>c.command==="storage_restore_cleanup_move").args)).toEqual({operationId:"op-a",confirmed:true});
+    const view=await open(page);await view.getByRole("button",{name:"Restore files",exact:true}).click();await view.getByRole("button",{name:"Refresh recovery inventory"}).click();await expect(view.getByRole("button",{name:"Select op-b"})).toBeDisabled();await view.getByRole("button",{name:"Select op-a"}).click();await expect(view.getByRole("button",{name:"Restore selected file"})).toBeDisabled();await view.getByRole("checkbox",{name:"I confirm restoring the selected file to its original location."}).check();await view.getByRole("button",{name:"Restore selected file"}).click();await expect(view.locator(".fw-disk-status")).toContainText("Restore completed and journaled");expect(await page.evaluate(()=>window.__cleanupMock.calls.find(c=>c.command==="storage_restore_cleanup_move").args)).toEqual({operationId:"op-a",confirmed:true});
 });
 test("restore journal failure does not display successful completion",async({page})=>{
-    const view=await open(page,{journalFailure:true});await view.getByRole("button",{name:"Recovery Center",exact:true}).click();await view.getByRole("button",{name:"Refresh recovery inventory"}).click();await view.getByRole("button",{name:"Select op-a"}).click();await view.getByRole("checkbox",{name:"I confirm restoring the selected file to its original location."}).check();await view.getByRole("button",{name:"Restore selected file"}).click();await expect(view.locator(".fw-disk-status")).toContainText("Restore not fully confirmed");await expect(view.getByText("Restore operation: op-restore · Not fully confirmed",{exact:true})).toBeVisible();
+    const view=await open(page,{journalFailure:true});await view.getByRole("button",{name:"Restore files",exact:true}).click();await view.getByRole("button",{name:"Refresh recovery inventory"}).click();await view.getByRole("button",{name:"Select op-a"}).click();await view.getByRole("checkbox",{name:"I confirm restoring the selected file to its original location."}).check();await view.getByRole("button",{name:"Restore selected file"}).click();await expect(view.locator(".fw-disk-status")).toContainText("Restore not fully confirmed");await expect(view.getByText("Restore operation: op-restore · Not fully confirmed",{exact:true})).toBeVisible();
 });

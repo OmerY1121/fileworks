@@ -106,12 +106,12 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
     function btn(text,fn){const n=el("button","",text);n.type="button";n.addEventListener("click",fn);return n;}
     function render(body){
-        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("Storage Health requires the desktop application. No operation has been started.")));return;}
+        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("This tool requires the desktop application. No operation has been started.")));return;}
         const controls=el("section","fw-disk-block"), results=el("section","fw-disk-block"), status=el("p","fw-disk-status"), volume=el("select","path-input"), check=el("input"), label=el("label","fw-duplicate-select"), actions=el("div","fw-disk-actions"), output=el("textarea","fw-passport-export");
         status.setAttribute("role","status"); volume.setAttribute("aria-label",fwText("Volume for capacity assessment"));check.type="checkbox";label.append(check,el("span","",fwText("Include current duplicate inventory")));output.readOnly=true;output.setAttribute("aria-label",fwText("Privacy-preserving storage report JSON"));output.hidden=true;
         const refresh=btn(fwText("Refresh volumes"),()=>session.load(0)),prev=btn(fwText("Previous volumes"),()=>session.load(session.snapshot().page.offset-PAGE)),next=btn(fwText("Next volumes"),()=>session.load(session.snapshot().page.offset+PAGE)), run=btn(fwText("Assess storage"),()=>session.assess()),exportBtn=btn(fwText("Generate report JSON"),()=>session.assess(true));
         const open=id=>globalThis.FileWorksStorageStudio.controller().open(id);
-        actions.append(refresh,prev,next,run,exportBtn,btn(fwText("Open Disk Analyzer"),()=>open("disk")),btn(fwText("Open Duplicate Manager"),()=>open("duplicates")));
+        actions.append(refresh,prev,next,run,exportBtn,btn(fwText("Show folder sizes"),()=>open("disk")),btn(fwText("Find duplicate files"),()=>open("duplicates")));
         controls.append(el("h3","",fwText("Assessment scope")),el("p","fw-disk-note",fwText("Capacity and duplicate inventory are independent scopes. Scores do not measure SSD wear, SMART status or hardware reliability.")),volume,label,actions,status);
         results.append(el("h3","",fwText("Storage assessment")));body.append(controls,results,output);
         volume.addEventListener("change",()=>{const s=session.snapshot();session.configure(volume.value===""?null:s.page.volumes[Number(volume.value)],check.checked);});check.addEventListener("change",()=>session.configure(session.snapshot().volume,check.checked));

@@ -82,9 +82,10 @@
             <header class="topbar">
                 <div class="page-caption">
                     <span id="page-icon" data-icon="folder" aria-hidden="true"></span>
-                    <h1 id="page-title" tabindex="-1">File Explorer</h1>
+                    <h1 id="page-title" tabindex="-1">Files</h1>
                 </div>
 
+                <button id="page-help" class="icon-button" type="button" aria-label="Help for this page" title="Help for this page">?</button>
                 <button id="theme-toggle"
                         class="icon-button"
                         aria-label="Change theme">
@@ -224,7 +225,6 @@
 <section id="hash-view" class="tool-view" hidden>
     <form id="hash-form" class="tool-card">
         <h2>File checksum</h2>
-        <p>Calculate and verify a file's digital fingerprint.</p>
 
         <label for="hash-path">File path</label>
         <div class="tool-input-row">
@@ -245,19 +245,19 @@
             <p>For downloaded files, use SHA-256 unless the sender specifies BLAKE3.</p>
         </details>
 
-        <label for="expected-hash">Expected hash (optional)</label>
+        <label for="expected-hash">Expected checksum (optional)</label>
         <input id="expected-hash" autocomplete="off"
                spellcheck="false">
 
         <button class="primary-button" type="submit">
-            Calculate hash
+            Calculate
         </button>
     </form>
 
     <div class="tool-card">
         <div class="tool-result-header">
             <h2>Result</h2>
-            <button id="copy-hash" disabled>Copy hash</button>
+            <button id="copy-hash" disabled>Copy checksum</button>
         </div>
         <pre id="hash-result"
              aria-live="polite">No hash calculated.</pre>
@@ -266,8 +266,7 @@
 
 <section id="compare-view" class="tool-view" hidden>
     <form id="compare-form" class="tool-card">
-        <h2>File comparison</h2>
-        <p>Check whether two files have identical contents.</p>
+        <h2>Compare two files</h2>
 
         <label for="compare-first">First file</label>
         <div class="tool-input-row">
@@ -299,14 +298,14 @@
     </div>
 </section>
 
-<section id="compare-studio-view" class="tool-view" aria-label="Compare &amp; Merge Studio" hidden></section>
+<section id="compare-studio-view" class="tool-view" aria-label="Compare and merge" hidden></section>
 
-<section id="delivery-guard-view" class="tool-view" aria-label="DeliveryGuard" hidden>
+<section id="delivery-guard-view" class="tool-view" aria-label="Delivery packages" hidden>
     <p id="delivery-guard-license" hidden>Delivery exports require Pro. Verification and recovery are available.</p>
     <div class="tool-card">
         <p id="delivery-explorer" hidden></p>
         <div class="fileflow-controls">
-            <button type="button" id="delivery-full">Review new delivery</button>
+            <button type="button" id="delivery-full">Review new package</button>
             <button type="button" id="delivery-delta">Review delta export</button>
             <button type="button" id="delivery-apply">Review delta application</button>
             <button type="button" id="delivery-cancel">Cancel</button>
@@ -323,7 +322,7 @@
         </section>
     </div>
     <div class="tool-card">
-        <h2>Verify received delivery</h2>
+        <h2>Check received package</h2>
         <label for="delivery-expected">Expected receipt ID (optional)</label>
         <input id="delivery-expected" maxlength="64">
         <details>
@@ -346,10 +345,10 @@
     </div>
 </section>
 
-<section id="fileflow-view" class="tool-view" aria-label="FileFlow Automation" hidden>
+<section id="fileflow-view" class="tool-view" aria-label="Automation" hidden>
     <p id="fileflow-license" hidden>Workflow automation requires Pro.</p>
     <fieldset id="fileflow-editor" class="tool-card fileflow-panel">
-        <legend>Workflow builder</legend>
+        <legend>New workflow</legend>
         <label for="fileflow-name">Workflow name</label>
         <input id="fileflow-name" maxlength="1024" value="Untitled workflow">
         <label for="fileflow-trigger">Trigger</label>
@@ -358,7 +357,7 @@
         <div class="fileflow-builder">
             <section aria-labelledby="fileflow-filters-label">
                 <h2 id="fileflow-filters-label">Conditions</h2>
-                <p>All conditions must match.</p>
+                <p>All conditions must be met.</p>
                 <div class="fileflow-controls">
                     <select id="fileflow-conditions-kind" aria-label="Condition type"></select>
                     <button type="button" id="fileflow-conditions-add">Add condition</button>
@@ -367,7 +366,7 @@
             </section>
             <section aria-labelledby="fileflow-actions-label">
                 <h2 id="fileflow-actions-label">Actions</h2>
-                <p>Drag to reorder, or use the move buttons.</p>
+                <p>Drag or use the arrows to reorder.</p>
                 <div class="fileflow-controls">
                     <select id="fileflow-actions-kind" aria-label="Action type"></select>
                     <button type="button" id="fileflow-actions-add">Add action</button>
@@ -386,7 +385,7 @@
         </div>
     </fieldset>
     <fieldset id="fileflow-library" class="tool-card fileflow-panel">
-        <legend>Local library</legend>
+        <legend>Saved workflows</legend>
         <label for="fileflow-record">Record ID</label>
         <input id="fileflow-record" maxlength="64" placeholder="weekly-reports">
         <label><input id="fileflow-template" type="checkbox"> Store as a template</label>
@@ -417,8 +416,8 @@
 
 <section id="duplicates-view" class="tool-view" hidden>
     <form id="duplicates-form" class="tool-card">
-        <h2>Duplicate finder</h2>
-        <p>Find matching files without deleting or modifying them.</p>
+        <h2>Find duplicates</h2>
+        <p>Scanning won’t change or delete files.</p>
 
         <label for="duplicates-root">Directory</label>
         <div class="tool-input-row">
@@ -428,7 +427,7 @@
             </button>
         </div>
 
-        <button type="button" id="open-storage-analysis" disabled>Open in Disk Analyzer</button>
+        <button type="button" id="open-storage-analysis" disabled>Show folder sizes</button>
         <details>
             <summary>Advanced options</summary>
             <label for="duplicates-algorithm">Algorithm</label>
@@ -455,21 +454,21 @@
 <section id="archive-studio-view" class="tool-view" hidden>
 </section>
 
-<section id="storage-studio-view" class="tool-view" aria-label="Storage Studio" hidden>
+<section id="storage-studio-view" class="tool-view" aria-label="Disk tools" hidden>
 </section>
 
 <section id="queue-view" class="tool-view" hidden>
     <div class="tool-card">
         <div class="tool-result-header">
-            <h2>Operation Queue</h2>
+            <h2>Queue</h2>
             <button id="pause-queue" type="button" aria-pressed="false">Pause queue</button>
             <button id="clear-queue" type="button">
                 Clear finished
             </button>
         </div>
 
-        <p id="queue-note" role="status">Monitor active, pending and completed file operations.</p>
-        <button type="button" id="queue-history">Review operation history</button>
+        <p id="queue-note" role="status"></p>
+        <button type="button" id="queue-history">View history</button>
         <button type="button" id="queue-report">Prepare diagnostic report</button>
         <div id="queue-diagnostics" hidden>
             <p>Local summary only. No paths, file contents, licence identifiers or error messages.</p>
@@ -478,7 +477,7 @@
         </div>
 
         <p id="queue-empty" role="status">
-            No operations in the queue.
+            Queue is empty.
         </p>
 
         <div id="queue-list"></div>
@@ -488,7 +487,7 @@
 <section id="history-view" class="tool-view" hidden>
     <div class="tool-card">
         <div class="tool-result-header">
-            <h2>Operation History</h2>
+            <h2>History</h2>
             <button id="refresh-history" type="button">
                 Refresh
             </button>
@@ -514,7 +513,7 @@
 
 <section id="recovery-view" class="tool-view" hidden>
     <form id="recovery-form" class="tool-card">
-        <h2>Operation Recovery</h2>
+        <h2>Recover an operation</h2>
 
         <button id="browse-recovery-operations" class="path-picker"
                 type="button">Browse operations</button>
@@ -560,9 +559,6 @@
 
 <section id="module-view" hidden>
                 <div class="dashboard-intro module-card">
-                    <span id="module-icon" aria-hidden="true"></span>
-                    <h2 id="module-title">Home</h2>
-                    <p id="module-description">Choose a tool to work with your local files.</p>
                     <label for="dashboard-search">Find a tool</label>
                     <div class="dashboard-search-row">
                         <input id="dashboard-search" type="search" placeholder="Search tools" autocomplete="off">
@@ -591,7 +587,6 @@
                 </div>
                 <div class="settings-card">
                     <h2>Appearance</h2>
-                    <p>Choose your workspace theme.</p>
 
                     <div class="theme-options">
                         <button data-theme-choice="system">
@@ -607,20 +602,20 @@
                 </div>
 
     <div class="settings-card">
-        <h2>File Explorer</h2>
+        <h2>Files</h2>
 
         <label class="settings-checkbox">
             <input type="checkbox" id="settings-dual-pane">
-            Enable dual pane
+            Show two panes
         </label>
     </div>
 
     <div class="settings-card">
         <h2>File operations</h2>
-        <p>Default conflict policy for individual file copies.</p>
+        <p>When copying a single file</p>
 
         <div class="settings-fields">
-            <label for="default-copy-policy">Conflict policy</label>
+            <label for="default-copy-policy">If the file already exists</label>
 
             <select id="default-copy-policy">
                 <option value="reject">Reject</option>
@@ -629,7 +624,7 @@
             </select>
         </div>
 
-        <p>Overwrite always requires explicit selection and a backup path.</p>
+        <p>To overwrite, select the option and choose a backup location.</p>
     </div>
 
     <div class="settings-card" id="signed-update-panel" hidden>
@@ -652,7 +647,7 @@
     </div>
 
     <div class="settings-card" id="fw-workspace-settings">
-        <h2>Storage Studio scan preferences</h2>
+        <h2>Disk scan settings</h2>
         <p>These settings apply to the next directory scan and its dependent duplicate and photo scans. Filtered results are partial and cannot authorize cleanup.</p>
         <label class="settings-checkbox"><input type="checkbox" id="fw-include-hidden"> Include hidden entries</label>
         <div class="settings-fields">

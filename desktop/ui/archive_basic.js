@@ -141,7 +141,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
         ui.mountForm(root, {
             fields: [sources, format, compression, destination],
-            submit: fwText("Create Archive"),
+            submit: fwText("Create archive"),
 
             request: () => ui.buildRequest("create", {
                 sources: sources.input.value,
@@ -185,7 +185,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
         ui.mountForm(root, {
             fields: [source, destination],
-            submit: fwText("Extract Archive"),
+            submit: fwText("Extract files"),
 
             request: () => ui.buildRequest("extract", {
                 source: source.input.value,

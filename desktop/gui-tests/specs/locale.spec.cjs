@@ -11,13 +11,13 @@ test("Turkish workspace keeps command IDs, file data and preferences separate", 
     await expect(page.locator("#language-status")).toContainText("yeniden");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang","tr");
-    await expect(page.locator("#page-title")).toHaveText("Dosya Gezgini");
+    await expect(page.locator("#page-title")).toHaveText("Dosyalar");
     expect(await page.evaluate(() => fwText("Source: {}", "C:\\Home\\Copy{}"))).toBe("Kaynak: C:\\Home\\Copy{}");
     await go("home");
     await page.locator("#dashboard-search").fill("İşlem");
     await expect(page.locator("#dashboard-status")).toContainText("araç kullanılabilir");
     await go("storage-studio");
-    await expect(page.locator("#storage-studio-view")).toContainText("Kurtarma Merkezi");
+    await expect(page.locator("#storage-studio-view")).toContainText("Dosyaları geri yükle");
     await go("archive-studio");
     await expect(page.locator("#archive-studio-view")).toContainText("Arşiv oluştur");
     await go("compare-studio");
@@ -34,7 +34,7 @@ test("Turkish workspace keeps command IDs, file data and preferences separate", 
     await page.locator("#app-language").selectOption("en");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang","en");
-    await expect(page.locator("#page-title")).toHaveText("File Explorer");
+    await expect(page.locator("#page-title")).toHaveText("Files");
 });
 
 test.describe("system language", () => {

@@ -129,7 +129,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         const forms = globalThis.FileWorksArchiveForms;
 
         if (!studio || !forms) {
-            throw new Error(fwText("Archive Studio is unavailable."));
+            throw new Error(fwText("Archive tools are unavailable."));
         }
 
         if (forms.activeJob() !== null) {

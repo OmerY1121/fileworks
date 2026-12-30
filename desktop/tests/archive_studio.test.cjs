@@ -175,7 +175,7 @@ test("supports sidebar buttons and overview navigation", () => {
 
     const create = find(root, node => {
         return node.tagName === "button"
-            && node.textContent === "Create Archive";
+            && node.textContent === "Create archive";
     });
 
     assert.ok(create);
@@ -270,7 +270,7 @@ test("integrates with existing application navigation", () => {
 
     assert.ok(
         app.includes(
-            '["archive-studio", fwText("Archive Studio")'
+            '["archive-studio", fwText("Archives")'
         )
     );
 

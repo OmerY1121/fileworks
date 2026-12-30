@@ -63,49 +63,56 @@ document.addEventListener("DOMContentLoaded", async () => {
     const guideButton = byId("open-guide");
     guideButton.onclick = () => showGuide(false);
 
-    function showGuide(firstUse) {
+    const guideSections = {
+        home: 0, explorer: 1, "archive-studio": 3, "storage-studio": 4,
+        duplicates: 4, compare: 5, "compare-studio": 5, hash: 5,
+        fileflow: 6, "delivery-guard": 6, queue: 7, history: 7, recovery: 7, settings: 0
+    };
+    byId("page-help").onclick = () => showGuide(false, guideSections[activePage]);
+
+    function showGuide(firstUse, start = 0) {
         if (guide.open) return;
         const pages = [
-            ["home", t("FileWorks’ü neden yaptık?", "Why we built FileWorks"),
-                t("Dosyalarınızı düzenlerken neyin değişeceğini önceden görmenizi ve işiniz bittiğinde sonucu kolayca kontrol etmenizi istiyoruz.",
-                  "We built FileWorks to help you see what will change before you organise your files and check the result afterwards."),
-                t("Örneğin, fotoğraflarınızı harici diske yedeklerken iki klasörü karşılaştırın. Eksik fotoğrafları kopyalayın, sonra tekrar karşılaştırıp gözden kaçan bir şey var mı bakın.",
-                  "Backing up photos to an external drive? Compare the two folders, copy the missing photos, then compare again to see if you missed anything.")],
+            ["home", t("FileWorks’e başlarken", "Getting started"),
+                t("Dosyalarınızı görmek için Dosyalar’ı açın. Diğer araçları Ana Sayfa’da arayabilirsiniz.",
+                  "Open Files to browse a folder. Search for other tools on the home page."),
+                t("Bulunduğunuz bölümle ilgili yardım için üstteki ? düğmesine basın.",
+                  "Click ? at the top of a page for help with that tool.")],
             ["columns", t("İki klasörü yan yana açın", "Open two folders side by side"),
-                t("Dosyalar’da Çift panel’e basın. Solda fotoğraflarınızı, sağda yedek klasörünüzü açın. Her iki tarafta da Klasör seç’i kullanabilirsiniz.",
-                  "In Files, turn on Dual pane. Open your photos on the left and your backup folder on the right. Use the folder picker on either side."),
-                t("Üst klasöre dönmek için adres satırının altındaki klasör adına tıklayın.",
-                  "Click a folder name below the address bar to go back up.")],
-            ["copy", t("Önce bir dosya kopyalayın", "Copy one file first"),
-                t("Soldan bir fotoğraf seçin. Kopyala’ya basın, hedef klasörü seçin ve işlem ekranında yolu kontrol edip onaylayın.",
-                  "Select a photo on the left. Click Copy, pick the destination folder, then check the path and confirm."),
-                t("Kopyala, fotoğrafın aslını yerinde bırakır. Taşı, fotoğrafı yeni konuma götürür.",
-                  "Copy leaves the original in place. Move puts it in the new location.")],
-            ["archive", t("Birden çok dosyayı tek ZIP’te toplayın", "Put several files in one ZIP"),
-                t("Dosyalar’da Ctrl tuşunu basılı tutarak dosyaları seçin. ZIP’e basın ve arşivin kaydedileceği yeri seçin.",
-                  "In Files, hold Ctrl while selecting files. Click ZIP and choose where to save the archive."),
-                t("Bir ZIP’i açmak için dosyayı seçin ve Çıkart’a basın. İçindekileri boş bir klasöre çıkartın.",
-                  "To unpack a ZIP, select it and click Extract. Choose an empty folder for its contents.")],
+                t("Dosyalar’da Çift panel’i açın. Her iki tarafta da Klasör seç’e basarak bir klasör açın.",
+                  "In Files, turn on Dual pane and choose a folder on each side."),
+                t("Birden fazla dosyayı yeniden adlandırmak için dosyaları seçip F2’ye basın. Önizlemede yeni adları kontrol edin.",
+                  "To rename several files, select them and press F2. Check the new names in the preview.")],
+            ["copy", t("Kopyalama ve taşıma", "Copy and move"),
+                t("Bir dosya seçin, Kopyala’ya basın ve hedef klasörü seçin. Dosyanın aslı yerinde kalır.",
+                  "Select a file, click Copy and choose a destination. The original stays in place."),
+                t("Taşı’yı seçerseniz işlem tamamlandığında dosya yalnızca hedef klasörde kalır.",
+                  "If you choose Move, the file is removed from the source folder after the move succeeds.")],
+            ["archive", t("Arşivler", "Archives"),
+                t("Arşiv oluştur ile dosyaları tek bir arşivde toplayın. İçeriğini görmek için Arşiv içeriği’ni açın.",
+                  "Use Create archive to pack several files together. Open Archive contents to see what’s inside."),
+                t("Dosyaları çıkarmak için arşivi ve boş bir hedef klasör seçin.",
+                  "To extract files, select an archive and an empty destination folder.")],
             ["storage", t("Diskte ne yer kaplıyor?", "What’s taking up space?"),
-                t("Depolama’da incelemek istediğiniz klasörü tarayın. Büyük dosyalara göz atın. Aynı dosyanın başka bir kopyasını arıyorsanız Yinelenenler’i açın.",
-                  "Scan a folder in Storage to find large files. Open Duplicates to look for other copies of the same file."),
-                t("Bir kopyayı silmeden önce hangi klasörde olduğunu kontrol edin. Yedeğiniz olabilir.",
-                  "Check the folder before removing a copy. It might be your backup.")],
-            ["compare", t("İki sürüm arasındaki farkı bulun", "Find changes between versions"),
-                t("Karşılaştır’da bir belgenin eski ve yeni hâlini seçin. İki klasörün tamamını incelemek için Karşılaştır ve birleştir’i açın.",
-                  "In Compare, select the old and new versions of a document. For two entire folders, open Compare & Merge."),
-                t("İndirdiğiniz dosyanın sağlamlığını kontrol etmek için Dosya doğrula’da yayıncının verdiği özeti kullanın.",
-                  "To check a download, use the publisher’s checksum in Verify file.")],
-            ["flow", t("Tekrarlanan işleri kaydedin", "Save a routine"),
-                t("Her hafta aynı tür dosyaları ayırıyorsanız FileFlow’da bir kural oluşturun. Önizlemede hangi dosyaların seçildiğine bakın.",
-                  "If you sort the same types of files every week, set up a rule in FileFlow. Preview it to see which files match."),
-                t("Bir klasörü paylaşmadan önce DeliveryGuard’da paket içeriğini ve uyarıları inceleyin.",
-                  "Before sharing a folder, review the package contents and warnings in DeliveryGuard.")],
+                t("Bir klasörü tarayın. Disk haritasında en büyük kutular en çok yer kaplayan dosya ve klasörleri gösterir.",
+                  "Scan a folder. The largest blocks on the disk map show the files and folders using the most space."),
+                t("Yinelenen dosyaların içeriği aynıdır. Benzer fotoğraflar farklı olabilir. Temizlikten önce saklayacağınız kopyayı kontrol edin.",
+                  "Duplicates have the same content. Similar photos can differ. Check which copy you’re keeping before cleanup.")],
+            ["compare", t("Dosyaları karşılaştırın", "Compare files"),
+                t("İki dosyanın içeriğini Karşılaştır ile kontrol edin. Klasörleri eşitlemek için Karşılaştır ve birleştir’i açın.",
+                  "Use Compare to check two files. Open Compare and merge to review folder differences before syncing."),
+                t("Bir indirmeyi doğrulamak için Dosya özeti’nde yayıncının verdiği özeti girin ve aynı algoritmayı seçin.",
+                  "To verify a download, enter the publisher’s checksum in File checksums and select the same algorithm.")],
+            ["flow", t("Otomasyon ve teslim paketleri", "Automation and delivery packages"),
+                t("Otomasyon’da bir kural oluşturun. Çalıştırmadan önce hangi dosyaları etkileyeceğini önizleyin.",
+                  "Create a rule in Automation. Preview which files it will affect before running it."),
+                t("Teslim paketleri’nde göndereceğiniz dosyaları gözden geçirin veya aldığınız paketi doğrulayın.",
+                  "In Delivery packages, review files before sharing them or verify a package you received.")],
             ["recovery", t("Bir işlem yarım kalırsa", "If an operation stops"),
-                t("İşlem Kuyruğu’nda bekleyen adımı kontrol edin. Geçmiş’te önceki işlemleri görebilirsiniz. Geri alma seçenekleri için Kurtarma’da İşlemlere göz at’a basın.",
-                  "Check the Queue for a pending step. History lists earlier operations. In Recovery, browse operations to see available undo options."),
-                t("Her işlem geri alınamaz. Bu kılavuzu Ayarlar’dan tekrar açabilirsiniz.",
-                  "Some actions can’t be undone. You can reopen this guide in Settings.")]
+                t("İşlem sırası’nda bekleyen işleri, Geçmiş’te tamamlanan işlemleri kontrol edin.",
+                  "Check the Queue for pending jobs and History for completed operations."),
+                t("Kurtarma’da hangi işlemlerin geri alınabildiğini görebilirsiniz. Her işlem geri alınamaz.",
+                  "Open Recovery to see which operations you can undo. Some changes are permanent.")]
         ];
         guide.replaceChildren();
         guide.lang = lang;
@@ -119,7 +126,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         body.setAttribute("aria-atomic","true");
         const controls = add(guide,"div");
         controls.className = "guide-controls";
-        let index = 0;
+        let index = start;
         const back = add(controls,"button","← " + t("Geri","Back"));
         back.type = "button";
         back.onclick = () => move(-1);
@@ -395,7 +402,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         for (const [name, text] of [
             ["Free",t("Temel dosya işlemleri, analiz, doğrulama ve kurtarma","Basic operations, analysis, verification and recovery")],
             ["Personal · $29.99",t("2 cihaz · Free ve gelişmiş karşılaştırma, birleştirme ve toplu işlemler","2 devices · Free plus advanced comparison, merge and batch operations")],
-            ["Pro · $59.99",t("3 cihaz · Personal, FileFlow ve DeliveryGuard paketleme","3 devices · Personal plus FileFlow and DeliveryGuard packaging")]
+            ["Pro · $59.99",t("3 cihaz · Personal, otomasyon ve teslim paketleri","3 devices · Personal plus automation and delivery packages")]
         ]) {
             const card = add(offers,"article");
             add(card,"strong",name);

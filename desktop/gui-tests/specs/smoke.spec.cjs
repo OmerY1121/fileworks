@@ -27,7 +27,7 @@ test("opens Archive Studio from application navigation", async ({ page }) => {
 
     await expect(
         page.locator("#page-title")
-    ).toHaveText("Archive Studio");
+    ).toHaveText("Archives");
 
     await expect(
         view.locator(".fw-archive-card")
@@ -45,9 +45,9 @@ test("renders all eight archive operation panels", async ({ page }) => {
     const view = await openArchiveStudio(page);
 
     const operations = [
-        "Create Archive",
-        "Extract Archive",
-        "Archive Inspector",
+        "Create archive",
+        "Extract files",
+        "Archive contents",
         "Archive X-Ray",
         "Archive Diff",
         "Verified Archive",
@@ -56,7 +56,7 @@ test("renders all eight archive operation panels", async ({ page }) => {
     ];
 
     for (const title of operations) {
-        const basic = view.locator(".fw-archive-card").filter({ hasText: title });
+        const basic = view.locator(".fw-archive-card-title").filter({ hasText: title });
         if (await basic.count()) {
             await basic.click();
         } else {
@@ -93,7 +93,7 @@ test("switches between Archive Studio and Operation Queue", async ({ page }) => 
     const view = await openArchiveStudio(page);
 
     await page.getByRole("button", {
-        name: /Operation Queue/i
+        name: "Queue", exact: true
     }).click();
 
     await expect(view).toBeHidden();
@@ -103,7 +103,7 @@ test("switches between Archive Studio and Operation Queue", async ({ page }) => 
     ).toBeVisible();
 
     await page.getByRole("button", {
-        name: /Archive Studio/i
+        name: /Archives/i
     }).click();
 
     await expect(view).toBeVisible();
@@ -117,7 +117,7 @@ test("supports keyboard navigation between archive panels", async ({ page }) => 
     const view = await openArchiveStudio(page);
 
     const create = view.locator(".fw-archive-card")
-        .filter({ hasText: "Create Archive" });
+        .filter({ hasText: "Create archive" });
 
     await create.focus();
     await expect(create).toBeFocused();
@@ -126,7 +126,7 @@ test("supports keyboard navigation between archive panels", async ({ page }) => 
 
     await expect(
         view.locator(".fw-archive-panel-title")
-    ).toHaveText("Create Archive");
+    ).toHaveText("Create archive");
 
     const back = view.locator(".fw-archive-back");
 

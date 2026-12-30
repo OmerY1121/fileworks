@@ -48,7 +48,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             const id=d.phase==="ready"?d.jobId:null;
             if(observed===d.report && state.directoryJobId===id) return;
             observed=d.report;
-            publish({phase:"idle",directoryJobId:id,jobId:null,report:null,comparison:null,operation:null,message:id?fwText("Ready to find similar photos."):fwText("Start a directory scan in Disk Analyzer first.")});
+            publish({phase:"idle",directoryJobId:id,jobId:null,report:null,comparison:null,operation:null,message:id?fwText("Ready to find similar photos."):fwText("Scan a folder in File and folder sizes first.")});
         }
         directory.subscribe(sync);sync(directory.snapshot());
         const current=(job,dir)=>state.jobId===job&&state.directoryJobId===dir;
@@ -123,11 +123,11 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function btn(text,fn){const n=el("button","",text);n.type="button";n.addEventListener("click",fn);return n;}
     function block(title){const n=el("section","fw-disk-block");n.append(el("h3","",title));return n;}
     function render(body){
-        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("Similar Photos requires the desktop application. No operation has been started.")));return;}
+        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("This tool requires the desktop application. No operation has been started.")));return;}
         let disposed=false,version=0,kind="match",offset=0,lastReport=null,pageBusy=false;
         const scanBlock=block(fwText("Similar photo scan")), actions=el("div","fw-disk-actions"), status=el("p","fw-disk-status"), summary=el("p","fw-disk-note");status.setAttribute("role","status");
         const start=btn(fwText("Find similar photos"),()=>session.scan()), cancel=btn(fwText("Cancel photo scan"),()=>session.cancel()), clear=btn(fwText("Clear photo report"),()=>session.clear());
-        actions.append(btn(fwText("Open Disk Analyzer"),()=>FileWorksStorageStudio.controller().open("disk")),start,cancel,clear);
+        actions.append(btn(fwText("Show folder sizes"),()=>FileWorksStorageStudio.controller().open("disk")),start,cancel,clear);
         scanBlock.append(el("p","fw-disk-note",fwText("Perceptual hash similarity is not proof of identical content. No automatic deletion is allowed.")),actions,status,summary);
         const list=block(fwText("Photo results")), nav=el("div","fw-disk-actions"), rows=el("div","fw-disk-list"), pageStatus=el("p","fw-disk-status");pageStatus.setAttribute("role","status");
         const matches=btn(fwText("Matches"),()=>{kind="match";load(0);}), photos=btn(fwText("Photos"),()=>{kind="photo";load(0);}),prev=btn(fwText("Previous page"),()=>load(offset-PAGE_SIZE)),next=btn(fwText("Next page"),()=>load(offset+PAGE_SIZE));

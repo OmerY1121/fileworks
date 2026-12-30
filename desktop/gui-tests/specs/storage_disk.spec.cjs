@@ -34,8 +34,8 @@ async function openDisk(page, options = {}) {
         } };
     }, options);
     await page.goto("/");
-    await page.getByRole("button", { name: "Storage Studio", exact: true }).click();
-    await page.getByRole("button", { name: "Disk Analyzer", exact: true }).click();
+    await page.getByRole("button", { name: "Disk tools", exact: true }).click();
+    await page.getByRole("button", { name: "File and folder sizes", exact: true }).click();
     const view = page.locator("#storage-studio-view");
     await expect(view.getByText("1–2 of 2 volumes")).toBeVisible();
     return view;
@@ -77,7 +77,7 @@ test("incomplete report survives panel navigation and clear removes the snapshot
     await start(view);
     await expect(view.getByText(/Results are partial/)).toBeVisible();
     await view.getByRole("button", { name: "Back to overview" }).click();
-    await view.getByRole("button", { name: "Disk Analyzer", exact: true }).click();
+    await view.getByRole("button", { name: "File and folder sizes", exact: true }).click();
     await expect(view.getByText(/Results are partial/)).toBeVisible();
     await view.getByRole("button", { name: "Clear scan" }).click();
     await expect(view.getByText("Scan cleared.")).toBeVisible();
@@ -99,7 +99,7 @@ test("cancellation disables new scans until the worker returns", async ({ page }
 
 test("Explorer handoff opens Disk Analyzer without scanning", async ({ page }) => {
     await openDisk(page);
-    await page.getByRole("button", { name: "File Explorer", exact: true }).click();
+    await page.locator("#navigation").getByRole("button", { name: "Files", exact: true }).click();
     const shortcut = page.getByRole("button", { name: "Analyze current directory" });
     await expect(shortcut).toBeEnabled();
     await shortcut.click();
@@ -111,7 +111,7 @@ test("legacy Duplicate Finder hands off a typed path without scanning", async ({
     await openDisk(page);
     await page.getByRole("button", { name: "Duplicates", exact: true }).click();
     await page.locator("#duplicates-root").fill("D:\\Archive ");
-    await page.getByRole("button", { name: "Open in Disk Analyzer" }).click();
+    await page.getByRole("button", { name: "Show folder sizes" }).click();
     await expect(page.locator("#storage-studio-view").getByLabel("Directory path")).toHaveValue("D:\\Archive ");
     expect(await page.evaluate(() => window.__diskMock.calls.filter(call => call.command === "storage_scan_directory").length)).toBe(0);
 });

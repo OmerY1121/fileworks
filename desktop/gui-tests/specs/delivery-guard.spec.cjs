@@ -29,9 +29,9 @@ test("requires both acknowledgements and publishes only by reviewed ID", async (
             return invoke(command, args);
         };
     });
-    await page.getByRole("button", { name: "DeliveryGuard", exact: true }).click();
-    const view = page.getByRole("region", { name: "DeliveryGuard", exact: true });
-    await view.getByRole("button", { name: "Review new delivery" }).click();
+    await page.getByRole("button", { name: "Delivery packages", exact: true }).click();
+    const view = page.getByRole("region", { name: "Delivery packages", exact: true });
+    await view.getByRole("button", { name: "Review new package" }).click();
     await expect(view.locator("#delivery-output")).toContainText("C:/Dest/approved.zip");
     await expect(view.locator("#delivery-files")).toContainText("Incomplete scan coverage");
     await expect(view.locator("#delivery-exclusions")).toContainText("private.txt");
@@ -65,8 +65,8 @@ test("recipient view reports changed content and checks independent trust eviden
             };
         };
     });
-    await page.getByRole("button", { name: "DeliveryGuard", exact: true }).click();
-    const view = page.getByRole("region", { name: "DeliveryGuard", exact: true });
+    await page.getByRole("button", { name: "Delivery packages", exact: true }).click();
+    const view = page.getByRole("region", { name: "Delivery packages", exact: true });
     await view.getByLabel("Expected receipt ID (optional)").fill("test-id");
     await view.getByText("Verify a sender signature", { exact: true }).click();
     await view.getByLabel("Trusted sender public key").fill("key");
@@ -85,7 +85,7 @@ test("Explorer opens review and updater launches only after explicit confirmatio
         updates: true
     });
     await page.goto("/");
-    await expect(page.getByRole("region", { name: "DeliveryGuard", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Delivery packages", exact: true })).toBeVisible();
     await expect(page.locator("#delivery-explorer")).toHaveText("Özet.txt");
     await page.evaluate(() => {
         const invoke = window.__TAURI__.core.invoke;

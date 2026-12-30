@@ -27,25 +27,25 @@ async function open(page, partial = false) {
         } }, dialog:{open:async()=>"/data"} };
     }, partial);
     await page.goto("/");
-    await page.getByRole("button",{name:"Storage Studio",exact:true}).click();
+    await page.getByRole("button",{name:"Disk tools",exact:true}).click();
     return page.locator("#storage-studio-view");
 }
 async function scan(view) {
-    await view.getByRole("button",{name:"Disk Analyzer",exact:true}).click();
+    await view.getByRole("button",{name:"File and folder sizes",exact:true}).click();
     await view.getByLabel("Directory path").fill("/data");
     await view.getByRole("button",{name:"Start scan"}).click();
     await expect(view.getByRole("button",{name:"Clear scan",exact:true})).toBeEnabled();
     await view.getByRole("button",{name:"Back to overview"}).click();
-    await view.getByRole("button",{name:"Interactive Treemap",exact:true}).click();
+    await view.getByRole("button",{name:"Disk map",exact:true}).click();
     await expect(view.locator(".fw-treemap-chart rect")).toHaveCount(3);
 }
 test("treemap requires a scan and links to Disk Analyzer",async({page})=>{
     const view=await open(page);
-    await view.getByRole("button",{name:"Interactive Treemap",exact:true}).click();
-    await expect(view.getByText("Start a directory scan in Disk Analyzer first.")).toBeVisible();
+    await view.getByRole("button",{name:"Disk map",exact:true}).click();
+    await expect(view.getByText("Scan a folder in File and folder sizes first.")).toBeVisible();
     expect(await page.evaluate(()=>window.__mapCalls.some(c=>c.command==="storage_treemap"))).toBe(false);
-    await view.getByRole("button",{name:"Open Disk Analyzer"}).click();
-    await expect(view.locator(".fw-storage-panel-title")).toHaveText("Disk Analyzer");
+    await view.getByRole("button",{name:"Show folder sizes"}).click();
+    await expect(view.locator(".fw-storage-panel-title")).toHaveText("File and folder sizes");
 });
 test("indexed navigation and tile-limit changes reuse the same scan",async({page})=>{
     const view=await open(page); await scan(view);
@@ -71,11 +71,11 @@ test("keyboard file details and grouped/zero-size warnings are visible",async({p
 });
 test("clearing the shared scan removes the map",async({page})=>{
     const view=await open(page); await scan(view);
-    await view.getByRole("button",{name:"Open Disk Analyzer"}).click();
+    await view.getByRole("button",{name:"Show folder sizes"}).click();
     await view.getByRole("button",{name:"Clear scan",exact:true}).click();
     await expect(view.getByText("Scan cleared.")).toBeVisible();
     await view.getByRole("button",{name:"Back to overview"}).click();
-    await view.getByRole("button",{name:"Interactive Treemap",exact:true}).click();
-    await expect(view.getByText("Start a directory scan in Disk Analyzer first.")).toBeVisible();
+    await view.getByRole("button",{name:"Disk map",exact:true}).click();
+    await expect(view.getByText("Scan a folder in File and folder sizes first.")).toBeVisible();
     await expect(view.locator(".fw-treemap-chart")).toHaveCount(0);
 });

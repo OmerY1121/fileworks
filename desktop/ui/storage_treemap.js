@@ -73,7 +73,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             if (phase === "ready") {
                 if (busy) { pending = true; publish(fwText("Waiting for previous treemap request…"), true); }
                 else void load([]);
-            } else publish(phase === "idle" ? fwText("Start a directory scan in Disk Analyzer first.") : fwText("Wait for the directory scan operation to finish."));
+            } else publish(phase === "idle" ? fwText("Scan a folder in File and folder sizes first.") : fwText("Wait for the directory scan operation to finish."));
         }
         const unsubscribe = session.subscribe(sync);
         sync(session.snapshot());
@@ -106,11 +106,11 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function tileName(tile) { return tile.kind === "Other" ? fwText("Other ({} entries)", (tile.entryCount)) : tile.name; }
     function render(body) {
         if (!window.__TAURI__?.core?.invoke) {
-            body.append(el("p", "fw-storage-notice", fwText("Interactive Treemap requires the desktop application. No operation has been started."))); return;
+            body.append(el("p", "fw-storage-notice", fwText("This tool requires the desktop application. No operation has been started."))); return;
         }
         const section = el("section", "fw-disk-block");
         const tools = el("div", "fw-disk-actions");
-        const goDisk = button(fwText("Open Disk Analyzer"), () => globalThis.FileWorksStorageStudio.controller().open("disk"));
+        const goDisk = button(fwText("Show folder sizes"), () => globalThis.FileWorksStorageStudio.controller().open("disk"));
         const back = button(fwText("Parent folder"), () => nav.back());
         const root = button(fwText("Scan root"), () => nav.root());
         const refresh = button(fwText("Refresh map"), () => nav.refresh());
@@ -133,8 +133,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             const map = state.map;
             content.append(el("h4", "fw-disk-path", map.displayRoot), el("p", "", fwText("{} logical size · {} direct entries", (disk.formatBytes(map.logicalBytes)), (map.totalEntries))));
             if (!map.complete && !state.message.includes(fwText("Incomplete"))) content.append(el("p", "fw-storage-notice", fwText("Incomplete scan: partial results only.")));
-            if (map.zeroSizeEntries) content.append(el("p", "fw-disk-note", fwText("{} zero-size entries have no visible area. Use Disk Analyzer to browse them.", (map.zeroSizeEntries))));
-            if (map.groupedEntries) content.append(el("p", "fw-disk-note", fwText("{} entries are grouped into Other. Increase the tile limit or browse in Disk Analyzer.", (map.groupedEntries))));
+            if (map.zeroSizeEntries) content.append(el("p", "fw-disk-note", fwText("{} zero-size entries have no visible area. Use File and folder sizes to browse them.", (map.zeroSizeEntries))));
+            if (map.groupedEntries) content.append(el("p", "fw-disk-note", fwText("{} entries are grouped into Other. Increase the tile limit or browse in File and folder sizes.", (map.groupedEntries))));
             const detail = el("p", "fw-treemap-detail", fwText("Select a file or grouped tile for details. Open a directory to zoom in.")); detail.setAttribute("role", "status");
             function activate(tile) {
                 if (state.loading) return;

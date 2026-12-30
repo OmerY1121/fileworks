@@ -157,7 +157,7 @@ byId("copy-hash").addEventListener("click", async () => {
         byId("copy-hash").textContent = fwText("Copied");
 
         setTimeout(() => {
-            byId("copy-hash").textContent = fwText("Copy hash");
+            byId("copy-hash").textContent = fwText("Copy checksum");
         }, 1500);
     } catch {
         window.alert(

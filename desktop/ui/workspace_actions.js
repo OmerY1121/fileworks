@@ -309,7 +309,7 @@ globalThis.fwWorkspace = (() => {
         }
         d.append(node("small", fwText("Up to 100,000 entries. Check available disk space. Existing destinations are never replaced.")));
         d.addEventListener("close", () => {password.value = repeat.value = "";});
-        submit(d,create ? fwText("Create Archive") : fwText("Extract"), async () => {
+        submit(d,create ? fwText("Create archive") : fwText("Extract"), async () => {
             ensureReady();
             if (create && password.value !== repeat.value) throw Error(fwText("Passwords do not match."));
             if (create && !dest.value.toLowerCase().endsWith("." + format.value)) throw Error(fwText("Check the archive extension."));
@@ -412,7 +412,8 @@ globalThis.fwWorkspace = (() => {
         return {jobs,skipped,conflicts};
     }
     function transfer(items, folder, action, pasted = null) {
-        const d = dialog(fwText("Review file operations"));
+        const renaming = action === "rename";
+        const d = dialog(renaming ? fwText("Rename files") : fwText("Review changes"));
         const target = field(fwText("Destination"),folder);
         const prefix = field(fwText("Name prefix"),fwText("File") + "-");
         const policy = node("select");
@@ -433,6 +434,19 @@ globalThis.fwWorkspace = (() => {
             d.append(node("small",fwText("Applies to all conflicts in this batch.")));
         }
         const before = node("pre",items.map(item=>item.path).join("\n"));
+        const names = node("div");
+        function showNames(planned) {
+            const table = node("table");
+            const header = table.createTHead().insertRow();
+            header.append(node("th",fwText("Old name")),node("th",fwText("New name")));
+            const body = table.createTBody();
+            items.forEach((item,index) => {
+                const destination = planned?.[index].destination;
+                const name = destination?.split(/[\\/]/).pop();
+                body.insertRow().append(node("td",item.name),node("td",name ?? "—"));
+            });
+            names.replaceChildren(table);
+        }
         const status = node("p");
         const review = button(fwText("Preview changes"),async () => {
             reset();
@@ -441,7 +455,8 @@ globalThis.fwWorkspace = (() => {
                 const result = await plan(items,target.value,action,policy.value,prefix.value);
                 if (!d.open || stamp !== revision) return;
                 jobs = result.jobs;
-                before.textContent = [...result.conflicts,...jobs.map(j=>j.source+" → "+j.destination)].join("\n");
+                if (renaming) showNames(jobs);
+                else before.textContent = [...result.conflicts,...jobs.map(j=>j.source+" → "+j.destination)].join("\n");
                 status.textContent = fwText("{} planned · {} skipped",jobs.length,result.skipped);
                 apply.disabled=false;
             } catch (e) {status.textContent=fwText(String(e.message||e));}
@@ -463,10 +478,25 @@ globalThis.fwWorkspace = (() => {
             runQueue();
         });
         let jobs, revision=0;
-        function reset() {revision++;jobs=null;apply.disabled=true;status.textContent="";}
+        function reset() {
+            revision++;
+            jobs = null;
+            apply.disabled = true;
+            status.textContent = "";
+            if (renaming) showNames(null);
+        }
         d.addEventListener("input",reset);
         reset();
-        d.append(node("strong",fwText(action)),before,status,review,apply);
+        if (renaming) {
+            names.className = "rename-list";
+            const controls = node("div");
+            controls.className = "rename-controls";
+            controls.append(d.querySelector("button"),review,apply);
+            d.append(node("small",folder),names,status,controls);
+            prefix.focus();
+        } else {
+            d.append(node("strong",fwText(action)),before,status,review,apply);
+        }
     }
     const batch = guard(async (panel,action,target) => {
         const folder = target || (action === "rename" ? panel.current :

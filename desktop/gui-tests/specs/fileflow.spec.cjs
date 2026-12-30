@@ -48,8 +48,8 @@ async function open(page) {
             }
         };
     });
-    await page.getByRole("button", { name: "FileFlow Automation", exact: true }).click();
-    return page.getByRole("region", { name: "FileFlow Automation" });
+    await page.getByRole("button", { name: "Automation", exact: true }).click();
+    return page.getByRole("region", { name: "Automation" });
 }
 
 async function addAction(view, kind) {

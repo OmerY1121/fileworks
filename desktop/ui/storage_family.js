@@ -81,7 +81,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function block(title){const n=el("section","fw-disk-block");n.append(el("h3","",title));return n;}
     function bar(...children){const n=el("div","fw-disk-actions");n.append(...children);return n;}
     function render(body){
-        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("Family & Guardian requires the desktop application. No operation has been started.")));return;}
+        if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("This tool requires the desktop application. No operation has been started.")));return;}
         session.sync();let disposed=false,offset=0,rows=[];
         const picker=block(fwText("Choose a focus Passport")),family=block(fwText("File family")),guardian=block(fwText("Last Copy Guardian"));
         const status=el("p","fw-disk-status");status.setAttribute("role","status");

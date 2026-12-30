@@ -4,19 +4,19 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
     const groups = [
         [fwText("Analyze"), [
-            ["disk", fwText("Disk Analyzer"), "storage", fwText("Explore volumes, folders and file sizes.")],
-            ["treemap", fwText("Interactive Treemap"), "columns", fwText("Visualize how files and folders use space.")],
-            ["health", fwText("Storage Health"), "storage", fwText("Review capacity, known redundancy and recommendations.")]
+            ["disk", fwText("File and folder sizes"), "storage", fwText("See how much space each folder uses.")],
+            ["treemap", fwText("Disk map"), "columns", fwText("Larger blocks take up more space.")],
+            ["health", fwText("Disk status"), "history", fwText("Check free space and review storage recommendations.")]
         ]],
-        [fwText("Find and understand"), [
-            ["duplicates", fwText("Duplicate Manager"), "copy", fwText("Review independent copies of identical files.")],
-            ["photos", fwText("Similar Photos"), "files", fwText("Compare visually similar photos.")],
-            ["passport", fwText("File Passport"), "history", fwText("Track file identity and changes.")],
-            ["family", fwText("Family & Guardian"), "files", fwText("Explore file relationships and last-copy protection.")]
+        [fwText("Files and copies"), [
+            ["duplicates", fwText("Duplicate files"), "copy", fwText("Find files with identical contents.")],
+            ["photos", fwText("Similar photos"), "files", fwText("Group photos that look alike.")],
+            ["passport", fwText("File changes"), "history", fwText("See what changed since the last scan.")],
+            ["family", fwText("Related files"), "folder", fwText("Check whether a file is the last known copy.")]
         ]],
-        [fwText("Clean up and recover"), [
-            ["cleanup", fwText("Cleanup Simulator"), "queue", fwText("Review a cleanup plan before moving any files.")],
-            ["recovery", fwText("Recovery Center"), "recovery", fwText("Restore files moved to the recovery vault.")]
+        [fwText("Cleanup and recovery"), [
+            ["cleanup", fwText("Cleanup preview"), "queue", fwText("See which files would move to the vault.")],
+            ["recovery", fwText("Restore files"), "recovery", fwText("Restore files from the vault.")]
         ]]
     ];
     const features = groups.flatMap(([, items]) => items);
@@ -52,17 +52,10 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
     function mount(root) {
         if (!(root instanceof HTMLElement)) {
-            throw new TypeError(fwText("Invalid Storage Studio root"));
+            throw new TypeError(fwText("Invalid disk tools view"));
         }
         const shell = element("div", "fw-storage-studio");
         const overview = element("div", "fw-storage-overview");
-        const intro = element("header", "fw-storage-intro");
-        intro.append(
-            element("h2", "", fwText("Understand your storage")),
-            element("p", "", fwText("Analyze local storage, review duplicate files and plan safe cleanup. Your files stay on your device."))
-        );
-        overview.append(intro);
-
         const panel = element("section", "fw-storage-panel");
         panel.setAttribute("aria-labelledby", "fw-storage-panel-heading");
         const panelHeader = element("header", "fw-storage-panel-header");
@@ -70,6 +63,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         heading.tabIndex = -1;
         heading.id = "fw-storage-panel-heading";
         const body = element("div", "fw-storage-panel-body");
+        const hint = element("small", "fw-storage-hint");
         const cards = new Map();
         let active = null;
         let dispose = null;
@@ -104,6 +98,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             clearPanel();
             active = id;
             heading.textContent = feature[1];
+            hint.textContent = feature[3];
             overview.hidden = true;
             panel.hidden = false;
             const renderer = renderers.get(id);
@@ -147,8 +142,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             overview.append(section);
         }
         panelHeader.append(button("fw-storage-back", fwText("Back to overview"), showHome), heading);
-        panel.append(panelHeader, body);
-        shell.append(overview, panel, element("footer", "fw-storage-footer", fwText("Local processing · Review before cleanup · No automatic deletion")));
+        panel.append(panelHeader, hint, body);
+        shell.append(overview, panel);
         root.replaceChildren(shell);
         showHome();
         function suspend() {

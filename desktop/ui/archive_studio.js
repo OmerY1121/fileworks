@@ -5,20 +5,20 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     const operations = [
         {
             id: "create",
-            title: fwText("Create Archive"),
+            title: fwText("Create archive"),
             description: fwText("Compress files and folders."),
             symbol: "archive"
         },
         {
             id: "extract",
-            title: fwText("Extract Archive"),
-            description: fwText("Extract archive contents safely."),
+            title: fwText("Extract files"),
+            description: fwText("Unpack an archive into a folder."),
             symbol: "folder"
         },
         {
             id: "inspect",
-            title: fwText("Archive Inspector"),
-            description: fwText("Explore files, sizes and integrity."),
+            title: fwText("Archive contents"),
+            description: fwText("View files and check for errors."),
             symbol: "file"
         },
         {
@@ -94,7 +94,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
     function mount(root) {
         if (!(root instanceof HTMLElement)) {
-            throw new TypeError(fwText("Invalid Archive Studio root"));
+            throw new TypeError(fwText("Invalid archive view"));
         }
 
         const shell = element("section", "fw-archive-studio");
@@ -106,7 +106,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
         navigation.setAttribute(
             "aria-label",
-            fwText("Archive Studio operations")
+            fwText("Archive operations")
         );
 
         const content = element(
@@ -225,6 +225,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             panel.append(
                 back,
                 title,
+                element("small", "fw-archive-muted", operation.description),
                 body
             );
 
@@ -264,6 +265,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
                 () => open(operation.id)
             );
 
+            node.title = operation.description;
             navigationButtons.set(operation.id, node);
             (basicOperations.has(operation.id) ? navigation : advancedControls).append(node);
         }

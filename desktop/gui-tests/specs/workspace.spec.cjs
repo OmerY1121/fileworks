@@ -68,7 +68,7 @@ test("hashes a file selected through Browse", async ({ page }) => {
     ).toHaveValue(source);
 
     await page.getByRole("button", {
-        name: "Calculate hash",
+        name: "Calculate",
         exact: true
     }).click();
 

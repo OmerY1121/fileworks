@@ -2,25 +2,25 @@
 
 const modules = [
     ["home", fwText("Home"), "home", fwText("Your FileWorks workspace.")],
-    ["explorer", fwText("File Explorer"), "folder", fwText("Browse and manage files.")],
-    ["compare", fwText("Compare"), "compare", fwText("Compare file contents and directories.")],
-    ["compare-studio", fwText("Compare & Merge Studio"), "columns", fwText("Compare and merge local files and folders.")],
-    ["duplicates", fwText("Duplicates"), "duplicates", fwText("Find duplicate files.")],
-    ["hash", fwText("Hash Tools"), "hash", fwText("Calculate and verify file hashes.")],
-    ["archive-studio", fwText("Archive Studio"), "archive", fwText("Create, inspect and verify archives.")],
-    ["storage-studio", fwText("Storage Studio"), "storage", fwText("Analyze and manage local storage.")],
-    ["fileflow", fwText("FileFlow Automation"), "flow", fwText("Build and preview local workflows with blocks.")],
-    ["delivery-guard", "DeliveryGuard", "archive", fwText("Review, verify and update delivery packages.")],
-    ["queue", fwText("Operation Queue"), "queue", fwText("Monitor file operations.")],
-    ["history", fwText("History"), "history", fwText("Review recorded operations.")],
-    ["recovery", fwText("Recovery"), "recovery", fwText("Inspect and recover file operations.")],
-    ["settings", fwText("Settings"), "settings", fwText("Configure FileWorks.")]
+    ["explorer", fwText("Files"), "folder", fwText("Open two folders side by side.")],
+    ["compare", fwText("Compare"), "compare", fwText("Check if two files match.")],
+    ["compare-studio", fwText("Compare and merge"), "columns", fwText("Review differences and sync folders.")],
+    ["duplicates", fwText("Duplicates"), "duplicates", fwText("Find files with the same content.")],
+    ["hash", fwText("File checksums"), "hash", fwText("Calculate and verify file hashes.")],
+    ["archive-studio", fwText("Archives"), "archive", fwText("Create, extract or check an archive.")],
+    ["storage-studio", fwText("Disk tools"), "storage", fwText("See what’s taking up space.")],
+    ["fileflow", fwText("Automation"), "flow", fwText("Set up rules for recurring tasks.")],
+    ["delivery-guard", fwText("Delivery packages"), "archive", fwText("Check or update a package.")],
+    ["queue", fwText("Queue"), "queue", fwText("See running and pending jobs.")],
+    ["history", fwText("History"), "history", fwText("View past operations.")],
+    ["recovery", fwText("Recovery"), "recovery", fwText("Check which operations you can undo.")],
+    ["settings", fwText("Settings"), "settings", fwText("Language, theme and preferences")]
 ];
 
 // Keep all tools reachable without mode switches or extra backend requests.
 const navigationGroups = [
-    [fwText("Basic tools"), ["home", "explorer", "archive-studio", "storage-studio", "compare", "duplicates", "hash"]],
-    [fwText("Advanced studios"), ["compare-studio", "fileflow", "delivery-guard"]],
+    [fwText("Tools"), ["home", "explorer", "archive-studio", "storage-studio", "compare", "duplicates", "hash"]],
+    [fwText("Advanced"), ["compare-studio", "fileflow", "delivery-guard"]],
     [fwText("Management"), ["queue", "history", "recovery", "settings"]]
 ];
 
@@ -57,6 +57,11 @@ function selectPage(id) {
 
     const previousPage = activePage;
     activePage = id;
+    if (id === "home") {
+        arrangeDashboard();
+    } else if (id !== previousPage) {
+        recentTools = [id, ...recentTools.filter(tool => tool !== id)].slice(0, 4);
+    }
     if (id === "history" && typeof loadHistory === "function") loadHistory();
 
     byId("page-title").textContent = module[1];
@@ -80,10 +85,6 @@ function selectPage(id) {
         id === "settings" ||
         toolPages.includes(id);
 
-    byId("module-title").textContent = module[1];
-    byId("module-icon").innerHTML = icon(module[2]);
-    byId("module-description").textContent =
-        fwText("Choose a tool to work with your local files.");
 
     byId("workspace-status").textContent =
         id === "explorer"
@@ -146,10 +147,7 @@ function buildNavigation() {
             button.title = title;
             button.setAttribute("aria-label", title);
             button.innerHTML = icon(symbol);
-            const short = { explorer: fwText("Files"), "archive-studio": fwText("Archives"),
-                "storage-studio": fwText("Storage"), "compare-studio": fwText("Compare and merge"),
-                fileflow: "FileFlow", hash: fwText("Verify a file") };
-            label.textContent = short[id] || title;
+            label.textContent = title;
             button.append(label);
             button.addEventListener("click", () => openWorkspacePage(id));
             group.append(button);
@@ -161,17 +159,34 @@ function buildNavigation() {
 
 // Create the dashboard once; filter its small fixed catalogue without rebuilding DOM.
 const dashboardSections = [];
+const dashboardCards = [];
+const favorites = new Set(readPreference("fileworks.favorites", "").split(",")
+    .filter(id => modules.some(([tool]) => id === tool && id !== "home")));
+let recentTools = [];
+
+function arrangeDashboard() {
+    const [pinned, recent] = dashboardSections;
+    for (const card of dashboardCards) {
+        const { id, pin, title, row, group } = card;
+        const saved = favorites.has(id);
+        pin.setAttribute("aria-pressed", String(saved));
+        pin.title = saved ? fwText("Remove {} from favorites", title) : fwText("Add {} to favorites", title);
+        pin.textContent = saved ? "★" : "☆";
+        const section = saved ? pinned : recentTools.includes(id) ? recent : group;
+        section.grid.append(row);
+    }
+    filterDashboard();
+}
+
 function filterDashboard() {
     const query = byId("dashboard-search").value.trim().toLocaleLowerCase(globalThis.fileWorksLocale);
     let visible = 0;
-    for (const { section, cards } of dashboardSections) {
-        let count = 0;
-        for (const { button, search } of cards) {
-            button.hidden = !search.includes(query);
-            if (!button.hidden) count++;
-        }
-        section.hidden = count === 0;
-        visible += count;
+    for (const { row, search } of dashboardCards) {
+        row.hidden = !search.includes(query);
+        if (!row.hidden) visible++;
+    }
+    for (const { section, grid } of dashboardSections) {
+        section.hidden = !grid.querySelector(".dashboard-row:not([hidden])");
     }
     byId("dashboard-status").textContent = visible === 0
         ? fwText("No matching tools. Try another search.")
@@ -181,7 +196,7 @@ function filterDashboard() {
 
 function buildDashboard() {
     const fragment = document.createDocumentFragment();
-    for (const [name, ids] of navigationGroups) {
+    for (const [name, ids] of [[fwText("Favorites"), []], [fwText("Recently used"), []], ...navigationGroups]) {
         const section = document.createElement("section");
         section.className = "dashboard-group";
         section.setAttribute("aria-label", name);
@@ -189,7 +204,7 @@ function buildDashboard() {
         heading.textContent = name;
         const grid = document.createElement("div");
         grid.className = "dashboard-grid";
-        const cards = [];
+        const group = { section, grid };
         for (const id of ids.filter(id => id !== "home")) {
             const [, title, symbol, description] = modules.find(item => item[0] === id);
             const button = document.createElement("button");
@@ -208,11 +223,25 @@ function buildDashboard() {
             copy.append(label, detail);
             button.append(glyph, copy);
             button.addEventListener("click", () => openWorkspacePage(id));
-            cards.push({ button, search: `${title} ${description} ${name}`.toLocaleLowerCase(globalThis.fileWorksLocale) });
-            grid.append(button);
+            const row = document.createElement("div");
+            row.className = "dashboard-row";
+            const pin = document.createElement("button");
+            pin.type = "button";
+            pin.className = "dashboard-pin";
+            pin.setAttribute("aria-label", fwText("Favorite: {}", title));
+            pin.addEventListener("click", () => {
+                if (favorites.has(id)) favorites.delete(id);
+                else favorites.add(id);
+                savePreference("fileworks.favorites", [...favorites].join(","));
+                arrangeDashboard();
+                pin.focus();
+            });
+            row.append(button, pin);
+            const search = `${title} ${description} ${name}`.toLocaleLowerCase(globalThis.fileWorksLocale);
+            dashboardCards.push({ id, row, title, pin, group, search });
         }
         section.append(heading, grid);
-        dashboardSections.push({ section, cards });
+        dashboardSections.push(group);
         fragment.append(section);
     }
     byId("dashboard-groups").replaceChildren(fragment);
@@ -230,7 +259,7 @@ function buildDashboard() {
         }
     });
     byId("dashboard-clear").addEventListener("click", clear);
-    filterDashboard();
+    arrangeDashboard();
 }
 
 let theme = readPreference("fileworks.theme", "system");

@@ -152,7 +152,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
     function render(body) {
         if (!window.__TAURI__?.core?.invoke) {
-            body.append(el("p", "fw-storage-notice", fwText("Disk Analyzer requires the desktop application. No operation has been started.")));
+            body.append(el("p", "fw-storage-notice", fwText("This tool requires the desktop application. No operation has been started.")));
             return;
         }
         let disposed = false;

@@ -1,7 +1,12 @@
 # FileWorks
 
-FileWorks is a local-first file management and automation suite
-under development for Windows. The core also runs on Linux.
+FileWorks is a dual-pane file manager for Windows. The core also runs on Linux.
+
+This repository contains the desktop app, command-line tools and tests.
+The licence server and release signing tools are maintained separately.
+Source builds do not include production credentials.
+
+[Windows downloads and beta terms](https://github.com/OmerY1121/fileworks-releases)
 
 ## Current version
 

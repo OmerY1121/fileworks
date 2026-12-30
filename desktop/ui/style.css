@@ -1073,17 +1073,22 @@ p {
 .workspace-skip:focus { transform: none; }
 :where(input, select, textarea, a):focus-visible, #page-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #module-view, #dashboard-groups { display: grid; gap: 12px; min-width: 0; }
+#page-help { margin-left: auto; margin-right: 6px; font-weight: bold; }
 .dashboard-intro { display: grid; gap: 8px; padding: 12px; }
-.dashboard-intro h2, .dashboard-intro p, .dashboard-group h2 { margin: 0; }
+.dashboard-intro p, .dashboard-group h2 { margin: 0; }
 .dashboard-intro label { font-weight: 600; }
 .dashboard-search-row { display: flex; flex-wrap: wrap; gap: 8px; }
 #dashboard-search { flex: 1; min-width: min(100%, 160px); padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-small); background: var(--background); color: var(--text); font: inherit; }
 #dashboard-status { font-size: 12px; }
 .dashboard-group { display: grid; border: 1px solid var(--border); }
-.dashboard-group h2 { padding: 6px 10px; background: linear-gradient(var(--bar-top), var(--bar-bottom)); font-size: 13px; border-bottom: 1px solid var(--border); }
+.dashboard-group h2 { padding: 6px 10px; background: var(--surface); font-size: 13px; border-bottom: 1px solid var(--border); }
 .dashboard-grid { display: grid; }
 .dashboard-tool { min-width: 0; min-height: 36px; align-items: center; justify-content: flex-start; padding: 5px 9px; gap: 9px; text-align: left; white-space: normal; border: 0; border-radius: 0; background: var(--surface); box-shadow: none; }
-.dashboard-tool + .dashboard-tool { border-top: 1px solid var(--border); }
+.dashboard-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px; }
+.dashboard-pin { border: 0; background: var(--surface); box-shadow: none; font-size: 18px; padding: 0; }
+.dashboard-pin[aria-pressed="true"] { color: #ad6600; }
+:root[data-theme="dark"] .dashboard-pin[aria-pressed="true"] { color: #ffc452; }
+.dashboard-row + .dashboard-row { border-top: 1px solid var(--border); }
 .dashboard-tool > span:last-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; min-width: 0; overflow-wrap: anywhere; }
 .dashboard-tool small { color: var(--muted); }
 .dashboard-glyph { display: grid; place-items: center; width: 24px; flex: 0 0 24px; }
@@ -1298,3 +1303,11 @@ p {
     text-shadow: 0 1px #fff6;
 }
 #fw-guide .guide-controls button:last-child:active { background: #98bc31; }
+
+.rename-list { max-height: 32vh; overflow: auto; }
+.rename-list table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.rename-list :is(th, td) { padding: 6px 8px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rename-list th { position: sticky; top: 0; background: var(--surface); }
+.rename-list td { border-top: 1px solid var(--border); }
+.rename-controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.rename-controls button:first-child { margin-right: auto; }

@@ -27,7 +27,7 @@ test("all original tools remain in three navigation groups", async ({ page }) =>
 
 test("buttons show a pressed state and respect reduced motion", async ({ page }) => {
     const view = await home(page);
-    const card = view.getByRole("button", { name: "Open File Explorer" });
+    const card = view.getByRole("button", { name: "Open Files" });
     await card.hover();
     await page.mouse.down();
     await expect(card).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 1)");
@@ -56,7 +56,7 @@ test("dashboard search is case insensitive and clears empty results", async ({ p
     const search = view.getByLabel("Find a tool");
     await search.fill("  ARCHIVE  ");
     await expect(view.locator(".dashboard-tool:visible")).toHaveCount(1);
-    await expect(view.getByRole("button", { name: "Open Archive Studio" })).toBeVisible();
+    await expect(view.getByRole("button", { name: "Open Archives" })).toBeVisible();
     await search.fill("does-not-exist");
     await expect(view.getByRole("status")).toHaveText("No matching tools. Try another search.");
     await view.getByRole("button", { name: "Clear", exact: true }).click();
@@ -68,7 +68,7 @@ test("dashboard search matches descriptions and Escape resets it", async ({ page
     const view = await home(page);
     const search = view.getByLabel("Find a tool");
     await search.fill("hashes");
-    await expect(view.getByRole("button", { name: "Open Hash Tools" })).toBeVisible();
+    await expect(view.getByRole("button", { name: "Open File checksums" })).toBeVisible();
     await expect(view.locator(".dashboard-tool:visible")).toHaveCount(1);
     await search.press("Escape");
     await expect(search).toHaveValue("");
@@ -95,7 +95,7 @@ test("keyboard skip link and navigation move focus into the workspace", async ({
     await page.keyboard.press("Enter");
     await expect(page.locator("#page-title")).toBeFocused();
     await expect(page.locator("#page-title")).toHaveText("Home");
-    const card = page.getByRole("button", { name: "Open Compare & Merge Studio", exact: true });
+    const card = page.getByRole("button", { name: "Open Compare and merge", exact: true });
     await card.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#compare-studio-view")).toBeVisible();
@@ -105,8 +105,8 @@ test("keyboard skip link and navigation move focus into the workspace", async ({
 test("narrow dashboard retains tool labels and does not overflow horizontally", async ({ page }) => {
     await page.setViewportSize({ width: 620, height: 740 });
     const view = await home(page);
-    await expect(nav(page, "compare-studio")).toHaveAccessibleName("Compare & Merge Studio");
-    await expect(view.getByRole("button", { name: "Open Compare & Merge Studio" })).toBeVisible();
+    await expect(nav(page, "compare-studio")).toHaveAccessibleName("Compare and merge");
+    await expect(view.getByRole("button", { name: "Open Compare and merge" })).toBeVisible();
     expect(await page.locator(".workspace").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
 
@@ -123,4 +123,31 @@ test("dashboard follows light and dark theme preferences", async ({ page }) => {
     await nav(page, "home").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     expect(await card.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(dark);
+});
+
+test("page help opens the relevant guide section without navigating away", async ({page}) => {
+    await page.goto("/");
+    await nav(page, "storage-studio").click();
+    await page.locator("#page-help").click();
+    await expect(page.locator("#fw-guide h2")).toHaveText("What’s taking up space?");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#fw-guide")).not.toBeVisible();
+    await expect(page.locator("#storage-studio-view")).toBeVisible();
+    await expect(page.locator("#page-help")).toBeFocused();
+});
+
+test("favorites persist and recent tools only appear once per session", async ({page}) => {
+    const view = await home(page);
+    const pin = view.getByRole("button", {name:"Favorite: Archives"});
+    await pin.click();
+    const saved = view.getByRole("region", {name:"Favorites"});
+    await expect(saved.locator(".dashboard-tool")).toHaveCount(1);
+    await page.reload();
+    await nav(page, "compare").click();
+    await nav(page, "home").click();
+    await expect(saved.locator(".dashboard-tool")).toHaveCount(1);
+    await expect(view.getByRole("region", {name:"Recently used"})).toContainText("Compare");
+    await expect(view.locator(".dashboard-tool")).toHaveCount(13);
+    await pin.click();
+    await expect(saved).toBeHidden();
 });

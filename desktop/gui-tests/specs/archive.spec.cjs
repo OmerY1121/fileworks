@@ -58,7 +58,7 @@ test("creates archives using native picker selections", async ({ page }) => {
     const second = "C:\\Documents\\report.pdf";
     const folder = "C:\\Photos";
 
-    const { panel } = await setup(page, "Create Archive", {
+    const { panel } = await setup(page, "Create archive", {
         selections: [
             [source, second],
             folder,
@@ -108,7 +108,7 @@ test("creates archives using native picker selections", async ({ page }) => {
     await expect(compression).toBeEnabled();
     await expect(compression).toHaveValue("balanced");
 
-    await submit(panel, "Create Archive");
+    await submit(panel, "Create archive");
 
     await expect(
         panel.locator(".fw-archive-message").last()
@@ -138,7 +138,7 @@ test("creates archives using native picker selections", async ({ page }) => {
 });
 
 test("extracts into a new path selected from a parent folder", async ({ page }) => {
-    const { panel } = await setup(page, "Extract Archive", {
+    const { panel } = await setup(page, "Extract files", {
         selections: [
             archive,
             "D:\\Backups"
@@ -164,7 +164,7 @@ test("extracts into a new path selected from a parent folder", async ({ page }) 
 
     await input.fill(destination);
 
-    await submit(panel, "Extract Archive");
+    await submit(panel, "Extract files");
 
     await expect(
         panel.locator(".fw-archive-result")
@@ -183,7 +183,7 @@ test("paginates archive inspector entries", async ({ page }) => {
         (_, index) => entry(`file-${index + 1}.txt`)
     );
 
-    const { panel } = await setup(page, "Archive Inspector", {
+    const { panel } = await setup(page, "Archive contents", {
         responses: {
             inspect: {
                 data: {
@@ -226,7 +226,7 @@ test("paginates archive inspector entries", async ({ page }) => {
 test("supports checksum verification and SHA-256 inspection", async ({ page }) => {
     const hash = "ab".repeat(32);
 
-    const { panel } = await setup(page, "Archive Inspector", {
+    const { panel } = await setup(page, "Archive contents", {
         responses: {
             verify: {
                 data: {
@@ -567,7 +567,7 @@ test("displays compression recommendations and estimates", async ({ page }) => {
 });
 
 test("keeps live progress and cancellation available through Queue", async ({ page }) => {
-    const { panel, view } = await setup(page, "Archive Inspector", {
+    const { panel, view } = await setup(page, "Archive contents", {
         deferred: ["inspect"]
     });
 
@@ -579,7 +579,7 @@ test("keeps live progress and cancellation available through Queue", async ({ pa
     ).toContainText("50.0%");
 
     await page.getByRole("button", {
-        name: /Operation Queue/i
+        name: /Queue/i
     }).click();
 
     const queue = page.locator("#queue-view");
@@ -597,7 +597,7 @@ test("keeps live progress and cancellation available through Queue", async ({ pa
     await expect(queue).toContainText("Operation cancelled.");
 
     await page.getByRole("button", {
-        name: /Archive Studio/i
+        name: /Archives/i
     }).click();
 
     await expect(
@@ -616,7 +616,7 @@ test("keeps live progress and cancellation available through Queue", async ({ pa
 });
 
 test("restores form availability after backend failures", async ({ page }) => {
-    const { panel } = await setup(page, "Archive Inspector", {
+    const { panel } = await setup(page, "Archive contents", {
         responses: {
             inspect: {
                 ok: false,
@@ -659,7 +659,7 @@ test("restores form availability after backend failures", async ({ page }) => {
 });
 
 test("preserves manually entered paths when file selection is cancelled", async ({ page }) => {
-    const { panel } = await setup(page, "Archive Inspector", {
+    const { panel } = await setup(page, "Archive contents", {
         selections: [null]
     });
 
@@ -693,7 +693,7 @@ test("renders untrusted archive entry names as inert text", async ({ page }) => 
 
     const { panel } = await setup(
         page,
-        "Archive Inspector",
+        "Archive contents",
         {
             responses: {
                 inspect: {
@@ -729,7 +729,7 @@ test("renders untrusted archive entry names as inert text", async ({ page }) => 
 });
 
 test("archive folder browsing stays within the inspected listing", async ({page}) => {
-    const {panel} = await setup(page, "Archive Inspector", {
+    const {panel} = await setup(page, "Archive contents", {
         responses: {inspect:{data:{operation:"inspect",archive:archiveReport([
             entry("Docs/notes.txt"), entry("Images/photo.jpg")
         ])}}}

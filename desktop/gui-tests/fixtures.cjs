@@ -29,7 +29,7 @@ async function openArchiveStudio(page) {
     await page.goto("/");
 
     await page.getByRole("button", {
-        name: /Archive Studio/i
+        name: /Archives/i
     }).click();
 
     const view = page.locator("#archive-studio-view");

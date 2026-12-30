@@ -25,7 +25,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     const form = el("section",undefined,"fw-cs-card");
     const results = el("section",undefined,"fw-cs-card");
     const status = el("p",fwText("Choose a comparison or merge tool."),"fw-cs-status"); status.setAttribute("role","status");
-    const title = el("h2",fwText("Compare & Merge Studio"));
+    const title = el("h2",fwText("Compare and merge"));
     const mode = el("select"); mode.id = "fw-cs-mode"; mode.setAttribute("aria-label",fwText("Studio tool"));
     kinds.forEach(([v,t]) => mode.append(option(v,t)));
     const inputs = el("div",undefined,"fw-cs-grid");
@@ -34,7 +34,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     const confirmation = el("input"); confirmation.type="checkbox"; confirmation.id="fw-cs-confirm";
     const confirmationLabel = el("label",fwText("I reviewed the complete operation plan and approve creating new files only.")); confirmationLabel.htmlFor=confirmation.id;
     const confirmRow = el("div",undefined,"fw-cs-row"); confirmRow.append(confirmation,confirmationLabel);
-    form.append(title,el("p",fwText("Local comparisons are read-only. Review the plan before approving changes. Replacements and removals require original retention."),"fw-cs-muted"),mode,inputs,actions,status);
+    form.append(title,el("p",fwText("Comparing won’t change your files. Review changes before you apply them. Keep the originals when replacing or removing files."),"fw-cs-muted"),mode,inputs,actions,status);
     shell.append(form,results,confirmRow,sessionActions); root.append(shell);
     function field(key,label,type="text",choices=[]) {
         const wrap=el("label",undefined,"fw-cs-field"); wrap.append(el("span",label));
@@ -66,7 +66,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         else if(k==="recovery") { field("checkpoint",fwText("Checkpoint ID")).addEventListener("input",()=>{inspectedCheckpoint=null;inspectedVolume=null;refresh();}); field("volumeCheckpoint",fwText("Inspect multi-volume checkpoint"),"checkbox").addEventListener("change",()=>{inspectedCheckpoint=null;inspectedVolume=null;refresh();}); field("index",fwText("Operation index"),"number").min="0"; path("destination",fwText("Original destination file"),false,true); }
         else {
             const dir=["folder","rename","sync"].includes(k); path("left",dir?fwText("Left directory"):fwText("Left file"),dir); path("right",dir?fwText("Right directory"):fwText("Right file"),dir);
-            if(["file","folder"].includes(k)) field("metadata",fwText("Metadata only (not proof of identical content)"),"checkbox");
+            if(["file","folder"].includes(k)) field("metadata",fwText("Compare metadata only. File contents may differ."),"checkbox");
             if(k==="text") { field("whitespace",fwText("Whitespace"),"select",[["Exact",fwText("Exact")],["IgnoreTrailing",fwText("Ignore trailing")],["IgnoreAll",fwText("Ignore all")]]); field("detail",fwText("Inline differences"),"select",[["None",fwText("None")],["Word",fwText("Word")],["Character",fwText("Character")]]); field("endings",fwText("Ignore line endings"),"checkbox"); }
             if(k==="csv") field("keys",fwText("Key columns (one header per line)"),"textarea");
             if(k==="image") field("map",fwText("Show difference map"),"checkbox").checked=true;

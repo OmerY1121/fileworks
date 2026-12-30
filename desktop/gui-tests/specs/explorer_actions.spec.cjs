@@ -84,7 +84,11 @@ test("batch rename is previewed and undo requires confirmation",async({page})=>{
     const d=dialog(page);
     await d.locator("input").fill("Trip-");
     await btn(d,"Preview changes").click();
-    await expect(d.locator("pre")).toContainText("Trip-002.txt");
+    await expect(d.getByRole("columnheader")).toHaveText(["Old name","New name"]);
+    await expect(d.locator("tbody tr").nth(1).locator("td").last()).toHaveText("Trip-002.txt");
+    await d.locator("input").fill("Lake-");
+    await expect(btn(d,"Add to queue")).toBeDisabled();
+    await expect(d.locator("tbody")).not.toContainText("Trip-");
     await btn(d,"Cancel").click();
     await row(page).first().press("Control+z");
     await expect(page.locator("#recovery-action")).toHaveValue("undo-copy");
@@ -104,11 +108,11 @@ test("native archive password confirmation blocks mismatches",async({page})=>{
     const d=dialog(page);
     await d.locator("select").selectOption("7z");
     await d.locator("input[type=password]").first().fill("fixture");
-    await btn(d,"Create Archive").click();
+    await btn(d,"Create archive").click();
     await expect(d.getByRole("alert")).toHaveText("Passwords do not match.");
     expect(await calls(page,"native_archive")).toHaveLength(0);
     await d.locator("input[type=password]").last().fill("fixture");
-    await btn(d,"Create Archive").click();
+    await btn(d,"Create archive").click();
     await expect(d).toHaveCount(0);
     expect((await calls(page,"native_archive"))[0].destination).toMatch(/\.7z$/);
 });
