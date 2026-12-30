@@ -158,3 +158,15 @@ test("favorites persist and recent tools only appear once per session", async ({
     await pin.click();
     await expect(saved).toBeHidden();
 });
+
+test("recent tools show the latest first and stay in order when unpinned", async ({page}) => {
+    const view = await home(page);
+    for (const id of ["archive-studio", "hash", "compare", "hash", "home"]) await nav(page,id).click();
+    const recent = view.getByRole("region", {name:"Recently used"}).locator("strong");
+    await expect(recent).toHaveText(["File checksums", "Compare", "Archives"]);
+    const pin=view.getByRole("button",{name:"Favorite: Compare", exact:true});
+    await pin.click();
+    await expect(recent).toHaveText(["File checksums", "Archives"]);
+    await pin.click();
+    await expect(recent).toHaveText(["File checksums", "Compare", "Archives"]);
+});

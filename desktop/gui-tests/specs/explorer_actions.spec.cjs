@@ -365,3 +365,110 @@ test("Escape clears filter and Shift F10 retains a multi-selection",async({page}
     await expect(row(page).and(page.locator(".selected"))).toHaveCount(2);
     expect(await calls(page,"execute_file_operation")).toHaveLength(0);
 });
+
+test("Alt+Enter shows properties for the focused row without opening it", async ({page}) => {
+    await row(page).first().click();
+    await row(page).nth(1).press("Alt+Enter");
+    expect(await calls(page, "workspace_action")).toEqual([]);
+    await expect(dialog(page)).toHaveAccessibleName("Properties");
+    await expect(dialog(page)).toContainText("a.txt");
+    await btn(dialog(page), "Cancel").click();
+    await row(page).first().press("Enter");
+    expect((await calls(page, "workspace_action")).at(-1)).toMatchObject({action:"open",path:"C:\\Documents\\b.txt"});
+});
+
+test("failed folder navigation restores the address of the visible files", async ({page}) => {
+    const panel = page.locator(primary);
+    const input = panel.locator(".path-input");
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers.list_directory = () => { throw Error("Folder unavailable"); };
+    });
+    await input.fill("D:\\Unavailable");
+    await input.press("Enter");
+    await expect(panel.locator(".panel-status")).toContainText("Folder unavailable");
+    await expect(input).toHaveValue("C:\\Documents");
+    await expect(row(page)).toHaveCount(3);
+    await expect(panel.locator('[data-action="back"]')).toBeDisabled();
+});
+
+test("workspace counts follow multi-selection, filtering and reopening Files from Home", async ({page}) => {
+    const status = page.locator("#workspace-status");
+    await row(page).first().click();
+    await row(page).nth(1).click({modifiers:["Control"]});
+    await expect.soft(status).toHaveText("3 items · 2 selected");
+    await page.locator(primary).getByRole("searchbox").fill("txt");
+    await expect.soft(status).toHaveText("2 items");
+    await page.locator('#navigation [data-page="home"]').click();
+    await page.locator('[data-dashboard-page="explorer"]').click();
+    await expect(status).toHaveText("2 items");
+});
+
+test("sorting keeps the same selected files and filtering clears hidden selections", async ({page}) => {
+    const panel = page.locator(primary);
+    await row(page).first().click();
+    await row(page).last().click({modifiers:["Control"]});
+    await btn(panel, "Name").click();
+    await expect(panel.locator('.file-row[aria-pressed="true"] .file-name')).toHaveText(["b.txt","photos"]);
+    await expect(panel.locator(".panel-status")).toContainText("2 selected");
+    await panel.getByRole("searchbox").fill("a.txt");
+    await expect(panel.locator(".file-row.selected")).toHaveCount(0);
+    await expect(page.locator('[data-file-operation="move"]')).toBeDisabled();
+});
+
+test("late cut results cannot overwrite a newer copy", async ({page}) => {
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers.capture_source_identity = ({source}) => {
+            if (source.endsWith("b.txt")) return new Promise(resolve => { window.finishCut = () => resolve("first"); });
+            return "second";
+        };
+    });
+    await row(page).first().click();
+    await row(page).first().press("Control+x");
+    await row(page).nth(1).click();
+    await row(page).nth(1).press("Control+c");
+    await expect(page.locator("#operation-message")).toContainText("Ready to paste");
+    await page.evaluate(() => window.finishCut());
+    await row(page).nth(1).press("Control+v");
+    const review = dialog(page);
+    await expect(review.locator("strong")).toHaveText("copy", {ignoreCase:true});
+    await expect(review.locator("pre")).toHaveText("C:\\Documents\\a.txt");
+    expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+});
+
+test("editing the transfer folder removes the old destination preview", async ({page}) => {
+    await row(page).first().click();
+    await row(page).first().press("Control+c");
+    await row(page).first().press("Control+v");
+    const review = dialog(page);
+    const path = review.getByLabel("Destination",{exact:true});
+    await path.fill("D:\\Old");
+    await btn(review,"Preview changes").click();
+    await expect(review.locator("pre")).toContainText("D:\\Old");
+    await path.fill("D:\\New");
+    await expect(btn(review,"Add to queue")).toBeDisabled();
+    await expect(review.locator("pre")).toHaveText("C:\\Documents\\b.txt");
+    expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+});
+
+test("editing a copy while the source check is pending requires a fresh confirmation", async ({page}) => {
+    await page.evaluate(() => {
+        window.__fwWorkspaceMock.handlers.capture_source_identity = () =>
+            new Promise(resolve => { window.finishCheck = () => resolve("snapshot"); });
+    });
+    await row(page).first().click();
+    await page.locator('[data-file-operation="copy"]').click();
+    const target = page.locator("#operation-destination");
+    const confirm = page.locator("#operation-confirm");
+    await target.fill("D:\\Old\\b.txt");
+    await confirm.click();
+    await expect(confirm).toBeDisabled();
+    await target.fill("D:\\New\\b.txt");
+    await page.evaluate(() => window.finishCheck());
+    await expect(confirm).toBeEnabled();
+    expect(await calls(page,"execute_file_operation")).toHaveLength(0);
+    await expect(target).toHaveValue("D:\\New\\b.txt");
+    await page.evaluate(() => { window.__fwWorkspaceMock.handlers.capture_source_identity = () => "current"; });
+    await confirm.click();
+    await expect.poll(async () => (await calls(page,"execute_file_operation")).length).toBe(1);
+    expect((await calls(page,"execute_file_operation"))[0].request.destination).toBe("D:\\New\\b.txt");
+});

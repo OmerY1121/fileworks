@@ -72,6 +72,7 @@ globalThis.fwWorkspace = (() => {
     }
     const recent = [];
     let clipboard = null;
+    let clipboardRevision = 0;
     function createFolder(panel) {
         const path = panel.current;
         const d = dialog(fwText("New folder"));
@@ -346,8 +347,16 @@ globalThis.fwWorkspace = (() => {
         return snapshot;
     }
     async function remember(panel, action) {
+        const revision = ++clipboardRevision;
         clipboard = null;
-        const items = await capture(selection(panel));
+        let items;
+        try {
+            items = await capture(selection(panel));
+        } catch (error) {
+            if (revision === clipboardRevision) throw error;
+            return;
+        }
+        if (revision !== clipboardRevision) return;
         clipboard = {action,items};
         showOperationMessage(fwText("Ready to paste: {}",items.length),true);
     }
@@ -433,7 +442,8 @@ globalThis.fwWorkspace = (() => {
             labelInput(d,fwText("If the destination already exists"),policy);
             d.append(node("small",fwText("Applies to all conflicts in this batch.")));
         }
-        const before = node("pre",items.map(item=>item.path).join("\n"));
+        const sources = items.map(item=>item.path).join("\n");
+        const before = node("pre",sources);
         const names = node("div");
         function showNames(planned) {
             const table = node("table");
@@ -459,7 +469,9 @@ globalThis.fwWorkspace = (() => {
                 else before.textContent = [...result.conflicts,...jobs.map(j=>j.source+" → "+j.destination)].join("\n");
                 status.textContent = fwText("{} planned · {} skipped",jobs.length,result.skipped);
                 apply.disabled=false;
-            } catch (e) {status.textContent=fwText(String(e.message||e));}
+            } catch (e) {
+                if (d.open && stamp === revision) status.textContent=fwText(String(e.message||e));
+            }
         });
         const apply = button(fwText("Add to queue"), () => {
             if (!jobs || apply.disabled || !d.open) return;
@@ -484,6 +496,7 @@ globalThis.fwWorkspace = (() => {
             apply.disabled = true;
             status.textContent = "";
             if (renaming) showNames(null);
+            else before.textContent = sources;
         }
         d.addEventListener("input",reset);
         reset();
@@ -955,20 +968,25 @@ globalThis.fwWorkspace = (() => {
         const columns=["name","bytes","modified"];
         let sort="",direction=1;
         const collator = new Intl.Collator(fileWorksLocale,{numeric:true,sensitivity:"base"});
-        function filter(){
+        panel.searchInput = search;
+        function filter(keepSelection = false){
             if (panel.busy || !panel.allEntries) return;
             const query=search.value.toLocaleLowerCase(fileWorksLocale);
             panel.entries=panel.allEntries.filter(e=>e.name.toLocaleLowerCase(fileWorksLocale).includes(query));
             if (sort) panel.entries.sort((a,b)=>direction*(sort==="name" ? collator.compare(a.name,b.name) :
                 (a[sort]??-1)-(b[sort]??-1)));
-            panel.marked.clear();
-            panel.selected=panel.anchor=null;
+            if (!keepSelection) {
+                panel.marked.clear();
+                panel.selected=panel.anchor=null;
+            }
             panel.render();
             if (!panel.entries.length && query) panel.showMessage(fwText("No matches"));
             panel.status.textContent=fwText("{} items",panel.entries.length)+(panel.skipped ? fwText(" · {} inaccessible entries",panel.skipped):"");
+            if (panel.marked.size) panel.refreshSelection();
+            panel.refreshWorkspaceStatus();
             panel.updateControls();
         }
-        search.oninput=filter;
+        search.oninput=()=>filter();
         search.addEventListener("keydown",event=>{
             if(event.key==="Escape" && !panel.busy) {
                 event.preventDefault();
@@ -979,11 +997,12 @@ globalThis.fwWorkspace = (() => {
         });
         heads.forEach((head,i)=>{
             const control=button(head.textContent,()=>{
+                if (panel.busy) return;
                 direction=sort===columns[i]?-direction:1;
                 sort=columns[i];
                 heads.forEach(h=>h.removeAttribute("data-order"));
                 head.dataset.order=direction===1?"↑":"↓";
-                filter();
+                filter(true);
             });
             head.replaceChildren(control);
         });

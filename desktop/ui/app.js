@@ -94,6 +94,7 @@ function selectPage(id) {
                 : toolPages.includes(id)
                     ? module[1]
                     : fwText("Workspace overview");
+    if (id === "explorer") document.dispatchEvent(new Event("fileworks:explorer-visible"));
 
     document.querySelectorAll(".nav-button").forEach(button => {
         const active = button.dataset.page === activePage;
@@ -166,15 +167,19 @@ let recentTools = [];
 
 function arrangeDashboard() {
     const [pinned, recent] = dashboardSections;
+    const recentRows = [];
     for (const card of dashboardCards) {
         const { id, pin, title, row, group } = card;
         const saved = favorites.has(id);
         pin.setAttribute("aria-pressed", String(saved));
         pin.title = saved ? fwText("Remove {} from favorites", title) : fwText("Add {} to favorites", title);
         pin.textContent = saved ? "★" : "☆";
-        const section = saved ? pinned : recentTools.includes(id) ? recent : group;
-        section.grid.append(row);
+        const position = recentTools.indexOf(id);
+        if (saved) pinned.grid.append(row);
+        else if (position >= 0) recentRows[position] = row;
+        else group.grid.append(row);
     }
+    recent.grid.append(...recentRows.filter(Boolean));
     filterDashboard();
 }
 

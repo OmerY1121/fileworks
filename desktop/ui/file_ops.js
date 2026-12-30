@@ -503,7 +503,8 @@ async function submitFileOperation(event) {
         window.fileworksRecoveryRunning) return;
 
     const field = byId("operation-destination");
-    let destination = field.value;
+    const submittedValue = field.value;
+    let destination = submittedValue;
     if (!destination.trim()) return;
     if (operationRequest.action === "rename") {
         if (/[\\/:]/.test(destination) || ["..", "."].includes(destination.trim())) {
@@ -525,6 +526,11 @@ async function submitFileOperation(event) {
     if (policy === "overwrite" && !backup.trim()) return;
 
     const request = operationRequest;
+    const stillConfirmed = () =>
+        operationRequest === request && operationDialog.open &&
+        field.value === submittedValue &&
+        (!request.allowPolicy || policySelect.value === policy) &&
+        (backup === null || byId("copy-backup-path").value === backup);
     let expectedIdentity;
 
     preparingOperation = true;
@@ -536,7 +542,7 @@ async function submitFileOperation(event) {
             { source: request.source }
         );
     } catch (error) {
-        if (operationRequest === request) {
+        if (stillConfirmed()) {
             operationDialog.close();
             showOperationMessage(fwText(String(error)), false);
         }
@@ -546,8 +552,7 @@ async function submitFileOperation(event) {
         byId("operation-confirm").disabled = false;
     }
 
-    if (operationRequest !== request ||
-        !operationDialog.open ||
+    if (!stillConfirmed() ||
         window.fileworksTrashRunning ||
         window.fileworksRecoveryRunning) return;
 

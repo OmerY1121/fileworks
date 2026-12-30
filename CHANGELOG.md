@@ -8,6 +8,11 @@ In development.
 - Find tools in a compact list with aligned names and descriptions.
 - Read shorter Turkish and English instructions for scan filters, recovery and feedback.
 - Use the same tool names in Settings, disk tools, automation dialogs and archive commands.
+- Keep the latest cut or copy command even if an earlier file check finishes late.
+- Clear outdated transfer previews and require confirmation again if the destination or copy options change during a file check.
+- Open properties with Alt+Enter, keep selections when sorting and update file counts after filtering.
+- Restore the current folder address when navigation fails and show recently used tools in order.
+- Reject wildcards in folder exclusions so unsupported patterns cannot silently miss folders.
 
 ## 0.10.4
 

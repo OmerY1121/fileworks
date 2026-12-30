@@ -14,12 +14,14 @@ test("local preferences persist and reset without backend changes", () => {
     settings.save(db,settings.defaults()); assert.equal(settings.scanPreferences(db),null);
 });
 test("invalid directory names and resource limits are rejected", () => {
-    for(const name of ["..",".","a/b","a\\b","C:","x\0y"," x","a\t","é".repeat(128)]) assert.throws(()=>settings.validate({includeHidden:true,excludedDirectoryNames:[name]}));
+    for(const name of ["..",".","a/b","a\\b","C:","cache*","tmp?","x\0y"," x","a\t","é".repeat(128)]) assert.throws(()=>settings.validate({includeHidden:true,excludedDirectoryNames:[name]}));
     assert.throws(()=>settings.validate({includeHidden:true,excludedDirectoryNames:Array(65).fill("a")}));
     assert.throws(()=>settings.parseNames("x".repeat(16385)));
     assert.deepEqual(settings.parseNames(" cache\r\n\n node_modules "),["cache","node_modules"]);
 });
 test("corrupt preferences are not silently replaced by a wider scan", () => {
+    const legacy = {includeHidden:false,excludedDirectoryNames:["private","cache*"]};
+    assert.throws(()=>settings.scanPreferences({getItem:()=>JSON.stringify(legacy)}), /Remove/);
     assert.throws(()=>settings.scanPreferences({getItem:()=>"{"}));
     assert.throws(()=>settings.scanPreferences({getItem(){throw Error("unavailable");}}));
 });

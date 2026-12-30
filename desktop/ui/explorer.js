@@ -102,13 +102,19 @@ class ExplorerPanel {
         );
     }
 
+    selectionText() {
+        if (!this.marked.size) return "";
+        return this.marked.size === 1 ? fwText(" · 1 selected")
+            : fwText(" · {} selected", this.marked.size);
+    }
+
     refreshWorkspaceStatus() {
         if (activeExplorerPanel !== this) return;
         if (byId("explorer-view").hidden) return;
 
         byId("workspace-status").textContent =
             this.current
-                ? fwText("{} items{}", (this.entries.length), (this.selected ? fwText(" · 1 selected") : ""))
+                ? fwText("{} items{}", this.entries.length, this.selectionText())
                 : fwText("No directory selected");
     }
 
@@ -120,6 +126,7 @@ class ExplorerPanel {
         const unavailable = !explorerInvoke || this.busy;
 
         this.input.disabled = unavailable;
+        if (this.searchInput) this.searchInput.disabled = unavailable;
 
         this.element.querySelector(
             '.path-form button'
@@ -185,6 +192,7 @@ class ExplorerPanel {
 
             return true;
         } catch (error) {
+            if (this.current) this.input.value = this.current;
             this.status.textContent = fwText("Error: {}", fwText(String(error)));
             return false;
         } finally {
@@ -243,12 +251,17 @@ class ExplorerPanel {
         }
         // Single-file commands must never act on a subset of a group.
         this.selected = this.marked.size === 1 ? [...this.marked][0] : null;
+        this.refreshSelection();
+        this.activate();
+        this.updateControls();
+    }
+
+    refreshSelection() {
         this.status.querySelector(".selection-count")?.remove();
         if (this.marked.size) {
             const count = document.createElement("span");
             count.className = "selection-count";
-            count.textContent = this.marked.size === 1 ? fwText(" · 1 selected")
-                : fwText(" · {} selected", this.marked.size);
+            count.textContent = this.selectionText();
             this.status.append(count);
         }
         this.list.querySelectorAll(".file-row").forEach((item, index) => {
@@ -256,9 +269,6 @@ class ExplorerPanel {
             item.classList.toggle("selected", pressed);
             item.setAttribute("aria-pressed", String(pressed));
         });
-
-        this.activate();
-        this.updateControls();
     }
 
     render() {
@@ -368,6 +378,15 @@ class ExplorerPanel {
                 }
 
                 if (event.key === "Enter") {
+                    if (this.busy || event.repeat) {
+                        event.preventDefault();
+                        return;
+                    }
+                    if (event.altKey) {
+                        if (!this.marked.has(entry)) this.select(entry, row);
+                        if (!this.selected) event.preventDefault();
+                        return;
+                    }
                     event.preventDefault();
                     this.select(entry, row);
                     this.openSelected();
@@ -497,7 +516,7 @@ byId("dual-toggle").addEventListener("click", () => {
     }
 });
 
-byId("navigation").addEventListener("click", () => {
+document.addEventListener("fileworks:explorer-visible", () => {
     activeExplorerPanel?.refreshWorkspaceStatus();
 });
 

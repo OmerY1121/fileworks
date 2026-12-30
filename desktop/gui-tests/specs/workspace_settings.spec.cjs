@@ -42,3 +42,16 @@ for (const [lang, labels] of Object.entries({
         }
     });
 }
+
+test("legacy wildcard exclusions stay visible for correction", async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("fileworks.storage.preferences.v1",
+        JSON.stringify({includeHidden:false,excludedDirectoryNames:["private","cache*"]})));
+    const view = await openSettings(page);
+    const names = view.getByLabel("Excluded directory names (one per line)");
+    await expect(names).toHaveValue("private\ncache*");
+    await expect(view.getByLabel("Include hidden entries")).not.toBeChecked();
+    await expect(view.locator("#fw-settings-status")).toContainText("Remove * and ?");
+    await names.fill("private\ncache");
+    await view.getByRole("button",{name:"Save scan preferences"}).click();
+    await expect(view.locator("#fw-settings-status")).toContainText("Saved locally");
+});
