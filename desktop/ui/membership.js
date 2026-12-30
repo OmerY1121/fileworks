@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "", retire = null) =>
         window.__TAURI__.core.invoke("license_portal", { action, input, retire });
-    let info = { version: "0.10.4-beta.54a61c1c57e3", plan: "Free" }, timer;
+    let info = { version: "0.10.5-beta.85f5e01dcc53", plan: "Free" }, timer;
     let lang = globalThis.fileWorksLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;
@@ -73,42 +73,42 @@ document.addEventListener("DOMContentLoaded", async () => {
     function showGuide(firstUse, start = 0) {
         if (guide.open) return;
         const pages = [
-            ["home", t("FileWorks’e başlarken", "Getting started"),
+            ["home", t("Başlangıç", "Introduction"), t("FileWorks’e başlarken", "Getting started"),
                 t("Dosyalarınızı görmek için Dosyalar’ı açın. Diğer araçları Ana Sayfa’da arayabilirsiniz.",
                   "Open Files to browse a folder. Search for other tools on the home page."),
                 t("Bulunduğunuz bölümle ilgili yardım için üstteki ? düğmesine basın.",
                   "Click ? at the top of a page for help with that tool.")],
-            ["columns", t("İki klasörü yan yana açın", "Open two folders side by side"),
-                t("Dosyalar’da Çift panel’i açın. Her iki tarafta da Klasör seç’e basarak bir klasör açın.",
+            ["columns", t("Dosyalar", "Files"), t("İki klasörü yan yana açın", "Open two folders side by side"),
+                t("Dosyalar bölümünde “Çift panel”i açın. Her panelde “Klasör seç”e basıp bir klasör açın.",
                   "In Files, turn on Dual pane and choose a folder on each side."),
                 t("Birden fazla dosyayı yeniden adlandırmak için dosyaları seçip F2’ye basın. Önizlemede yeni adları kontrol edin.",
                   "To rename several files, select them and press F2. Check the new names in the preview.")],
-            ["copy", t("Kopyalama ve taşıma", "Copy and move"),
+            ["copy", t("Dosya işlemleri", "File operations"), t("Kopyalama ve taşıma", "Copy and move"),
                 t("Bir dosya seçin, Kopyala’ya basın ve hedef klasörü seçin. Dosyanın aslı yerinde kalır.",
                   "Select a file, click Copy and choose a destination. The original stays in place."),
                 t("Taşı’yı seçerseniz işlem tamamlandığında dosya yalnızca hedef klasörde kalır.",
                   "If you choose Move, the file is removed from the source folder after the move succeeds.")],
-            ["archive", t("Arşivler", "Archives"),
+            ["archive", t("Arşivler", "Archives"), t("Arşiv oluşturma ve açma", "Create and open archives"),
                 t("Arşiv oluştur ile dosyaları tek bir arşivde toplayın. İçeriğini görmek için Arşiv içeriği’ni açın.",
                   "Use Create archive to pack several files together. Open Archive contents to see what’s inside."),
                 t("Dosyaları çıkarmak için arşivi ve boş bir hedef klasör seçin.",
                   "To extract files, select an archive and an empty destination folder.")],
-            ["storage", t("Diskte ne yer kaplıyor?", "What’s taking up space?"),
+            ["storage", t("Disk araçları", "Disk tools"), t("Diskte ne yer kaplıyor?", "What’s taking up space?"),
                 t("Bir klasörü tarayın. Disk haritasında en büyük kutular en çok yer kaplayan dosya ve klasörleri gösterir.",
                   "Scan a folder. The largest blocks on the disk map show the files and folders using the most space."),
                 t("Yinelenen dosyaların içeriği aynıdır. Benzer fotoğraflar farklı olabilir. Temizlikten önce saklayacağınız kopyayı kontrol edin.",
                   "Duplicates have the same content. Similar photos can differ. Check which copy you’re keeping before cleanup.")],
-            ["compare", t("Dosyaları karşılaştırın", "Compare files"),
+            ["compare", t("Karşılaştırma", "Comparison"), t("Dosyaları karşılaştırın", "Compare files"),
                 t("İki dosyanın içeriğini Karşılaştır ile kontrol edin. Klasörleri eşitlemek için Karşılaştır ve birleştir’i açın.",
                   "Use Compare to check two files. Open Compare and merge to review folder differences before syncing."),
                 t("Bir indirmeyi doğrulamak için Dosya özeti’nde yayıncının verdiği özeti girin ve aynı algoritmayı seçin.",
                   "To verify a download, enter the publisher’s checksum in File checksums and select the same algorithm.")],
-            ["flow", t("Otomasyon ve teslim paketleri", "Automation and delivery packages"),
+            ["flow", t("Otomasyon ve teslim", "Automation and delivery"), t("Kuralları ve paketleri kontrol edin", "Check rules and packages"),
                 t("Otomasyon’da bir kural oluşturun. Çalıştırmadan önce hangi dosyaları etkileyeceğini önizleyin.",
                   "Create a rule in Automation. Preview which files it will affect before running it."),
                 t("Teslim paketleri’nde göndereceğiniz dosyaları gözden geçirin veya aldığınız paketi doğrulayın.",
                   "In Delivery packages, review files before sharing them or verify a package you received.")],
-            ["recovery", t("Bir işlem yarım kalırsa", "If an operation stops"),
+            ["recovery", t("Kurtarma", "Recovery"), t("Bir işlem yarım kalırsa", "If an operation stops"),
                 t("İşlem sırası’nda bekleyen işleri, Geçmiş’te tamamlanan işlemleri kontrol edin.",
                   "Check the Queue for pending jobs and History for completed operations."),
                 t("Kurtarma’da hangi işlemlerin geri alınabildiğini görebilirsiniz. Her işlem geri alınamaz.",
@@ -120,6 +120,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         bar.className = "guide-bar";
         add(bar,"strong",t("Kullanım kılavuzu","User guide")).id = "fw-guide-title";
         button(bar,firstUse ? t("Atla","Skip") : t("Kapat","Close"),() => guide.close());
+        const topics = add(guide, "label", t("Konu", "Topic"));
+        topics.className = "guide-topics";
+        const select = add(topics, "select");
+        select.setAttribute("aria-label", t("Konu", "Topic"));
+        for (const [, topic] of pages) add(select, "option", topic);
+        select.onchange = () => move(select.selectedIndex - index);
         const body = add(guide,"div");
         body.className = "guide-page";
         body.setAttribute("aria-live","polite");
@@ -137,20 +143,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
         function move(step) {
             index = Math.max(0, Math.min(pages.length - 1, index + step));
-            const [symbol,title,description,tip] = pages[index];
+            const [symbol, , title, description, tip] = pages[index];
             body.replaceChildren();
-            // Only built-in artwork, never file or user data.
-            add(body,"span").innerHTML = icon(symbol);
-            add(body,"h2",title);
+            select.selectedIndex = index;
+            const heading = add(body, "h2");
+            const glyph = add(heading, "span");
+            glyph.setAttribute("aria-hidden", "true");
+            glyph.innerHTML = icon(symbol);
+            heading.append(title);
             add(body,"p",description);
             add(body,"p",tip).className = "guide-tip";
             body.scrollTop = 0;
             count.textContent = (index + 1) + " / " + pages.length;
             back.disabled = index === 0;
             next.textContent = index === pages.length - 1 ? t("Bitir","Done") : t("İleri","Next") + " →";
-            if (!index && step < 0) next.focus();
+            if (!index && step < 0 && document.activeElement !== select) next.focus();
         }
         guide.onkeydown = event => {
+            if (event.target === select) return;
             if (event.altKey || event.ctrlKey || event.metaKey) return;
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
             event.preventDefault();

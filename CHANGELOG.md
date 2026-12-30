@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.5
+
+In development.
+
+- Open a help topic directly from the guide or use the ? button on the current page.
+- Find tools in a compact list with aligned names and descriptions.
+- Read shorter Turkish and English instructions for scan filters, recovery and feedback.
+
 ## 0.10.4
 
 Development. Windows validation and licensing safeguards.

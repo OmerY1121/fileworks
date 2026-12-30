@@ -1074,7 +1074,15 @@ p {
 :where(input, select, textarea, a):focus-visible, #page-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #module-view, #dashboard-groups { display: grid; gap: 12px; min-width: 0; }
 #page-help { margin-left: auto; margin-right: 6px; font-weight: bold; }
-.dashboard-intro { display: grid; gap: 8px; padding: 12px; }
+.dashboard-intro {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 7px 10px;
+    border-block: 1px solid var(--border);
+    background: var(--surface);
+}
 .dashboard-intro p, .dashboard-group h2 { margin: 0; }
 .dashboard-intro label { font-weight: 600; }
 .dashboard-search-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1089,7 +1097,13 @@ p {
 .dashboard-pin[aria-pressed="true"] { color: #ad6600; }
 :root[data-theme="dark"] .dashboard-pin[aria-pressed="true"] { color: #ffc452; }
 .dashboard-row + .dashboard-row { border-top: 1px solid var(--border); }
-.dashboard-tool > span:last-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; min-width: 0; overflow-wrap: anywhere; }
+.dashboard-tool > span:last-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; min-width: 0; overflow-wrap: anywhere; flex: 1; }
+@media (min-width: 960px) {
+    .dashboard-tool > span:last-child {
+        display: grid;
+        grid-template-columns: minmax(9rem, 25%) minmax(0, 1fr);
+    }
+}
 .dashboard-tool small { color: var(--muted); }
 .dashboard-glyph { display: grid; place-items: center; width: 24px; flex: 0 0 24px; }
 .dashboard-glyph svg { width: 22px; height: 22px; }
@@ -1102,7 +1116,9 @@ p {
     .nav-group-heading { display: none; }
     .nav-group + .nav-group { padding-top: 8px; border-top: 1px solid var(--sidebar-border); }
     .nav-button { justify-content: center; padding: 8px 4px; }
-    .dashboard-intro { padding: 14px; }
+    .dashboard-intro { grid-template-columns: 1fr auto; }
+    .dashboard-search-row { grid-column: 1 / -1; grid-row: 2; }
+    #dashboard-status { text-align: right; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
@@ -1267,7 +1283,7 @@ p {
 /* Compact Gingerbread-style guide. Only the page scrolls on short screens. */
 #fw-guide {
     width: min(32rem, 92vw);
-    height: min(29rem, 90vh);
+    height: min(25rem, 90vh);
     max-height: 90vh;
     padding: 0;
     border: 1px solid #65716c;
@@ -1276,7 +1292,7 @@ p {
     color: var(--text);
     box-shadow: 0 12px 34px #0008;
 }
-#fw-guide[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+#fw-guide[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
 #fw-guide::backdrop { background: #080e10a8; }
 #fw-guide .guide-bar, #fw-guide .guide-controls {
     display: flex;
@@ -1289,10 +1305,26 @@ p {
     box-shadow: inset 0 1px #ffffff40;
 }
 #fw-guide .guide-bar { border-bottom: 3px solid #a6ca39; }
-#fw-guide .guide-page { padding: 1.2rem 1.5rem; overflow: auto; line-height: 1.5; overflow-wrap: anywhere; }
-#fw-guide .tool-icon { width: 3rem; height: 3rem; filter: drop-shadow(0 2px 1px #0005); }
-#fw-guide h2 { margin: .4rem 0; font-size: 1.22rem; color: inherit; }
-#fw-guide .guide-tip { border-inline-start: 3px solid #91b332; padding-inline-start: .8rem; font-size: .95rem; }
+#fw-guide .guide-topics {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .55rem .9rem;
+    border-bottom: 1px solid var(--border);
+}
+#fw-guide select {
+    flex: 1;
+    min-width: 0;
+    padding: .35rem;
+    color: var(--text);
+    background: var(--background);
+    border: 1px solid var(--border);
+    font: inherit;
+}
+#fw-guide .guide-page { padding: .75rem 1rem; overflow: auto; line-height: 1.5; overflow-wrap: anywhere; }
+#fw-guide .tool-icon { display: block; width: 2rem; height: 2rem; filter: drop-shadow(0 2px 1px #0005); }
+#fw-guide h2 { display: flex; align-items: center; gap: .65rem; margin: 0; font-size: 1.1rem; color: inherit; }
+#fw-guide .guide-tip { margin-bottom: 0; }
 #fw-guide button { min-width: 4.5rem; min-height: 2.25rem; padding: .35rem .65rem; }
 #fw-guide .guide-controls span { font-variant-numeric: tabular-nums; }
 #fw-guide .guide-controls button:last-child {

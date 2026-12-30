@@ -189,8 +189,8 @@ function filterDashboard() {
         section.hidden = !grid.querySelector(".dashboard-row:not([hidden])");
     }
     byId("dashboard-status").textContent = visible === 0
-        ? fwText("No matching tools. Try another search.")
-        : fwText("{} {} available", (visible), (fwText(visible === 1 ? "tool" : "tools")));
+        ? fwText("No tools found.")
+        : fwText(visible === 1 ? "{} tool" : "{} tools", visible);
     byId("dashboard-clear").disabled = byId("dashboard-search").value.length === 0;
 }
 

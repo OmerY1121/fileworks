@@ -64,7 +64,7 @@ jobs:
           cache-on-failure: "false"
           save-if: >-
             ${{ github.ref == 'refs/heads/main' ||
-                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.10.4') }}
+                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.10.5') }}
 
       - name: Report validation cache status
         run: echo "Exact cache hit = ${{ steps.validation_cache.outputs.cache-hit }}"

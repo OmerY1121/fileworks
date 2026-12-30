@@ -10,7 +10,7 @@ Source builds do not include production credentials.
 
 ## Current version
 
-0.10.4
+0.10.5
 
 ## Features
 

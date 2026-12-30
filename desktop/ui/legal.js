@@ -4,7 +4,7 @@
 const fileWorksLegal = {
     tr: [
         ["Kullanım koşulları", [
-            "FileWorks 0.10.4 ücretsiz Windows beta sürümüdür. Yayıncı ve veri sorumlusu Ömer Yiğit Kartal’dır (Türkiye). Destek ve gizlilik başvuruları için fileworks.support@gmail.com adresini kullanın.",
+            "FileWorks 0.10.5 ücretsiz Windows beta sürümüdür. Yayıncı ve veri sorumlusu Ömer Yiğit Kartal’dır (Türkiye). Destek ve gizlilik başvuruları için fileworks.support@gmail.com adresini kullanın.",
             "Koşulları kabul ettiğinizde, yetkili olduğunuz cihazlarda ve dosyalarda yazılımı denemek için size kişisel, devredilemez ve münhasır olmayan kullanım hakkı verilir. Yazılım üzerindeki haklar sahiplerinde kalır. Kanuni haklarınız ve üçüncü taraf lisansları saklıdır. Koşulları kabul etmiyorsanız çıkın. Dilediğiniz zaman uygulamayı kaldırabilirsiniz.",
             "Kopyalama, taşıma, üzerine yazma veya birleştirme öncesinde hedefleri kontrol edin ve bağımsız yedek alın. Güç kesintisi, donanım arızası ve başka programların müdahalesi veri kaybına neden olabilir. Kurtarma her durumda mümkün olmayabilir. Bu uyarılar kanuni tüketici haklarını ve sınırlandırılamayan sorumlulukları ortadan kaldırmaz.",
             "Hesap, kart veya ödeme gerekmez. Beta sonunda ücret alınmaz. Destek için kart bilgisi, lisans kodu veya özel dosya göndermeyin.",
@@ -32,7 +32,7 @@ const fileWorksLegal = {
     ],
     en: [
         ["Terms of use", [
-            "FileWorks 0.10.4 is a free Windows beta. The publisher and data controller is Ömer Yiğit Kartal (Türkiye). Contact fileworks.support@gmail.com for support or privacy requests.",
+            "FileWorks 0.10.5 is a free Windows beta. The publisher and data controller is Ömer Yiğit Kartal (Türkiye). Contact fileworks.support@gmail.com for support or privacy requests.",
             "By accepting these terms you receive a personal, non-transferable, non-exclusive licence to evaluate the software on devices and files you are authorised to manage. Rights remain with their owners. Statutory rights and third-party licences remain in effect. Exit if you do not accept. You can uninstall at any time.",
             "Review targets and keep independent backups before copying, moving, overwriting or merging. Power loss, hardware failure or competing writes can cause data loss. Recovery may be incomplete. These warnings do not exclude mandatory consumer remedies or liability that cannot legally be limited.",
             "No account, card or payment is required. You will not be charged when the beta ends. Do not send card details, licence codes or private files to support.",

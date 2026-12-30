@@ -14,7 +14,7 @@ async function open(page, plan="Free", first=false, campaign=0) {
             if (name === "license_status") return plan;
             if (name !== "license_portal") return invoke(name,args);
             window.actions.push(args.action);
-            const receipt = {version:"0.10.4-beta.54a61c1c57e3",time:1000,locale:"en"};
+            const receipt = {version:"0.10.5-beta.85f5e01dcc53",time:1000,locale:"en"};
             switch (args.action) {
                 case "info": return {plan,betaEnd,version:receipt.version,record:first ? null : receipt,server:"https://example.invalid"};
                 case "sync":
@@ -76,6 +76,8 @@ test("first use separates notice and agreement, supports Turkish and prevents di
     await expect(guide.getByText("1 / 8",{exact:true})).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(guide.locator("h2")).toHaveText("İki klasörü yan yana açın");
+    await guide.getByRole("combobox", {name:"Konu"}).selectOption({index: 3});
+    await expect(guide.locator("h2")).toHaveText("Arşiv oluşturma ve açma");
     await guide.getByText("Atla",{exact:true}).click();
     await expect(guide).not.toBeVisible();
 });
