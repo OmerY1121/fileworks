@@ -74,7 +74,7 @@ class ReleaseCliTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/fileworks-desktop.yml").read_text()
         build = workflow.split("- name: Build Windows application and installer", 1)[1].split("run:", 1)[0]
         self.assertIn("FILEWORKS_UPDATE_REPO: OmerY1121/fileworks-releases", build)
-        self.assertIn("FILEWORKS_UPDATE_PUBLIC_KEYS: ${{ vars.FILEWORKS_UPDATE_PUBLIC_KEYS }}", build)
+        self.assertRegex(build, r"FILEWORKS_UPDATE_PUBLIC_KEYS: \$\{\{ vars\.FILEWORKS_UPDATE_PUBLIC_KEYS \|\| '[a-f0-9]{64}' \}\}")
 
     def test_cli_smoke_checks_exact_binary(self):
         version = (ROOT / "VERSION").read_text().strip()

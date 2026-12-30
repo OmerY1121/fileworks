@@ -221,7 +221,7 @@ jobs:
         working-directory: desktop
         env:
           FILEWORKS_UPDATE_REPO: OmerY1121/fileworks-releases
-          FILEWORKS_UPDATE_PUBLIC_KEYS: ${{ vars.FILEWORKS_UPDATE_PUBLIC_KEYS }}
+          FILEWORKS_UPDATE_PUBLIC_KEYS: ${{ vars.FILEWORKS_UPDATE_PUBLIC_KEYS || '533ea172f68b7409c6f5b31c2602b1e2ba8df9d6f9909da41f4d776c3fa30535' }}
           FILEWORKS_UPDATE_CHANNEL: stable
         run: >
           npm exec --yes --package=@tauri-apps/cli@2.12.6 --
@@ -279,6 +279,15 @@ jobs:
 
       - name: Verify staged Windows distribution
         run: python scripts/verify_windows_artifacts.py dist
+
+      - name: Test installed FileWorks on a disposable Windows runner
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 8
+        working-directory: desktop/gui-tests
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node windows-install.cjs
 
       - name: Stage unvalidated distribution (not for release)
         id: staging
