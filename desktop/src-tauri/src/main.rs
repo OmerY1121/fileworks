@@ -18,21 +18,15 @@ fn app_version(locale: Option<String>) -> &'static str {
     fileworks::CORE_VERSION
 }
 
-#[tauri::command]
-fn license_status() -> &'static str {
-    fileworks::license::status()
-}
-
 fn main() {
-    if fileworks::license::integrity::check().is_err() {
+    if fileworks::integrity::check().is_err() {
         eprintln!("FileWorks integrity check failed. Reinstall from a verified release.");
         std::process::exit(1);
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            license_status,
-            membership::license_portal,
+            terms::terms_record,
             delivery_guard::delivery_prepare,
             delivery_guard::delivery_publish,
             delivery_guard::delivery_cancel,
@@ -155,7 +149,7 @@ fn main() {
 mod archive_studio;
 mod delivery_guard;
 mod explorer;
-mod membership;
+mod terms;
 
 mod file_ops;
 

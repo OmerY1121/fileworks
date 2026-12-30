@@ -3,10 +3,11 @@
 FileWorks is a dual-pane file manager for Windows. The core also runs on Linux.
 
 This repository contains the desktop app, command-line tools and tests.
-The licence server and release signing tools are maintained separately.
+All features in 0.10.5 are free without an account, activation or time limit.
+File operations work offline. Checking for updates requires a connection.
 Source builds do not include production credentials.
 
-[Windows downloads and beta terms](https://github.com/OmerY1121/fileworks-releases)
+[Windows downloads and terms](https://github.com/OmerY1121/fileworks-releases)
 
 ## Current version
 
@@ -110,7 +111,7 @@ rather than unlinking them. Desktop cross-volume retention remains refused.
 An opt-in Core API provides per-volume retention, live rollback and explicit
 single-original or reviewed batch recovery. It requires trusted, idle filesystems
 and is not exposed through desktop commands. This development
-candidate is not approved for public beta.
+candidate is not approved for release.
 
 The static product website is in `website/`.
 
@@ -151,7 +152,7 @@ Run `fileworks ops --help` for available commands.
 - Use **Split into parts** on a file or archive. Choose the destination and part size. Repeat the same choices to resume a transfer using its .fwpartial directory. Select the completed .parts folder and use **Join parts**. Keep the manifest and every numbered part together. Joining checks the result before publishing it.
 - Use **File actions** for optional thumbnails, completion notifications and keyboard shortcuts. Space previews a file, Ctrl+F filters the current directory, Ctrl+P opens properties and Ctrl+Shift+T reopens a closed tab. Ctrl+Shift+N creates a folder. Folder labels persist. **Search subfolders** filters by name, extension, size and dates and shows the first 500 results.
 - Drop ordinary files into Explorer to review a copy, move or archive. On Windows, drag an item to the window edge or hold Alt and drag to offer a copy to another app. Drag between panes without Alt to review an internal copy.
-- The verified portable CI artifact includes the standalone executable and its SHA-256 checksum. WebView2 must be present. Use **Portable preferences** to explicitly export or import favorites, labels, profiles, paths and selected settings beside the executable. Journals and licenses stay in the Windows profile. Keep the portable drive private.
+- The verified portable CI artifact includes the standalone executable and its SHA-256 checksum. WebView2 must be present. Use **Portable preferences** to explicitly export or import favorites, labels, profiles, paths and selected settings beside the executable. Journals stay in the Windows profile. Keep the portable drive private.
 - Use **Pause transfer** for copies to new destinations or during a backup-based overwrite. After closing FileWorks, choose the same source, target and backup again. Changing the original destination invalidates the checkpoint. A pause during backup verification restores the original if the target is still vacant. If another file appeared, inspect the retained backup. A request that arrives after the final check lets the current file finish and pauses pending jobs. Preserve the hidden .fileworks-resume- staging data and the app profile. Verification can take time before copying resumes. Free space on both drives after a disk-full error. Retry or skip unavailable queue items. Skipping a folder skips that job.
 - Select a one-time action in the queue to reveal a result, sleep or shut down. Windows asks for confirmation before a power action.
 - Use **Check archive** for a read-through check. Preview text or images up to 8 MiB. Use **Compression profiles** to save settings and sample the estimated payload. The estimate excludes headers and can differ from the final size.

@@ -239,9 +239,6 @@ fn run(args: &[OsString]) -> io::Result<()> {
         }
 
         Some("copy-batch" | "move-batch") => {
-            fileworks::license::Feature::Batch
-                .require()
-                .map_err(|msg| io::Error::new(io::ErrorKind::PermissionDenied, msg))?;
             let [destination, sources @ ..] = rest else {
                 return Err(invalid("Missing batch paths"));
             };

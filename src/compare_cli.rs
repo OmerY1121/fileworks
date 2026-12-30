@@ -103,10 +103,6 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
         if volumes.is_empty() || volumes.len() > 31 {
             return Err(HELP.into());
         }
-        if let Err(error) = fileworks::license::Feature::Studio.require() {
-            eprintln!("{error}");
-            return Ok(ExitCode::FAILURE);
-        }
         if let Err(error) = sync_volumes(left, right, central, volumes) {
             eprintln!("Multi-volume sync: {}", error.escape_debug());
             return Ok(ExitCode::FAILURE);
@@ -150,12 +146,6 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
         _ => return Err(HELP.into()),
     };
     request.validate()?;
-    if !matches!(request, CompareRequest::File { .. })
-        && let Err(error) = fileworks::license::Feature::Studio.require()
-    {
-        eprintln!("{error}");
-        return Ok(ExitCode::FAILURE);
-    }
     match run_comparison(request, ScanCancellation::new()) {
         Ok(output) => {
             let mut stdout = std::io::stdout().lock();

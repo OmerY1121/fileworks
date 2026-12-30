@@ -338,7 +338,7 @@
             message(errorText(error));
         } finally {
             busy = false;
-            get("editor").disabled = get("library").disabled = !get("license").hidden;
+            get("editor").disabled = get("library").disabled = false;
         }
     }
     function recordArgs() {

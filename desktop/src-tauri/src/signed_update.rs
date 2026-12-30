@@ -128,7 +128,7 @@ mod updater {
             .map(str::trim)
             .filter(|key| !key.is_empty())
             .collect();
-        let channel = option_env!("FILEWORKS_UPDATE_CHANNEL").unwrap_or("beta");
+        let channel = option_env!("FILEWORKS_UPDATE_CHANNEL").unwrap_or("stable");
         let verified = VerifiedUpdate::read(
             &manifest,
             &keys,

@@ -26,9 +26,9 @@ control. Keep previews private until publication is approved.
 
 ## Publication gate
 
-The download page shows English and Turkish beta terms and privacy drafts before
+The download page shows English and Turkish terms of use and privacy drafts before
 a disabled installer form. Review the legal notices before enabling downloads.
-The required checkbox is for the beta terms. Since it has no form field name, the
+The required checkbox is for the terms of use. Since it has no form field name, the
 form sends no checkbox value. Keep privacy information and any optional consent
 separate from acceptance of the terms.
 

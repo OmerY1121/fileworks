@@ -3,7 +3,7 @@ const { test, expect } = require("../fixtures.cjs");
 const { installWorkspaceMock } = require("../workspace-mock.cjs");
 
 async function setup(page, failed = false) {
-    await installWorkspaceMock(page, [], { updates: true, plan: "Free" });
+    await installWorkspaceMock(page, [], { updates: true });
     await page.goto("/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page.locator("#update-check")).toBeVisible();
@@ -30,7 +30,7 @@ async function setup(page, failed = false) {
     }, failed);
 }
 
-test("Free can review release notes, download and explicitly install", async ({ page }) => {
+test("review release notes, download and explicitly install", async ({ page }) => {
     await setup(page);
     await expect(page.locator("#update-auto")).not.toBeChecked();
     await page.locator("#update-channel").selectOption("beta");

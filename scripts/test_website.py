@@ -7,7 +7,7 @@ from test_reporting import emit_unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'website'
 PAGES = ('index.html', 'features.html', 'download.html', 'changelog.html', 'docs.html')
-LEGAL = ('privacy.html', 'beta-terms.html')
+LEGAL = ('privacy.html', 'terms.html')
 
 
 class Document(HTMLParser):
@@ -94,15 +94,15 @@ class WebsiteTests(unittest.TestCase):
 
     def test_prepublication_download_gate(self):
         text = (ROOT / 'download.html').read_text(encoding='utf-8')
-        self.assertIn('Public beta not available', text)
+        self.assertIn('0.10.5 is in development', text)
         self.assertIn('No installer or checksum is offered', text)
         self.assertFalse(any('download' in a for a in self.pages['download.html'].all('a')))
         doc = self.pages['download.html']
         form, = doc.all('form')
-        self.assertEqual(form.get('id'), 'beta-download-form')
+        self.assertEqual(form.get('id'), 'release-download-form')
         self.assertNotIn('action', form)
         button, = doc.all('button')
-        self.assertEqual(button.get('id'), 'beta-download')
+        self.assertEqual(button.get('id'), 'release-download')
         self.assertIn('disabled', button)
         self.assertIn('Disallow: /', (ROOT / 'robots.txt').read_text(encoding='utf-8'))
 
@@ -113,9 +113,9 @@ class WebsiteTests(unittest.TestCase):
         self.assertIn('required', checkbox)
         self.assertNotIn('checked', checkbox)
         self.assertNotIn('name', checkbox)
-        self.assertEqual(checkbox.get('id'), 'accept-beta-terms')
-        submit = next(i for i, (tag, a) in enumerate(doc.tags) if tag == 'form' and a.get('id') == 'beta-download-form')
-        for reference in ('beta-terms.html', 'privacy.html', 'privacy.html#kvkk'):
+        self.assertEqual(checkbox.get('id'), 'accept-terms')
+        submit = next(i for i, (tag, a) in enumerate(doc.tags) if tag == 'form' and a.get('id') == 'release-download-form')
+        for reference in ('terms.html', 'privacy.html', 'privacy.html#kvkk'):
             self.assertTrue(any(a.get('href') == reference for _, a in doc.tags[:submit]))
         for name in LEGAL:
             self.assertTrue(any(a.get('lang') == 'tr' and tag == 'section' for tag, a in self.pages[name].tags))
@@ -127,7 +127,7 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn(token, css)
 
     def test_development_scope_disclosure(self):
-        self.assertIn('0.9.0 is in development', (ROOT / 'index.html').read_text(encoding='utf-8'))
+        self.assertIn('0.10.5 is in development', (ROOT / 'index.html').read_text(encoding='utf-8'))
         self.assertIn('explicit original retention', (ROOT / 'features.html').read_text(encoding='utf-8'))
         self.assertIn('Outstanding release gates', (ROOT / 'changelog.html').read_text(encoding='utf-8'))
         self.assertIn('explicit original-retention approval', (ROOT / 'docs.html').read_text(encoding='utf-8'))

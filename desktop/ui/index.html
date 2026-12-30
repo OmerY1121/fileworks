@@ -24,7 +24,7 @@
     <script src="archive_advanced.js" defer></script>
     <script src="app.js" defer></script>
     <script src="legal.js" defer></script>
-    <script src="membership.js" defer></script>
+    <script src="help.js" defer></script>
     <script src="storage_studio.js" defer></script>
     <script src="workspace_settings.js" defer></script>
     <script src="storage_disk.js" defer></script>
@@ -71,7 +71,6 @@
 
             <div class="sidebar-footer">
                 <span id="version">v0.10.5</span>
-                <button id="beta-notice" type="button" hidden aria-live="polite"></button>
                 <button id="update-notice" type="button" hidden>Update available</button>
                 <button type="button" id="review-interruption" hidden>Review interrupted work</button>
                 <small id="connection">Connecting...</small>
@@ -301,7 +300,6 @@
 <section id="compare-studio-view" class="tool-view" aria-label="Compare and merge" hidden></section>
 
 <section id="delivery-guard-view" class="tool-view" aria-label="Delivery packages" hidden>
-    <p id="delivery-guard-license" hidden>Delivery exports require Pro. Verification and recovery are available.</p>
     <div class="tool-card">
         <p id="delivery-explorer" hidden></p>
         <div class="fileflow-controls">
@@ -346,7 +344,6 @@
 </section>
 
 <section id="fileflow-view" class="tool-view" aria-label="Automation" hidden>
-    <p id="fileflow-license" hidden>Workflow automation requires Pro.</p>
     <fieldset id="fileflow-editor" class="tool-card fileflow-panel">
         <legend>New workflow</legend>
         <label for="fileflow-mode">What do you want to do?</label>
@@ -494,7 +491,7 @@
         <button type="button" id="queue-history">View history</button>
         <button type="button" id="queue-report">Prepare diagnostic report</button>
         <div id="queue-diagnostics" hidden>
-            <p>Local summary only. No paths, file contents, licence identifiers or error messages.</p>
+            <p>Local summary only. No paths, file contents or error messages.</p>
             <textarea id="queue-summary" aria-label="Diagnostic summary" rows="11" readonly></textarea>
             <a id="queue-download" download="FileWorks-diagnostics.txt">Download text report</a>
         </div>
@@ -590,7 +587,6 @@
                     <p id="dashboard-status" role="status"></p>
                 </div>
                 <div id="dashboard-groups"></div>
-                <button type="button" id="plan-link" hidden>Compare plans</button>
             </section>
 
             <section id="settings-view" hidden>
@@ -603,10 +599,9 @@
                     <p id="language-status" role="status"></p>
                     <button type="button" id="open-guide"></button>
                 </div>
-                <div class="settings-card" id="membership">
-                    <p id="license-plan" role="status"></p>
-                    <div id="license-controls"></div>
-                    <p id="license-result" role="status"></p>
+                <div class="settings-card" id="help-and-support">
+                    <div id="support-controls"></div>
+                    <p id="support-result" role="status"></p>
                 </div>
                 <div class="settings-card">
                     <h2>Appearance</h2>
@@ -691,7 +686,7 @@
             <button type="button" id="fw-manage-scan">File and folder sizes</button>
         </div>
         <h2>Before cleanup</h2>
-        <p>Check which copy you want to keep. Results can change after a scan. Moving files to the recovery folder may not free up space. Use test files during the beta.</p>
+        <p>Check which copy you want to keep. Results can change after a scan. Moving files to the recovery folder may not free up space.</p>
         <p>CLI help: <code>fileworks storage --help</code>.</p>
         <h2>Feedback drafts</h2>
         <p>Choose a template, then copy the draft. Nothing is sent automatically.</p>
@@ -702,7 +697,7 @@
             <label for="fw-feedback-template">Draft to review and copy</label>
             <textarea id="fw-feedback-template" rows="8" readonly></textarea>
             <button type="button" id="fw-copy-template">Copy draft</button>
-            <p>Do not include private paths, hashes, license keys or personal information when sharing.</p>
+            <p>Do not include private paths, hashes or personal information when sharing.</p>
             <p id="fw-feedback-status" role="status"></p>
         </div>
     </div>
@@ -710,7 +705,7 @@
     <div class="settings-card">
         <h2>About FileWorks</h2>
         <p>Version 0.10.5</p>
-        <p>Beta version. Use copies of your files for testing.</p>
+        <p>All features are free. No account or time limit.</p>
     </div>
 
 </section>

@@ -118,7 +118,6 @@ pub async fn fileflow_validate_definition(
     document: String,
 ) -> Result<(), String> {
     authorize(&window)?;
-    fileworks::license::Feature::FileFlow.require()?;
     Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
     Ok(())
 }
@@ -132,7 +131,6 @@ pub async fn fileflow_save_definition(
     document: String,
 ) -> Result<(), String> {
     authorize(&window)?;
-    fileworks::license::Feature::FileFlow.require()?;
     let workflow = Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
     let root = data_root(&app)?.join("fileflow");
     tauri::async_runtime::spawn_blocking(move || {
@@ -153,7 +151,6 @@ pub async fn fileflow_load_definition(
     template: bool,
 ) -> Result<String, String> {
     authorize(&window)?;
-    fileworks::license::Feature::FileFlow.require()?;
     let root = data_root(&app)?.join("fileflow");
     tauri::async_runtime::spawn_blocking(move || {
         let store = LocalStore::open(&root).map_err(|error| error.to_string())?;
@@ -304,7 +301,6 @@ pub async fn fileflow_pick(
     role: String,
 ) -> Result<Option<Picked>, String> {
     authorize(&window)?;
-    fileworks::license::Feature::FileFlow.require()?;
     tauri::async_runtime::spawn_blocking(move || {
         let dialog = app.dialog().file();
         let path = match role.as_str() {
@@ -460,7 +456,6 @@ pub async fn fileflow_preview(
 ) -> Result<Response, String> {
     authorize(&window)?;
     let app = window.app_handle().clone();
-    fileworks::license::Feature::FileFlow.require()?;
     let workflow = Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
     if source.len() > 1024 {
         return Err("Workflow source is too long".into());
@@ -532,7 +527,7 @@ pub async fn fileflow_preview(
         let mut validation_required=false;
         if !copy_review && !wait_for_trigger.unwrap_or(false) {
             let actions=ReviewedAction::sequence(preview,&mut action_context(&job.0)?).map_err(|e|e.to_string())?;
-            validation_required = cfg!(windows) && !cfg!(feature="beta-native-validation")
+            validation_required = cfg!(windows) && !cfg!(feature="native-validation")
                 && actions.iter().any(ReviewedAction::changes_existing_files);
             if !actions.is_empty() && !validation_required {
                 action_review=Some(actions.iter().map(|action| action.localized_description(crate::turkish())).collect::<Vec<_>>().join("\n"));
@@ -577,7 +572,6 @@ pub async fn fileflow_confirm_action(
     id: u64,
 ) -> Result<String, String> {
     authorize(&window)?;
-    fileworks::license::Feature::FileFlow.require()?;
     let (job, action) = {
         let mut state = REGISTRY
             .lock()
@@ -654,7 +648,6 @@ fn execute_step(
         crate::protected_data::protect(root, path).map_err(|e| e.to_string())?;
     }
     let _process = crate::process_lock::acquire(&journal_path)?;
-    fileworks::license::Feature::FileFlow.require()?;
     let journal = Journal::open(&journal_path).map_err(|e| e.to_string())?;
     action.execute(&journal, root, ctx)
 }
@@ -662,7 +655,6 @@ fn execute_step(
 #[tauri::command]
 pub fn fileflow_queue_copy(window: tauri::WebviewWindow, id: u64) -> Result<(), String> {
     authorize(&window)?;
-    fileworks::license::Feature::FileFlow.require()?;
     let mut state = REGISTRY
         .lock()
         .map_err(|_| "Workflow session unavailable")?;
@@ -701,7 +693,6 @@ pub async fn fileflow_confirm_copy(
     id: u64,
 ) -> Result<String, String> {
     authorize(&window)?;
-    fileworks::license::Feature::FileFlow.require()?;
     let (job, mut inbox, copy_id) = Job::take_review(id)?;
     tauri::async_runtime::spawn_blocking(move || {
         let (plan, hash) = inbox.review(copy_id).map_err(|error| error.to_string())?;
@@ -726,7 +717,6 @@ pub async fn fileflow_confirm_copy(
         let journal_path = app_root.join("journal");
         let _process_guard = crate::process_lock::acquire(&journal_path)?;
         let journal = Journal::open(journal_path).map_err(|error| error.to_string())?;
-        fileworks::license::Feature::FileFlow.require()?;
         let result = inbox.approve(copy_id).map_err(|error| error.to_string())?
             .execute_with_cancellation(&journal, &job.0).map_err(|error| error.to_string())?;
         match (result.result, result.journal_error) {
@@ -768,7 +758,6 @@ pub async fn fileflow_monitor(
 ) -> Result<Vec<MonitorEntry>, String> {
     authorize(&window)?;
     let app = window.app_handle().clone();
-    fileworks::license::Feature::FileFlow.require()?;
     let workflow = Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
     if source.len() > 1024 {
         return Err("Workflow source is too long".into());
@@ -798,7 +787,7 @@ pub async fn fileflow_monitor(
                 return Err("No executable actions for this source.".into());
             }
             if cfg!(windows)
-                && !cfg!(feature = "beta-native-validation")
+                && !cfg!(feature = "native-validation")
                 && actions.iter().any(ReviewedAction::changes_existing_files)
             {
                 return Err("This action requires the Windows validation build.".into());

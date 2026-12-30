@@ -5,8 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
-free-beta = ["fileworks/free-beta"]
-beta-native-validation = []
+native-validation = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

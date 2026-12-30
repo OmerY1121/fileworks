@@ -1,44 +1,21 @@
-# FileWorks v0.10.4 - Windows Public Beta
+# FileWorks 0.10.5 · Windows x64
 
-Development prerelease. Free evaluation for Windows x64.
+All tools are free without a time limit. File operations work offline. No account or activation is required. Install 0.10.5 to get these changes. Earlier installations keep their original behavior until updated.
 
-[Read the licence and privacy notice before downloading / İndirmeden önce koşulları ve gizlilik bildirimini okuyun](https://github.com/OmerY1121/fileworks-releases/blob/HEAD/TERMS.md)
+- Choose a source and destination separately in Automation. Reuse them for another preview or start from a preset.
+- Use the help button to open instructions for the current tool.
+- Check the updated destination before confirming a copy or move.
 
-FileWorks uses Cloudflare in the free beta only to verify licences and protect that service from abuse. File names, paths and contents are never sent to the licence server. Your device digest and IP address may be processed outside your country.
-
-## Added
-
-- Shared beta countdown and offline access deadline.
-- Account-free access to Free, Personal and Pro features during the beta.
-
-## Security and reliability
-
-- Device-bound signed beta access. Internet is required for activation and renewal.
-- Offline access lasts up to 14 days and ends at the shared 60-day deadline.
-- Verify FileWorks-setup.exe against SHA256SUMS.txt before installing. FileWorks-update.json is for the updater.
-
-## Fixed
-
-- Temporary issuer failures during package preparation now trigger limited retries.
-
-## CI validation
-
-Publication requires successful Desktop CI on the candidate commit and verification of the tested installer hash.
-
-## Known limitations
-
-- Windows may warn about an unknown publisher. Keep security protections enabled.
-- Some Windows operations remain restricted. Test FileFlow with disposable copies first.
-- This prerelease is not production-ready. Keep independent backups.
-
-## Next release
-
-Priorities will follow beta feedback and reproducible Windows issues.
+Install the matching verified setup file. Windows may report an unknown publisher. Keep security protections enabled and back up important files. Some changes to existing files remain preview-only pending Windows validation.
 
 ## Türkçe
 
-FileWorks ücretsiz betada Cloudflare’ı yalnızca lisans doğrulaması ve bu hizmetin kötüye kullanımını önlemek için kullanır. Dosya adlarınız, yollarınız ve içerikleriniz lisans sunucusuna gönderilmez. Cihaz özeti ve IP adresi ülkeniz dışında işlenebilir.
+Tüm araçlar ücretsiz ve süresizdir. Dosya işlemleri çevrimdışı çalışır. Hesap açmanız veya etkinleştirme yapmanız gerekmez. Değişiklikler 0.10.5’i kurduğunuzda geçerli olur.
 
-Ücretsiz deneme için hesap veya kart gerekmez. Ortak 60 günlük süre kurulumla yenilenmez. İlk doğrulama ve yenileme için internet gerekir. Çevrimdışı erişim en fazla 14 gündür ve beta bitişini aşamaz. Dosyalarınızı yedekleyin ve yalnızca deneme kopyalarıyla çalışın. Windows güvenlik ayarlarını kapatmayın.
+- Otomasyonda kaynak ve hedefi ayrı ayrı seçin. Yeni bir önizlemede aynı seçimleri kullanabilir ya da hazır bir kuralla başlayabilirsiniz.
+- Yardım düğmesi açık olan aracın kullanımını gösterir.
+- Kopyalama ve taşıma işlemlerini onaylamadan önce güncel hedefi kontrol edin.
 
-[Setup, checksums, limitations and recovery / Kurulum, doğrulama, sınırlamalar ve kurtarma](https://github.com/OmerY1121/fileworks-releases#readme)
+Kurulum dosyasını doğrulayın. Windows bilinmeyen yayıncı uyarısı verebilir. Güvenlik ayarlarını açık tutun ve önemli dosyalarınızı yedekleyin. Mevcut dosyaları değiştiren bazı işlemler Windows testleri tamamlanana kadar yalnızca önizleme sunar.
+
+[Terms and privacy / Koşullar ve gizlilik](https://github.com/OmerY1121/fileworks-releases/blob/HEAD/TERMS.md)

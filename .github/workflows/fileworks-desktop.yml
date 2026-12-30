@@ -221,7 +221,7 @@ jobs:
         working-directory: desktop
         env:
           FILEWORKS_UPDATE_PUBLIC_KEYS: ${{ vars.FILEWORKS_UPDATE_PUBLIC_KEYS }}
-          FILEWORKS_UPDATE_CHANNEL: beta
+          FILEWORKS_UPDATE_CHANNEL: stable
         run: >
           npm exec --yes --package=@tauri-apps/cli@2.12.6 --
           tauri build

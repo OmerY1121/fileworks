@@ -3,9 +3,6 @@ name = "fileworks"
 version = "0.10.5"
 edition = "2024"
 
-[features]
-free-beta = []
-
 [dependencies]
 blake3 = "1"
 ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
@@ -25,4 +22,4 @@ zip = { version = "=9.8.2", default-features = false, features = ["deflate"] }
 libc = "0.2"
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_System_SystemInformation", "Win32_System_Registry", "Win32_System_IO", "Win32_System_Ioctl"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_System_SystemInformation", "Win32_System_IO", "Win32_System_Ioctl"] }

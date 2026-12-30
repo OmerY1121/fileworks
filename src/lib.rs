@@ -1,5 +1,5 @@
 pub mod core;
-pub mod license;
+pub mod integrity;
 pub mod modules;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

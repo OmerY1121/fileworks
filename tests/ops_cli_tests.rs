@@ -283,3 +283,38 @@ fn cli_overwrite_dry_run_preserves_both_files() {
     assert!(!backup.exists());
     assert!(!history.exists());
 }
+
+#[test]
+fn batch_preview_and_comparison_work_without_a_profile() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path();
+    let a = root.join("first.txt");
+    let b = root.join("second.txt");
+    let destination = root.join("destination");
+    let journal = root.join("history");
+    fs::create_dir(&destination).unwrap();
+    fs::write(&a, b"one").unwrap();
+    fs::write(&b, b"two").unwrap();
+
+    for arguments in [
+        vec!["compare-studio", "text"],
+        vec!["ops", "--dry-run", "copy-batch"],
+        vec!["ops", "--dry-run", "move-batch"],
+    ] {
+        let mut command = cli();
+        command.args(&arguments);
+        for key in ["APPDATA", "LOCALAPPDATA", "HOME", "XDG_CONFIG_HOME"] {
+            command.env(key, root.join("absent-profile"));
+        }
+        if arguments[0] == "ops" {
+            command.arg(&journal).arg(&destination);
+        }
+        let out = command.arg(&a).arg(&b).output().unwrap();
+        assert!(out.status.success(), "{:?}", out);
+        assert!(!out.stdout.is_empty());
+    }
+    assert!(!journal.exists());
+    assert!(!root.join("absent-profile").exists());
+    assert!(a.exists() && b.exists());
+    assert_eq!(fs::read_dir(destination).unwrap().count(), 0);
+}

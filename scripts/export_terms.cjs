@@ -3,12 +3,12 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const source = fs.readFileSync("desktop/ui/legal.js", "utf8");
 const version = fs.readFileSync("VERSION", "utf8").trim();
-const revision = version + "-beta." + require("node:crypto").createHash("sha256")
+const revision = version + "-" + require("node:crypto").createHash("sha256")
     .update(source.replace(/\r\n/g, "\n")).digest("hex").slice(0, 12);
 if (/draft|taslak|\{\{/i.test(source))
-    throw Error("Unfinished beta text in desktop/ui/legal.js");
-if (!fs.readFileSync("desktop/ui/membership.js", "utf8").includes('version: "' + revision + '"')
-    || !fs.readFileSync("desktop/src-tauri/src/membership.rs", "utf8").includes('const TERMS: &str = "' + revision + '";'))
+    throw Error("Unfinished text in desktop/ui/legal.js");
+if (!fs.readFileSync("desktop/ui/help.js", "utf8").includes('version: "' + revision + '"')
+    || !fs.readFileSync("desktop/src-tauri/src/terms.rs", "utf8").includes('const TERMS: &str = "' + revision + '";'))
     throw Error("Update the desktop and native notice revision to " + revision);
 const terms = vm.runInNewContext(source + "\nfileWorksLegal", {}, {timeout: 1000});
 const lines = ["# FileWorks " + version, revision];

@@ -50,7 +50,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             const plan=plans.claimForExecution(expected);if(!plan)return null;
             active={kind:"execute",id:plan.plan_id};const release=dir.beginMutation();
             if(!release){active=null;return null;}
-            publish({...state,phase:"executing",planId:plan.plan_id,page:null,execution:null,restore:null,message:fwText("Moving reviewed files to Recovery Vault…")});
+            publish({...state,phase:"executing",planId:plan.plan_id,page:null,execution:null,restore:null,message:fwText("Moving reviewed files to the recovery folder…")});
             let result=null,text;
             try{result=validateExecution(await invoke("storage_execute_cleanup_plan",{planId:plan.plan_id,confirmed:true}),plan);text=fwText("Cleanup {}: {}/{} paths confirmed and journaled. {} not confirmed. Run a new scan.", (result.status), (result.completed_paths), (result.planned_paths), (result.remaining_paths));if(result.session_reset_error)text+=fwText(" Session reset warning: {}", (result.session_reset_error));}
             catch(e){text=fwText("Cleanup result unavailable: {}. Some files may already have moved; inspect History and Restore files. Do not retry the old plan.", (message(e)));try{await invoke("storage_discard_cleanup_plan",{planId:plan.plan_id});}catch{/* Already consumed or unavailable. */}}
@@ -59,7 +59,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         async function cancel(){
             if(active?.kind!=="execute"||state.phase!=="executing")return false;
             const job=active;publish({...state,phase:"cancelling",message:fwText("Requesting cancellation…")});
-            try{await invoke("storage_cancel_cleanup_execution",{planId:job.id});if(active===job)publish({...state,message:fwText("Cancellation requested. Previously moved files remain in Recovery Vault; waiting for result.")});return true;}
+            try{await invoke("storage_cancel_cleanup_execution",{planId:job.id});if(active===job)publish({...state,message:fwText("Cancellation requested. Previously moved files remain in the recovery folder; waiting for result.")});return true;}
             catch(e){if(active===job)publish({...state,phase:"executing",message:message(e)});return false;}
         }
         async function restore(row,confirmed){
@@ -81,12 +81,12 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function render(body){
         if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("This tool requires the desktop application. No operation has been started.")));return;}
         const executeBox=el("section","fw-disk-block"),inventory=el("section","fw-disk-block"),result=el("section","fw-disk-block"),status=el("p","fw-disk-status"),summary=el("p","fw-disk-note"),rows=el("div","fw-family-content"),out=el("div","fw-family-content");status.setAttribute("role","status");
-        const review=el("input");review.type="checkbox";const label=el("label","fw-duplicate-select");label.append(review,el("span","",fwText("I confirm moving the reviewed paths to Recovery Vault. This is not permanent deletion.")));
+        const review=el("input");review.type="checkbox";const label=el("label","fw-duplicate-select");label.append(review,el("span","",fwText("I confirm moving the reviewed paths to the recovery folder. This is not permanent deletion.")));
         let plan=null,selected=null,lastPage=null,resultPage=0,lastResult=null;
-        const execute=btn(fwText("Move reviewed files to Recovery Vault"),()=>session.execute(plan,review.checked)),cancel=btn(fwText("Cancel cleanup execution"),()=>session.cancel()),open=btn(fwText("Preview cleanup"),()=>globalThis.FileWorksStorageStudio.controller().open("cleanup")),refresh=btn(fwText("Refresh recovery inventory"),()=>session.load()),prev=btn(fwText("Previous recovery page"),()=>session.load(Math.max(0,(lastPage?.offset||0)-PAGE))),next=btn(fwText("Next recovery page"),()=>session.load(lastPage.next_offset));
+        const execute=btn(fwText("Move reviewed files to the recovery folder"),()=>session.execute(plan,review.checked)),cancel=btn(fwText("Cancel cleanup execution"),()=>session.cancel()),open=btn(fwText("Preview cleanup"),()=>globalThis.FileWorksStorageStudio.controller().open("cleanup")),refresh=btn(fwText("Refresh recovery inventory"),()=>session.load()),prev=btn(fwText("Previous recovery page"),()=>session.load(Math.max(0,(lastPage?.offset||0)-PAGE))),next=btn(fwText("Next recovery page"),()=>session.load(lastPage.next_offset));
         const restoreCheck=el("input");restoreCheck.type="checkbox";const restoreLabel=el("label","fw-duplicate-select");restoreLabel.append(restoreCheck,el("span","",fwText("I confirm restoring the selected file to its original location.")));const selectedInfo=el("p","fw-disk-path"),restore=btn(fwText("Restore selected file"),()=>session.restore(selected,restoreCheck.checked));
         const prevResult=btn(fwText("Previous execution items"),()=>{resultPage--;draw();}),nextResult=btn(fwText("Next execution items"),()=>{resultPage++;draw();});
-        executeBox.append(el("h3","",fwText("Execute reviewed cleanup")),el("p","fw-disk-note",fwText("Same-volume recovery moves only. A stopped operation can leave some files in Recovery Vault; physical space savings are not measured.")),summary,open,label,execute,cancel,status);
+        executeBox.append(el("h3","",fwText("Execute reviewed cleanup")),el("p","fw-disk-note",fwText("Same-volume recovery moves only. A stopped operation can leave some files in the recovery folder; physical space savings are not measured.")),summary,open,label,execute,cancel,status);
         result.append(el("h3","",fwText("Operation result")),out,prevResult,nextResult);
         inventory.append(el("h3","",fwText("Recovery inventory")),el("p","fw-disk-note",fwText("Only completed cleanup journal entries are listed. Candidate status is advisory; unresolved operations must be inspected in History.")),refresh,rows,prev,next,selectedInfo,restoreLabel,restore);body.append(executeBox,result,inventory);
         function draw(){

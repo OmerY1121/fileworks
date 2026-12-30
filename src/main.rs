@@ -14,7 +14,6 @@ FileWorks - Local file management and automation
 USAGE:
     fileworks --help
     fileworks --version
-    fileworks license <status|device|install>  (install reads a signed response from stdin)
     fileworks scan <PATH> [OPTIONS]
     fileworks hash <FILE> [--algorithm blake3|sha256]
     fileworks compare <FILE1> <FILE2>
@@ -320,31 +319,6 @@ fn run() -> Result<ExitCode, String> {
             println!("FileWorks {VERSION}");
             Ok(ExitCode::SUCCESS)
         }
-        Some("license") => {
-            use fileworks::license;
-            use std::io::Read;
-            let action = args.next();
-            if args.next().is_some() {
-                return Err("Unexpected license argument".into());
-            }
-            match action.as_deref().and_then(|s| s.to_str()) {
-                Some("status") => println!("{}", license::status()),
-                Some("device") => println!("{}", license::device()?),
-                Some("install") => {
-                    let mut input = String::new();
-                    std::io::stdin()
-                        .take(515)
-                        .read_to_string(&mut input)
-                        .map_err(|_| "Invalid license input")?;
-                    if input.len() > 514 {
-                        return Err("Oversized license input".into());
-                    }
-                    println!("{:?}", license::install(input.trim())?);
-                }
-                _ => return Err("Expected license status, device or install".into()),
-            }
-            Ok(ExitCode::SUCCESS)
-        }
         Some("scan") => run_scan(args),
         Some("hash") => run_hash(args),
         Some("compare") => run_compare(args),
@@ -434,18 +408,9 @@ fn archive_exit_code() -> Option<std::process::ExitCode> {
 }
 
 fn main() -> ExitCode {
-    if fileworks::license::integrity::check().is_err() {
+    if fileworks::integrity::check().is_err() {
         eprintln!("FileWorks integrity check failed. Reinstall from a verified release.");
         return ExitCode::FAILURE;
-    }
-    if matches!(
-        std::env::args_os()
-            .nth(1)
-            .as_deref()
-            .and_then(|v| v.to_str()),
-        Some("compare-studio" | "ops" | "license")
-    ) {
-        let _ = fileworks::license::online::refresh(false);
     }
     if let Some(code) = archive_exit_code() {
         return code;

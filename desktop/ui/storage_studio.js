@@ -15,8 +15,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             ["family", fwText("Related files"), "folder", fwText("Check whether a file is the last known copy.")]
         ]],
         [fwText("Cleanup and recovery"), [
-            ["cleanup", fwText("Cleanup preview"), "queue", fwText("See which files would move to the vault.")],
-            ["recovery", fwText("Restore files"), "recovery", fwText("Restore files from the vault.")]
+            ["cleanup", fwText("Cleanup preview"), "queue", fwText("See which files would move to the recovery folder.")],
+            ["recovery", fwText("Restore files"), "recovery", fwText("Restore files from the recovery folder.")]
         ]]
     ];
     const features = groups.flatMap(([, items]) => items);

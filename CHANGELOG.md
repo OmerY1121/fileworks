@@ -4,6 +4,10 @@
 
 In development.
 
+- All file tools are free without a time limit. Use the desktop app and CLI offline without an account or activation.
+- Remove device-based access checks, plan selection and renewal reminders. Existing settings, history and recovery files stay in place.
+- Use Stable by default for signed updates on new installations.
+
 - Choose a file or folder in Automation and reuse the selection for previews. A checksum needs only a file.
 - Watch the selected folder for a new file, then review the copy under its original name. Existing files are left untouched.
 - Start with a copy, ZIP, checksum or folder watch. Custom rule keeps the full editor, conditions and timers.

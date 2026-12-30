@@ -234,7 +234,7 @@ globalThis.fwWorkspace = (() => {
         const keys=["fw.folders","fw.tags","fw.profiles","fw.archive.fast","fw.archive.format","fileworks.theme","fw.thumbs","fw.targets",
             ...["Preview","Filter by name","New folder","Properties"].map(k=>"fw.key."+k)];
         const status=node("p");
-        d.append(node("p",fwText("Includes folder paths. Save beside the app or load on another PC. Licenses stay on this device.")),
+        d.append(node("p",fwText("Includes folder paths. Save beside the app or load on another PC.")),
             button(fwText("Save preferences"),async()=>{
                 const data=Object.fromEntries(keys.map(k=>[k,readPreference(k,"")]).filter(([,v])=>v));
                 try{await api("portable","",JSON.stringify(data));status.textContent=fwText("Saved");}

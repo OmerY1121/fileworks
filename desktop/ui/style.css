@@ -1129,19 +1129,13 @@ p {
     button:active:not(:disabled) { transform: none; }
 }
 
-#plan-link { margin-top: 12px; background: none; border: none; box-shadow: none; color: var(--accent); text-decoration: underline; }
-#membership, #terms { line-height: 1.55; overflow-wrap: anywhere; }
-#membership p, #terms p { margin: .65rem 0; }
-#license-plan { font-size: 1.3rem; font-weight: 700; }
-#membership details, #terms details { border-top: 1px solid var(--border); padding: .7rem 0; }
-#membership summary, #terms summary { cursor: pointer; font-weight: 600; }
-#membership input, #membership select, #terms select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: .5rem; max-width: 100%; }
-#membership input { width: min(100%, 30rem); }
-#membership button, #terms button, #membership select { margin: .35rem .45rem .35rem 0; }
-#membership label { display: block; margin-top: .5rem; }
-#membership output { user-select: text; font-family: monospace; }
-#membership .offers { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); margin: .8rem 0; }
-#membership .offers article { border: 1px solid var(--border); border-radius: 8px; padding: .85rem; background: var(--surface); }
+#help-and-support, #terms { line-height: 1.55; overflow-wrap: anywhere; }
+#help-and-support p, #terms p { margin: .65rem 0; }
+#terms details { border-top: 1px solid var(--border); padding: .7rem 0; }
+#terms summary { cursor: pointer; font-weight: 600; }
+#terms select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: .5rem; max-width: 100%; }
+#help-and-support button, #terms button { margin: .35rem .45rem .35rem 0; }
+#help-and-support output { user-select: text; font-family: monospace; }
 #terms { width: min(42rem, 90vw); max-height: 90vh; padding: 1.4rem; background: var(--surface); color: var(--text); border-radius: 10px; border: 1px solid var(--border); }
 #terms::backdrop { background: rgb(15 30 45 / 65%); }
 #terms h2 { margin: .5rem 0; }
@@ -1214,7 +1208,7 @@ p {
 /* The cursor is scoped to the WebView. Preserve I-beams, busy and resize cues. */
 @media (pointer: fine) and (forced-colors: none) {
     body, button:enabled, a, select:enabled, summary, .file-row, dialog,
-    dialog::backdrop, #terms summary, #membership summary, label,
+    dialog::backdrop, #terms summary, label,
     input[type="checkbox"]:enabled, input[type="radio"]:enabled {
         cursor: url("ginger.svg") 1 1, auto;
     }
@@ -1273,12 +1267,6 @@ p {
 }
 .workspace-dialog input[type="checkbox"] {width:auto; justify-self:start;}
 
-#beta-notice {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    border-color: #89a849;
-}
 @media (max-height: 620px) {
     .sidebar-footer { max-height: 32vh; overflow-y: auto; }
     .workspace-dialog { max-height: 90vh; overflow: auto; }

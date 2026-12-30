@@ -367,11 +367,11 @@ li {
   margin-top:36px;
 }
 
-#beta-download-form input {
+#release-download-form input {
   accent-color:var(--accent);
 }
 
-#beta-download:disabled {
+#release-download:disabled {
   color:var(--muted);
   cursor:not-allowed;
 }

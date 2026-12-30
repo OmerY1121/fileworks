@@ -213,7 +213,6 @@ pub async fn delivery_prepare(
     use_explorer: bool,
 ) -> Result<Preview, String> {
     authorize(&window)?;
-    fileworks::license::Feature::DeliveryExport.require()?;
     let job = {
         let mut state = lock()?;
         let job = Job::start(&mut state)?;
@@ -303,7 +302,6 @@ pub async fn delivery_publish(
     acknowledgement: ReviewAcknowledgement,
 ) -> Result<Value, String> {
     authorize(&window)?;
-    fileworks::license::Feature::DeliveryExport.require()?;
     let (job, plan) = {
         let mut state = lock()?;
         if state
