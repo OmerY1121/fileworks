@@ -19,7 +19,7 @@ fn invalid(message: &str) -> io::Error {
 
 fn check_cancel(cancellation: &ScanCancellation) -> io::Result<()> {
     if cancellation.is_cancelled() {
-        return Err(io::Error::other("Passport operation cancelled"));
+        return Err(io::Error::other("File record operation cancelled"));
     }
 
     Ok(())
@@ -62,7 +62,7 @@ pub(super) fn observe(
     check_cancel(cancellation)?;
 
     if !path.is_absolute() {
-        return Err(invalid("Passport requires an absolute path").into());
+        return Err(invalid("File record requires an absolute path").into());
     }
 
     let before = read_storage_metadata(path)?;
@@ -74,7 +74,7 @@ pub(super) fn observe(
         || metadata.modified().ok() != before.metadata.modified
         || metadata.created().ok() != before.metadata.created
     {
-        return Err(io::Error::other("File changed before Passport hashing").into());
+        return Err(io::Error::other("File changed before calculating the checksum").into());
     }
 
     let mut hasher = blake3::Hasher::new();
@@ -95,7 +95,7 @@ pub(super) fn observe(
             .ok_or_else(|| io::Error::other("File size overflow"))?;
 
         if bytes_read > before.logical_bytes {
-            return Err(io::Error::other("File grew during Passport hashing").into());
+            return Err(io::Error::other("File grew while calculating the checksum").into());
         }
 
         hasher.update(&buffer[..count]);
@@ -108,7 +108,7 @@ pub(super) fn observe(
     if bytes_read != before.logical_bytes
         || IndexObservation::from(&before) != IndexObservation::from(&after)
     {
-        return Err(io::Error::other("File changed during Passport observation").into());
+        return Err(io::Error::other("File changed while its history was being recorded").into());
     }
 
     check_cancel(cancellation)?;
@@ -127,7 +127,7 @@ fn now(connection: &Connection) -> rusqlite::Result<i64> {
 
 fn append_event(tx: &Transaction<'_>, id: &str, event: &PassportEvent) -> IndexResult<()> {
     if event.sequence == 0 || event.sequence > MAX_HISTORY {
-        return Err(invalid("Passport history limit reached").into());
+        return Err(invalid("File record history limit reached").into());
     }
 
     let data = serde_json::to_vec(event)?;
@@ -156,7 +156,7 @@ fn load_record(connection: &Connection, id: &str) -> IndexResult<PassportRecord>
         .optional()?;
 
     let (associated_source, payload) =
-        row.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Passport not found"))?;
+        row.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "File record not found"))?;
 
     Ok(PassportRecord {
         id: id.to_owned(),
@@ -224,7 +224,7 @@ impl PassportStore {
 
                 if objects != 0 {
                     return Err(
-                        invalid("Unrelated database cannot be used as a Passport store").into(),
+                        invalid("Cannot store file history in an unrelated database").into(),
                     );
                 }
 
@@ -253,7 +253,7 @@ impl PassportStore {
 
                 tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             } else if application_id != APPLICATION_ID || version != SCHEMA_VERSION {
-                return Err(invalid("Unsupported Passport database").into());
+                return Err(invalid("Unsupported file record database").into());
             }
 
             tx.commit()?;
@@ -303,12 +303,12 @@ impl PassportStore {
         let previous = load_record(&tx, id)?;
 
         if previous != expected {
-            return Err(invalid("Passport changed during refresh").into());
+            return Err(invalid("File record changed during refresh").into());
         }
         let old = &previous.latest.observation;
 
         if current.metadata.identity != old.metadata.identity {
-            return Err(invalid("File identity differs from tracked Passport").into());
+            return Err(invalid("File identity differs from tracked file record").into());
         }
 
         if &current == old {
@@ -352,7 +352,7 @@ impl PassportStore {
         let current_source = observe(&source_path, cancellation)?;
 
         if current_source != source.latest.observation {
-            return Err(invalid("Refresh source Passport before association").into());
+            return Err(invalid("Refresh source file record before association").into());
         }
 
         let target = observe(destination.as_ref(), cancellation)?;
@@ -369,7 +369,7 @@ impl PassportStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
 
         if load_record(&tx, source_id)? != source {
-            return Err(invalid("Source Passport changed during association").into());
+            return Err(invalid("Source file record changed during association").into());
         }
 
         let record = insert_passport(&tx, target, Some(source_id))?;
@@ -382,7 +382,7 @@ impl PassportStore {
 
     pub fn history(&self, id: &str, offset: u32, limit: u32) -> IndexResult<Vec<PassportEvent>> {
         if limit == 0 || limit > MAX_PAGE_SIZE {
-            return Err(invalid("Invalid Passport page size").into());
+            return Err(invalid("Invalid file record page size").into());
         }
 
         self.get(id)?;
@@ -417,7 +417,7 @@ impl PassportStore {
             let page = self.history(id, offset, MAX_PAGE_SIZE)?;
 
             if page.is_empty() {
-                return Err(io::Error::other("Incomplete Passport history").into());
+                return Err(io::Error::other("Incomplete file record history").into());
             }
 
             offset += page.len() as u32;
@@ -425,7 +425,7 @@ impl PassportStore {
         }
 
         if offset != record.latest.sequence || self.get(id)? != record {
-            return Err(io::Error::other("Passport changed during export").into());
+            return Err(io::Error::other("File record changed during export").into());
         }
 
         Ok(serde_json::to_string_pretty(&serde_json::json!({
@@ -483,7 +483,7 @@ impl PassportStore {
 
             while let Some(row) = rows.next()? {
                 if records.len() >= max_passports as usize {
-                    return Err(invalid("Passport family inventory limit reached").into());
+                    return Err(invalid("Too many related file records").into());
                 }
 
                 let payload: Vec<u8> = row.get(2)?;
@@ -512,7 +512,7 @@ impl PassportStore {
 
             while let Some(row) = rows.next()? {
                 if history.len() >= MAX_HISTORY as usize {
-                    return Err(invalid("Passport history limit reached").into());
+                    return Err(invalid("File record history limit reached").into());
                 }
 
                 let payload: Vec<u8> = row.get(0)?;
@@ -530,7 +530,7 @@ impl PassportStore {
                 .enumerate()
                 .any(|(index, event)| event.sequence as usize != index + 1)
         {
-            return Err(invalid("Inconsistent Passport history").into());
+            return Err(invalid("Inconsistent file record history").into());
         }
 
         tx.commit()?;
@@ -543,7 +543,7 @@ impl PassportStore {
     /// Read a bounded page of Passport records.
     pub fn list_records(&mut self, offset: u32, limit: u32) -> IndexResult<Vec<PassportRecord>> {
         if limit == 0 || limit > MAX_PAGE_SIZE {
-            return Err(invalid("Invalid Passport page size").into());
+            return Err(invalid("Invalid file record page size").into());
         }
 
         let tx = self.connection.transaction()?;

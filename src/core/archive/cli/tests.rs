@@ -339,7 +339,7 @@ fn supports_xray_with_optional_checksum_verification() {
     let (code, output) = run(&["xray", path]).unwrap();
 
     assert_eq!(code, EXIT_SUCCESS);
-    assert!(output.contains("Archive X-Ray"));
+    assert!(output.contains("Archive risks"));
     assert!(output.contains("NotChecked"));
 
     let (code, output) = run(&["xray", path, "--verify"]).unwrap();

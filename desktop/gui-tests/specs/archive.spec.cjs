@@ -276,7 +276,7 @@ test("supports checksum verification and SHA-256 inspection", async ({ page }) =
 });
 
 test("renders X-Ray findings without claiming antivirus verification", async ({ page }) => {
-    const { panel } = await setup(page, "Archive X-Ray", {
+    const { panel } = await setup(page, "Archive risks", {
         selections: [archive],
         responses: {
             xray: {
@@ -306,13 +306,13 @@ test("renders X-Ray findings without claiming antivirus verification", async ({ 
         "Verify archive checksums where supported"
     ).check();
 
-    await submit(panel, "Run X-Ray");
+    await submit(panel, "Check for risks");
 
     await expect(
         panel.locator(".fw-archive-finding")
     ).toContainText("script.exe");
 
-    await expect(panel).toContainText("not an antivirus scan");
+    await expect(panel).toContainText("cannot detect all threats or replace a virus scan");
 
     expect(await requests(page)).toEqual([{
         operation: "xray",
@@ -324,7 +324,7 @@ test("renders X-Ray findings without claiming antivirus verification", async ({ 
 test("compares archives and filters changed entries", async ({ page }) => {
     const right = "D:\\Backups\\other.zip";
 
-    const { panel } = await setup(page, "Archive Diff", {
+    const { panel } = await setup(page, "Compare archives", {
         responses: {
             diff: {
                 data: {
@@ -391,7 +391,7 @@ test("compares archives and filters changed entries", async ({ page }) => {
 test("creates and verifies manifests in independent forms", async ({ page }) => {
     const manifest = `${archive}.fwmanifest.json`;
 
-    const { panel } = await setup(page, "Verified Archive", {
+    const { panel } = await setup(page, "Archive checksums", {
         responses: {
             manifest_create: {
                 data: {
@@ -473,7 +473,7 @@ test("creates and verifies manifests in independent forms", async ({ page }) => 
 });
 
 test("reports blocked extraction simulations correctly", async ({ page }) => {
-    const { panel } = await setup(page, "Extraction Simulator", {
+    const { panel } = await setup(page, "Extraction preview", {
         responses: {
             simulate: {
                 data: {
@@ -523,7 +523,7 @@ test("reports blocked extraction simulations correctly", async ({ page }) => {
 });
 
 test("displays compression recommendations and estimates", async ({ page }) => {
-    const { panel } = await setup(page, "Compression Advisor", {
+    const { panel } = await setup(page, "Compression suggestions", {
         responses: {
             advise: {
                 data: {

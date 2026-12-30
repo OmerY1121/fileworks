@@ -21,8 +21,8 @@ Source builds do not include production credentials.
 - Duplicate file detection
 - Redundant logical size reporting
 - Command-line interface
-- FileFlow workflows with local templates, bounded monitoring, and a reviewed single-file copy
-- DeliveryGuard ZIP packages, offline receipt verification and delta deliveries
+- Automation with local templates, folder monitoring and copy approval
+- ZIP delivery packages, offline receipt verification and delta updates
 
 The desktop workspace uses a new folder-and-paper FileWorks mark, shaded tool
 icons, compact file lists and raised controls with a visible pressed state.
@@ -48,25 +48,25 @@ Requires Rust and Cargo.
     cargo run -- duplicates .
     cargo run -- duplicates . --ext pdf
 
-## Storage Studio
+## Disk tools
 
-The desktop Storage Studio combines directory and volume analysis, an
-interactive treemap, exact duplicate management, similar photo comparison,
-File Passport and family observations, Last Copy Guardian, cleanup simulation,
-Recovery Center and capacity/duplicate recommendations.
+Start with **File and folder sizes** and scan a folder. Use **Disk map** to
+see what takes up space. **File changes** shows saved file records.
+**Related files** shows links between copies and lets you check whether
+a separate copy would remain after cleanup.
 
-Start in Disk Analyzer and scan a directory. Other panels reuse the current
-inventory or run their own content checks. Review duplicate selections before
-preparing a cleanup plan; execution requires a separate confirmation and fresh
-backend verification. Quarantined files can be reviewed in Recovery Center.
-No permanent deletion is provided by Storage Studio. Moving a file into the
-Recovery Vault does not guarantee reclaimed disk space. Similar photo choices
-and health scores are advisory, not removal authorization or hardware diagnostics.
+Review the selected duplicates in **Cleanup preview**. FileWorks checks
+the copies again and asks for confirmation before moving files. Open
+**Restore files** to review or recover them. Moving files to the recovery
+folder may leave disk usage unchanged. Disk tools cannot permanently delete files.
+
+Review similar photos yourself before deciding what to keep. Disk status
+recommendations do not diagnose hardware faults.
 
 See [Storage Intelligence](docs/storage-intelligence.md) for safety and scope.
 This is a development prerelease, not a production-ready installer.
 
-## Storage Studio CLI
+## Disk tools on the command line
 
 Read-only JSON reports, with a bounded directory scan:
 
@@ -85,7 +85,7 @@ are decimal strings. Duplicate and photo reports summarize the inventory;
 health and capacity report independent scopes. These reports do not authorize
 cleanup or diagnose physical disk health. No file is moved or deleted.
 
-## Compare & Merge Studio
+## Compare and merge
 
 Compare files, binary content, folders, renames, text, JSON, CSV and images.
 Review three-way text merge, multi-source merge and folder synchronization plans.
@@ -204,10 +204,9 @@ Run `python3 scripts/check_all.py --ci --gui` for full validation, including the
 - Select multiple items and press F2 to number their names with a common prefix. Ctrl+Shift+N creates a folder. Ctrl+Z opens the latest eligible history action for review.
 - Press Space on a selected file for a bounded local preview. Open common documents and media with the default Windows application. Use Show in Explorer for other types.
 
-## Archive Studio
+## Archives
 
-Archive Studio provides local archive management through
-the desktop application and CLI.
+You can work with local archives in the desktop app and on the command line.
 
 Supported formats:
 
@@ -222,14 +221,23 @@ Features:
 - Inspection and integrity verification
 - Content hashing and archive comparison
 - Manifest creation and verification
-- Archive X-Ray safety analysis
+- Archive risk checks
 - Extraction simulation
 - Compression recommendations
 - Operation progress and cancellation
 
-See [Archive Studio documentation](docs/archive-studio.md)
+See [Archive documentation](docs/archive-studio.md)
 for usage, safety controls and limitations.
 
-### Storage Studio preferences and feedback
+## Scan settings and feedback
 
-Settings can exclude exact descendant directory names and hidden entries from future desktop Storage Studio scans. Duplicate and photo scans reuse the originating directory scan policy. Filtered inventories are incomplete and cannot authorize cleanup. Existing scans retain their policy; start a new scan to apply changes. CLI scans keep their independent defaults. Passport records and recovery files are managed through their existing dedicated panels. Help & Feedback provides local, manually shared Markdown drafts; no Discord invite, account, webhook, telemetry or automatic posting is configured.
+In **Settings**, you can exclude hidden entries and specific subfolder names.
+Changes apply to the next desktop scan. Duplicate and photo searches use that
+scan’s filters. Cleanup is disabled for filtered results. Command-line scans
+keep their own defaults.
+
+Open **File changes** to export or remove records. **Restore files** opens
+the list of files moved during cleanup.
+
+**Feedback drafts** creates a local Markdown draft. You can review and
+copy it before sharing it yourself. FileWorks sends nothing automatically.

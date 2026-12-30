@@ -26,7 +26,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     const results = el("section",undefined,"fw-cs-card");
     const status = el("p",fwText("Choose a comparison or merge tool."),"fw-cs-status"); status.setAttribute("role","status");
     const title = el("h2",fwText("Compare and merge"));
-    const mode = el("select"); mode.id = "fw-cs-mode"; mode.setAttribute("aria-label",fwText("Studio tool"));
+    const mode = el("select"); mode.id = "fw-cs-mode"; mode.setAttribute("aria-label",fwText("Comparison type"));
     kinds.forEach(([v,t]) => mode.append(option(v,t)));
     const inputs = el("div",undefined,"fw-cs-grid");
     const actions = el("div",undefined,"fw-cs-row");

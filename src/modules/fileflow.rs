@@ -83,11 +83,11 @@ pub enum WorkflowError {
 impl fmt::Display for WorkflowError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io(error) => write!(f, "FileFlow I/O error: {error}"),
-            Self::Json(error) => write!(f, "Invalid FileFlow JSON: {error}"),
-            Self::Compare(error) => write!(f, "FileFlow comparison: {error}"),
+            Self::Io(error) => write!(f, "Workflow I/O error: {error}"),
+            Self::Json(error) => write!(f, "Invalid workflow JSON: {error}"),
+            Self::Compare(error) => write!(f, "Workflow comparison: {error}"),
             Self::UnsupportedVersion(version) => {
-                write!(f, "Unsupported FileFlow version {version}")
+                write!(f, "Unsupported workflow version {version}")
             }
             Self::Invalid(message) | Self::LimitExceeded(message) => f.write_str(message),
         }
@@ -125,10 +125,10 @@ impl Workflow {
             return Err(WorkflowError::Invalid("A workflow must have an action"));
         }
         if self.actions.len() > MAX_ACTIONS {
-            return Err(WorkflowError::LimitExceeded("Too many FileFlow actions"));
+            return Err(WorkflowError::LimitExceeded("Too many workflow actions"));
         }
         if self.conditions.len() > MAX_CONDITIONS {
-            return Err(WorkflowError::LimitExceeded("Too many FileFlow conditions"));
+            return Err(WorkflowError::LimitExceeded("Too many workflow conditions"));
         }
 
         match &self.trigger {
@@ -242,7 +242,7 @@ impl Action {
     ) -> Result<FileActionPlan, WorkflowError> {
         if !source.is_absolute() || !destination_root.is_absolute() {
             return Err(WorkflowError::Invalid(
-                "FileFlow planning requires an absolute source and destination root",
+                "Workflow planning requires an absolute source and destination root",
             ));
         }
         let destination = match self {
@@ -251,13 +251,13 @@ impl Action {
             | Self::Rename { destination } => destination_root.join(relative_path(destination)?),
             _ => {
                 return Err(WorkflowError::Invalid(
-                    "FileFlow action does not produce a copy or move plan",
+                    "Workflow action does not produce a copy or move plan",
                 ));
             }
         };
         if matches!(self, Self::Rename { .. }) && source.parent() != destination.parent() {
             return Err(WorkflowError::Invalid(
-                "FileFlow rename must stay in the source directory",
+                "Workflow rename must stay in the source directory",
             ));
         }
         if matches!(self, Self::Copy { .. }) {
@@ -270,7 +270,7 @@ impl Action {
             {
                 MoveDecision::Planned(plan) => Ok(FileActionPlan::Move(plan)),
                 MoveDecision::Skipped { .. } => {
-                    Err(WorkflowError::Invalid("FileFlow move could not be planned"))
+                    Err(WorkflowError::Invalid("Workflow move could not be planned"))
                 }
             }
         }
@@ -280,7 +280,7 @@ impl Action {
 fn check_document_size(bytes: &[u8]) -> Result<(), WorkflowError> {
     if bytes.len() > MAX_DOCUMENT_BYTES {
         return Err(WorkflowError::LimitExceeded(
-            "FileFlow document is too large",
+            "Workflow document is too large",
         ));
     }
     Ok(())
@@ -288,10 +288,10 @@ fn check_document_size(bytes: &[u8]) -> Result<(), WorkflowError> {
 
 fn validate_text(value: &str) -> Result<(), WorkflowError> {
     if value.len() > MAX_TEXT_BYTES {
-        return Err(WorkflowError::LimitExceeded("FileFlow field is too long"));
+        return Err(WorkflowError::LimitExceeded("Workflow field is too long"));
     }
     if value.trim().is_empty() || value.chars().any(char::is_control) {
-        return Err(WorkflowError::Invalid("Invalid FileFlow text field"));
+        return Err(WorkflowError::Invalid("Invalid workflow text field"));
     }
     Ok(())
 }
@@ -299,5 +299,5 @@ fn validate_text(value: &str) -> Result<(), WorkflowError> {
 fn relative_path(value: &str) -> Result<PathBuf, WorkflowError> {
     validate_text(value)?;
     validate_entry_path(value, false)
-        .map_err(|_| WorkflowError::Invalid("Expected a portable relative FileFlow path"))
+        .map_err(|_| WorkflowError::Invalid("Expected a portable relative workflow path"))
 }

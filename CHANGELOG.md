@@ -7,6 +7,7 @@ In development.
 - Open a help topic directly from the guide or use the ? button on the current page.
 - Find tools in a compact list with aligned names and descriptions.
 - Read shorter Turkish and English instructions for scan filters, recovery and feedback.
+- Use the same tool names in Settings, disk tools, automation dialogs and archive commands.
 
 ## 0.10.4
 

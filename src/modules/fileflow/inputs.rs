@@ -142,7 +142,7 @@ impl FolderWatcher {
         let folder = relative_path(folder)?;
         if entry_limit.get() > 4096 {
             return Err(WorkflowError::LimitExceeded(
-                "FileFlow watch limit exceeds 4096 entries",
+                "Workflow watch limit exceeds 4096 entries",
             ));
         }
         let baseline = folder_snapshot(root, &folder, entry_limit)?;
@@ -193,12 +193,12 @@ fn folder_snapshot(
     .map_err(WorkflowError::Io)?;
     if result.completion == ScanCompletion::EntryLimitReached {
         return Err(WorkflowError::LimitExceeded(
-            "FileFlow watch entry limit reached",
+            "Workflow watch entry limit reached",
         ));
     }
     if result.completion != ScanCompletion::Finished || result.progress.errors != 0 {
         return Err(WorkflowError::Io(io::Error::other(
-            "FileFlow watch scan incomplete",
+            "Workflow watch scan incomplete",
         )));
     }
     check_directory(&directory)?;
@@ -207,7 +207,7 @@ fn folder_snapshot(
         let relative = entry
             .path
             .strip_prefix(root)
-            .map_err(|_| WorkflowError::Invalid("FileFlow watch entry is outside the root"))?;
+            .map_err(|_| WorkflowError::Invalid("Workflow watch entry is outside the root"))?;
         if let Ok(relative) = portable_path(relative) {
             snapshot.insert(
                 relative,
@@ -237,7 +237,7 @@ impl FileFacts {
         check_directory(
             source
                 .parent()
-                .ok_or(WorkflowError::Invalid("Missing FileFlow source root"))?,
+                .ok_or(WorkflowError::Invalid("Missing workflow source root"))?,
         )?;
         let (file, metadata) = open_checked(&source).map_err(WorkflowError::Io)?;
         verify_checked(&source, &file, &metadata).map_err(WorkflowError::Io)?;
@@ -282,7 +282,7 @@ pub(super) fn check_directory(path: &Path) -> Result<(), WorkflowError> {
             .any(|part| part == std::path::Component::ParentDir)
     {
         return Err(WorkflowError::Invalid(
-            "Expected an absolute FileFlow root without traversal",
+            "Expected an absolute workflow root without traversal",
         ));
     }
     validate_parent(path).map_err(WorkflowError::Io)
@@ -292,7 +292,7 @@ fn portable_path(path: &Path) -> Result<PathBuf, WorkflowError> {
     // Scanner paths use native separators. Imported strings are validated separately.
     let text = path
         .to_str()
-        .ok_or(WorkflowError::Invalid("Expected a Unicode FileFlow path"))?;
+        .ok_or(WorkflowError::Invalid("Expected a Unicode workflow path"))?;
     #[cfg(windows)]
     let text = &text.replace('\\', "/");
     relative_path(text)

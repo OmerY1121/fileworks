@@ -42,7 +42,7 @@ struct Job(Arc<AtomicBool>);
 impl Job {
     fn start(session: &mut Session) -> Result<Self, String> {
         if session.active.is_some() {
-            return Err("DeliveryGuard is already working".into());
+            return Err("A package operation is already running".into());
         }
         let token = Arc::new(AtomicBool::new(false));
         session.active = Some(token.clone());
@@ -78,7 +78,7 @@ fn message(error: impl std::fmt::Display) -> String {
 
 fn authorize(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
-        return Err("DeliveryGuard requires the main window".into());
+        return Err("Delivery packages require the main window".into());
     }
     Ok(())
 }
@@ -112,8 +112,8 @@ fn destination(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
     let path = pick(
         app,
         crate::localize(
-            "Choose a new DeliveryGuard ZIP",
-            "Yeni DeliveryGuard ZIP dosyası seçin",
+            "Choose a new ZIP file for the package",
+            "Paket için yeni bir ZIP dosyası seçin",
         ),
     )
     .set_file_name(name)
@@ -280,7 +280,7 @@ pub async fn delivery_prepare(
                 let receipt = serde_json::to_value(plan.target()).map_err(message)?;
                 (Plan::Apply(plan), output, None, changes, receipt)
             }
-            _ => return Err("Unknown DeliveryGuard mode".into()),
+            _ => return Err("Unknown delivery package mode".into()),
         };
         let id = job.publish_review(plan)?;
         Ok(Preview {

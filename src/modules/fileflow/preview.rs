@@ -165,7 +165,7 @@ impl PreviewHandler {
             .iter()
             .any(|output| path.starts_with(output) || output.starts_with(&path))
         {
-            return Err(WorkflowError::Invalid("Overlapping FileFlow preview paths"));
+            return Err(WorkflowError::Invalid("Overlapping workflow preview paths"));
         }
         Ok(())
     }
@@ -193,7 +193,7 @@ impl StepHandler for PreviewHandler {
     fn act(&mut self, action: &Action) -> Result<(), Self::Error> {
         if self.source_moved {
             return Err(WorkflowError::Invalid(
-                "A FileFlow move or rename must be the last action",
+                "A workflow move or rename must be the last action",
             ));
         }
         self.check_output_overlap(&self.source)?;
@@ -215,7 +215,7 @@ impl StepHandler for PreviewHandler {
                 let (file, metadata) = open_checked(&self.source).map_err(WorkflowError::Io)?;
                 self.analysis_bytes_left =
                     self.analysis_bytes_left.checked_sub(metadata.len()).ok_or(
-                        WorkflowError::LimitExceeded("FileFlow hash preview byte limit reached"),
+                        WorkflowError::LimitExceeded("Workflow hash preview byte limit reached"),
                     )?;
                 let blake3 = hash_snapshot(&file, metadata.len(), HashAlgorithm::Blake3)
                     .map_err(WorkflowError::Io)?;
@@ -239,7 +239,7 @@ impl StepHandler for PreviewHandler {
                 .map_err(WorkflowError::Io)?;
                 if advice.files != 1 || advice.directories != 0 {
                     return Err(WorkflowError::Invalid(
-                        "FileFlow ZIP requires a regular file",
+                        "Workflow ZIP requires a regular file",
                     ));
                 }
                 StepPreview::Zip {
@@ -289,7 +289,7 @@ pub fn preview_rename_batch(
 ) -> Result<Vec<FileActionPlan>, WorkflowError> {
     if renames.len() > MAX_ACTIONS {
         return Err(WorkflowError::LimitExceeded(
-            "Too many FileFlow batch renames",
+            "Too many workflow batch renames",
         ));
     }
     check_directory(root)?;
@@ -300,7 +300,7 @@ pub fn preview_rename_batch(
         let source = root.join(relative_path(source)?);
         let resolved = root.join(relative_path(destination)?);
         if !seen.insert(collision_key(&source)) || !seen.insert(collision_key(&resolved)) {
-            return Err(WorkflowError::Invalid("Overlapping FileFlow rename paths"));
+            return Err(WorkflowError::Invalid("Overlapping workflow rename paths"));
         }
         plans.push(
             Action::Rename {
@@ -314,7 +314,7 @@ pub fn preview_rename_batch(
 
 fn parent(path: &Path) -> Result<&Path, WorkflowError> {
     path.parent()
-        .ok_or(WorkflowError::Invalid("Missing FileFlow parent directory"))
+        .ok_or(WorkflowError::Invalid("Missing workflow parent directory"))
 }
 
 fn collision_key(path: &Path) -> PathBuf {

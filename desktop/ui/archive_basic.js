@@ -262,14 +262,14 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         root.append(ui.element(
             "p",
             "fw-archive-muted",
-            fwText("X-Ray is a heuristic risk analysis, not an antivirus scan. No findings does not guarantee that an archive is safe.")
+            fwText("This check looks for signs of risk in the archive. It cannot detect all threats or replace a virus scan.")
         ));
 
         source.input.dataset.archiveHandoff = "source";
 
         ui.mountForm(root, {
             fields: [source, verify],
-            submit: fwText("Run X-Ray"),
+            submit: fwText("Check for risks"),
 
             request: () => ui.buildRequest("xray", {
                 source: source.input.value,

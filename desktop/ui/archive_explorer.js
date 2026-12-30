@@ -39,7 +39,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         for (const [label, panel, field] of [
             [fwText("Extract archive"), "extract", "source"],
             [fwText("Inspect archive"), "inspect", "source"],
-            [fwText("Run X-Ray"), "xray", "source"],
+            [fwText("Check for risks"), "xray", "source"],
             [fwText("Create verification manifest"), "verified", "manifestSource"],
             [fwText("Simulate extraction"), "simulate", "source"]
         ]) {

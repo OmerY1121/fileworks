@@ -25,3 +25,20 @@ test("invalid exclusions fail and community draft stays local",async({page})=>{
     await view.getByRole("button",{name:"Generate draft"}).click();
     await expect(view.getByLabel("Draft to review and copy")).toHaveValue(/release announcement draft/);
 });
+
+for (const [lang, labels] of Object.entries({
+    en: ["File changes", "Restore files", "File and folder sizes"],
+    tr: ["Dosya değişiklikleri", "Dosyaları geri yükle", "Dosya ve klasör boyutları"]
+})) {
+    test(`settings shortcuts match their disk tool headings in ${lang}`, async ({page}) => {
+        await page.addInitScript(language => localStorage.setItem("fileworks.legal.locale", language), lang);
+        await page.goto("/");
+        const settings = page.locator("#fw-workspace-settings");
+        for (const label of labels) {
+            await page.locator('#navigation [data-page="settings"]').click();
+            await expect(settings).not.toContainText(/Guardian|FileFlow|Passport|Pasaport|Recovery Center/i);
+            await settings.getByRole("button", {name:label, exact:true}).click();
+            await expect(page.locator(".fw-storage-panel-title")).toHaveText(label);
+        }
+    });
+}

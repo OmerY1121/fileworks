@@ -62,7 +62,7 @@
         return node;
     }
     function specs(group, kind) {
-        if (!Object.hasOwn(definitions[group], kind)) throw new Error(fwText("Unknown FileFlow block."));
+        if (!Object.hasOwn(definitions[group], kind)) throw new Error(fwText("Unknown workflow block."));
         return definitions[group][kind];
     }
     function newBlock(group, kind) {
@@ -179,7 +179,7 @@
         if (!object || typeof object !== "object" || Array.isArray(object)
             || Object.keys(object).length !== keys.length
             || keys.some(key => !Object.hasOwn(object, key))) {
-            throw new Error(fwText("Unexpected fields in the FileFlow document."));
+            throw new Error(fwText("The workflow contains unexpected fields."));
         }
     }
     function text(value) {
@@ -189,7 +189,7 @@
         }
     }
     function checkBlock(group, block) {
-        if (typeof block?.kind !== "string") throw new Error(fwText("Missing FileFlow block type."));
+        if (typeof block?.kind !== "string") throw new Error(fwText("Missing block type."));
         const [, ...fields] = specs(group, block.kind);
         shape(block, ["kind", ...fields.map(([key]) => key)]);
         for (const [key, title, min, max = Number.MAX_SAFE_INTEGER] of fields) {
@@ -204,7 +204,7 @@
     }
     function validate(document) {
         shape(document, ["version", "workflow"]);
-        if (document.version !== 1) throw new Error(fwText("Unsupported FileFlow document version."));
+        if (document.version !== 1) throw new Error(fwText("Unsupported workflow version."));
         const workflow = document.workflow;
         shape(workflow, ["name", "trigger", "conditions", "actions"]);
         text(workflow.name);
@@ -286,7 +286,7 @@
         const url = URL.createObjectURL(new Blob([encode()], { type: "application/json" }));
         const link = element("a");
         link.href = url;
-        link.download = "fileflow-workflow.json";
+        link.download = "fileworks-workflow.json";
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         message(fwText("Exported workflow JSON."));
@@ -451,7 +451,7 @@
         const request = activePreview;
         if (!request || request.cancelled) return;
         request.cancelled = true;
-        message(fwText("Stopping FileFlow. Close any open desktop dialog."));
+        message(fwText("Stopping the workflow. Close any open dialogs."));
         try {
             await invoke("fileflow_cancel_preview", { id: request.id });
             if (!request.monitor && !request.copy && !request.action && (!activePreview || activePreview === request)) message(fwText("Preview cancelled."));

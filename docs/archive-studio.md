@@ -1,6 +1,6 @@
-# Archive Studio
+# Archives
 
-Archive Studio provides local archive processing through
+FileWorks provides local archive processing through
 the Rust core, desktop application and CLI.
 
 ## Supported formats
@@ -64,7 +64,7 @@ Archive processing is local.
 
 ## Limitations
 
-- The formats and limits above describe the original Studio and CLI paths. See below for Explorer's additional commands.
+- The formats and limits above describe the original desktop and CLI commands. See below for Explorer's additional commands.
 - External filesystem changes cannot be fully prevented.
 - Native Windows runtime testing remains necessary.
 
@@ -72,7 +72,7 @@ Archive processing is local.
 
 Select one or more entries with Ctrl, Shift or Ctrl+A, then choose ZIP and review the proposed destination. Extract suggests a new sibling folder. A duplicate name in the current listing receives a numbered suffix. Double-click a supported archive to inspect its listing. Browse folders shows the hierarchy within the returned entries. Dropping paths in Explorer prepares a form. F2 renames, F5 refreshes and Alt+Up opens the parent. Star a folder to store its path locally, or click its star again to remove it.
 
-Windows setup registers single-selection ZIP, extract and inspect verbs separately from DeliveryGuard. Check Show more options on Windows 11. Verify install and removal on Windows in both languages before distribution.
+Windows setup registers single-selection ZIP, extract and inspect verbs separately from delivery package commands. Check Show more options on Windows 11. Verify install and removal on Windows in both languages before distribution.
 
 ### Built-in archives in Explorer
 

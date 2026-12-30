@@ -53,7 +53,7 @@ impl FileFamilyReport {
     pub fn guardian_candidates(&self) -> IndexResult<Vec<GuardianCandidate>> {
         let focus = self
             .focus()
-            .ok_or_else(|| invalid("Missing focus Passport"))?;
+            .ok_or_else(|| invalid("Missing selected file record"))?;
 
         self.members
             .iter()
@@ -91,7 +91,7 @@ pub fn build_file_family(
         if by_id.insert(record.id.clone(), index).is_some()
             || !identities.insert(observation.metadata.identity.clone())
         {
-            return Err(invalid("Conflicting Passport identities").into());
+            return Err(invalid("Conflicting file record identities").into());
         }
 
         GuardianContent::from_blake3(observation.metadata.logical_bytes, &observation.blake3)?;
@@ -107,7 +107,7 @@ pub fn build_file_family(
 
     let focus = *by_id
         .get(focus_id)
-        .ok_or_else(|| invalid("Unknown focus Passport"))?;
+        .ok_or_else(|| invalid("Unknown selected file record"))?;
 
     let mut neighbors = vec![Vec::new(); records.len()];
 
@@ -120,10 +120,10 @@ pub fn build_file_family(
 
         let source = *by_id
             .get(source_id)
-            .ok_or_else(|| invalid("Missing associated Passport"))?;
+            .ok_or_else(|| invalid("Missing associated file record"))?;
 
         if source == target {
-            return Err(invalid("Passport cannot reference itself").into());
+            return Err(invalid("File record cannot reference itself").into());
         }
 
         neighbors[source].push(target);

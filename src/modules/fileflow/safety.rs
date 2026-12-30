@@ -40,26 +40,26 @@ impl ApprovalInbox {
         byte_budget: u64,
     ) -> Result<u64, WorkflowError> {
         if self.pending.is_some() {
-            return Err(WorkflowError::Invalid("A FileFlow copy is already pending"));
+            return Err(WorkflowError::Invalid("A workflow copy is already pending"));
         }
         let [StepPreview::File(FileActionPlan::Copy(plan))] = preview.steps.as_slice() else {
             return Err(WorkflowError::Invalid(
-                "FileFlow approval requires exactly one copy",
+                "Workflow approval requires exactly one copy",
             ));
         };
         if preview.state != RunState::Completed {
-            return Err(WorkflowError::Invalid("FileFlow preview did not complete"));
+            return Err(WorkflowError::Invalid("Workflow preview did not complete"));
         }
         if plan.bytes > byte_budget.min(MAX_APPROVED_COPY_BYTES) {
             return Err(WorkflowError::LimitExceeded(
-                "FileFlow copy safety budget exceeded",
+                "Workflow copy safety budget exceeded",
             ));
         }
 
         let current = plan_copy(&plan.source, &plan.destination).map_err(WorkflowError::Io)?;
         if &current != plan {
             return Err(WorkflowError::Invalid(
-                "FileFlow copy plan changed before review",
+                "Workflow copy plan changed before review",
             ));
         }
         let parent = plan
@@ -69,14 +69,14 @@ impl ApprovalInbox {
         let destination_parent = directory_identity(parent).map_err(WorkflowError::Io)?;
         let (file, metadata) = open_checked(&plan.source).map_err(WorkflowError::Io)?;
         if metadata.len() != plan.bytes {
-            return Err(WorkflowError::Invalid("FileFlow copy source size changed"));
+            return Err(WorkflowError::Invalid("Workflow copy source size changed"));
         }
         let hash =
             hash_snapshot(&file, plan.bytes, HashAlgorithm::Blake3).map_err(WorkflowError::Io)?;
         verify_checked(&plan.source, &file, &metadata).map_err(WorkflowError::Io)?;
         if identity_from_handle(&file).map_err(WorkflowError::Io)? != plan.source_identity {
             return Err(WorkflowError::Invalid(
-                "FileFlow copy source changed before review",
+                "Workflow copy source changed before review",
             ));
         }
 
@@ -84,7 +84,7 @@ impl ApprovalInbox {
             .next_id
             .checked_add(1)
             .ok_or(WorkflowError::LimitExceeded(
-                "FileFlow approval IDs exhausted",
+                "Workflow approval IDs exhausted",
             ))?;
         let id = self.next_id;
         self.pending = Some(PendingCopy {
@@ -104,7 +104,7 @@ impl ApprovalInbox {
             .pending
             .as_ref()
             .filter(|pending| pending.id == id)
-            .ok_or(WorkflowError::Invalid("Unknown FileFlow approval"))?;
+            .ok_or(WorkflowError::Invalid("Unknown workflow approval"))?;
         Ok((&pending.plan, &pending.expected.hash))
     }
 
@@ -120,7 +120,7 @@ impl ApprovalInbox {
         self.review(id)?;
         self.pending
             .take()
-            .ok_or(WorkflowError::Invalid("Unknown FileFlow approval"))
+            .ok_or(WorkflowError::Invalid("Unknown workflow approval"))
     }
 }
 

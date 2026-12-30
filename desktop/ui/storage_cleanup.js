@@ -3,7 +3,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     "use strict";
     const duplicates=globalThis.FileWorksStorageDuplicates, disk=globalThis.FileWorksStorageDisk;
     const MAX=4096, uint=n=>Number.isSafeInteger(n)&&n>=0, bytes=n=>typeof n==="string"&&/^\d{1,39}$/.test(n)&&BigInt(n)<(1n<<128n);
-    const statuses={"nothing-selected":fwText("Nothing selected"), "ready-for-review":fwText("Ready for review"), "blocked-by-guardian":fwText("Blocked by Last Copy Guardian"), "blocked-incomplete-scan":fwText("Blocked: incomplete scan")};
+    const statuses={"nothing-selected":fwText("Nothing selected"), "ready-for-review":fwText("Ready for review"), "blocked-by-guardian":fwText("Blocked by the last copy check"), "blocked-incomplete-scan":fwText("Blocked: incomplete scan")};
     const planId=id=>typeof id==="string"&&/^cleanup-[1-9]\d{0,19}$/.test(id);
     let seq=0;
     const nextId=()=>`cleanup-${Date.now()}-${++seq}-${Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")}`;

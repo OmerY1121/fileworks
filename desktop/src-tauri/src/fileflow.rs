@@ -49,9 +49,9 @@ impl Job {
     fn begin(id: u64) -> Result<Self, String> {
         let mut state = REGISTRY
             .lock()
-            .map_err(|_| "FileFlow session unavailable")?;
+            .map_err(|_| "Workflow session unavailable")?;
         if state.active.is_some() || id <= state.last_id {
-            return Err("FileFlow preview already active or request ID is stale".into());
+            return Err("Workflow preview already active or request ID is stale".into());
         }
         let cancellation = ScanCancellation::new();
         state.last_id = id;
@@ -65,16 +65,16 @@ impl Job {
     fn take_review(id: u64) -> Result<(Self, ApprovalInbox, u64), String> {
         let mut state = REGISTRY
             .lock()
-            .map_err(|_| "FileFlow session unavailable")?;
+            .map_err(|_| "Workflow session unavailable")?;
         if state.active.is_some() {
-            return Err("FileFlow copy review is busy or stale".into());
+            return Err("Workflow copy review is busy or stale".into());
         }
         let (inbox, copy_id) = if id == state.last_id && state.review.is_some() {
             state.review.take()
         } else {
             state.queued.remove(&id)
         }
-        .ok_or("FileFlow copy review is unavailable")?;
+        .ok_or("Workflow copy review is unavailable")?;
         let cancellation = ScanCancellation::new();
         state.active_id = id;
         state.active = Some(cancellation.clone());
@@ -94,7 +94,7 @@ fn authorize(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() == "main" {
         Ok(())
     } else {
-        Err("FileFlow requires the main window".into())
+        Err("Automation requires the main window".into())
     }
 }
 
@@ -187,14 +187,14 @@ struct Step {
 
 fn pick_root(app: &tauri::AppHandle, title: &str, job: &Job) -> Result<PathBuf, String> {
     if job.0.is_cancelled() {
-        return Err("FileFlow preview cancelled".into());
+        return Err("Workflow preview cancelled".into());
     }
     let root = app
         .dialog()
         .file()
         .set_title(title)
         .blocking_pick_folder()
-        .ok_or("FileFlow folder selection cancelled")?
+        .ok_or("Folder selection cancelled for this workflow")?
         .into_path()
         .map_err(|error| error.to_string())?;
     crate::protected_data::protect(&data_root(app)?, &root).map_err(|error| error.to_string())?;
@@ -255,7 +255,7 @@ fn event_source(workflow: &Workflow, event: Event, input: &str) -> Result<Option
     }
     match event {
         Event::Created(path) | Event::Modified(path) => {
-            let path = path.to_str().ok_or("Invalid FileFlow event path")?;
+            let path = path.to_str().ok_or("Invalid workflow event path")?;
             Ok(Some(if cfg!(windows) {
                 path.replace('\\', "/")
             } else {
@@ -273,14 +273,14 @@ fn wait_for_source(
     cancellation: &ScanCancellation,
 ) -> Result<String, String> {
     if cancellation.is_cancelled() {
-        return Err("FileFlow preview cancelled".into());
+        return Err("Workflow preview cancelled".into());
     }
     let now = Instant::now();
     let limit = Duration::from_secs(60);
     let mut observer = Observer::new(&workflow.trigger, root, now, limit)?;
     loop {
         if cancellation.is_cancelled() {
-            return Err("FileFlow preview cancelled".into());
+            return Err("Workflow preview cancelled".into());
         }
         for event in observer.poll()? {
             if let Some(source) = event_source(workflow, event, &input)? {
@@ -307,12 +307,12 @@ pub async fn fileflow_preview(
     fileworks::license::Feature::FileFlow.require()?;
     let workflow = Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
     if source.len() > 1024 {
-        return Err("FileFlow source is too long".into());
+        return Err("Workflow source is too long".into());
     }
     let job = Job::begin(id)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let source_root = pick_root(&app, crate::localize("Select FileFlow source folder", "FileFlow kaynak klasörünü seçin"), &job)?;
-        let destination_root = pick_root(&app, crate::localize("Select FileFlow destination folder", "FileFlow hedef klasörünü seçin"), &job)?;
+        let source_root = pick_root(&app, crate::localize("Select workflow source folder", "İş akışı için kaynak klasörü seçin"), &job)?;
+        let destination_root = pick_root(&app, crate::localize("Select workflow destination folder", "İş akışı için hedef klasörü seçin"), &job)?;
         let source = if wait_for_trigger.unwrap_or(false) {
             wait_for_source(&workflow, &source_root, source, &job.0)?
         } else {
@@ -364,9 +364,9 @@ pub async fn fileflow_preview(
             let mut inbox = ApprovalInbox::default();
             let copy_id = inbox.submit_copy(&preview, MAX_APPROVED_COPY_BYTES)
                 .map_err(|error| error.to_string())?;
-            let mut state = REGISTRY.lock().map_err(|_| "FileFlow session unavailable")?;
+            let mut state = REGISTRY.lock().map_err(|_| "Workflow session unavailable")?;
             if job.0.is_cancelled() {
-                return Err("FileFlow preview cancelled".into());
+                return Err("Workflow preview cancelled".into());
             }
             state.review = Some((inbox, copy_id));
         }
@@ -379,7 +379,7 @@ pub async fn fileflow_preview(
                 && actions.iter().any(ReviewedAction::changes_existing_files);
             if !actions.is_empty() && !validation_required {
                 action_review=Some(actions.iter().map(|action| action.localized_description(crate::turkish())).collect::<Vec<_>>().join("\n"));
-                REGISTRY.lock().map_err(|_|"FileFlow session unavailable")?.action=Some(actions);
+                REGISTRY.lock().map_err(|_|"Workflow session unavailable")?.action=Some(actions);
             }
         }
         Ok(Response {
@@ -417,9 +417,9 @@ pub async fn fileflow_confirm_action(
     let (job, action) = {
         let mut state = REGISTRY
             .lock()
-            .map_err(|_| "FileFlow session unavailable")?;
+            .map_err(|_| "Workflow session unavailable")?;
         if state.active.is_some() {
-            return Err("Stale or busy FileFlow action".into());
+            return Err("Stale or busy workflow action".into());
         }
         let action = if id == state.last_id && state.action.is_some() {
             state.action.take()
@@ -442,8 +442,8 @@ pub async fn fileflow_confirm_action(
                     .dialog()
                     .message(step.localized_description(crate::turkish()))
                     .title(crate::localize(
-                        "Confirm FileFlow action",
-                        "FileFlow eylemini onaylayın",
+                        "Confirm workflow action",
+                        "İş akışı adımını onaylayın",
                     ))
                     .buttons(MessageDialogButtons::OkCancel)
                     .blocking_show()
@@ -501,7 +501,7 @@ pub fn fileflow_queue_copy(window: tauri::WebviewWindow, id: u64) -> Result<(), 
     fileworks::license::Feature::FileFlow.require()?;
     let mut state = REGISTRY
         .lock()
-        .map_err(|_| "FileFlow session unavailable")?;
+        .map_err(|_| "Workflow session unavailable")?;
     if state.last_id != id
         || state.active.is_some()
         || state.queued.len() + state.queued_actions.len() >= 16
@@ -523,7 +523,7 @@ pub fn fileflow_discard_queued(window: tauri::WebviewWindow, id: u64) -> Result<
     authorize(&window)?;
     let mut state = REGISTRY
         .lock()
-        .map_err(|_| "FileFlow session unavailable")?;
+        .map_err(|_| "Workflow session unavailable")?;
     if state.queued.remove(&id).is_none() && state.queued_actions.remove(&id).is_none() {
         return Err("Queued review unavailable".into());
     }
@@ -548,7 +548,7 @@ pub async fn fileflow_confirm_copy(
             "Create one new copy?\n\nSource: {:?}\nDestination: {:?}\nSize: {} bytes\nBLAKE3: {hash}",
             plan.source, plan.destination, plan.bytes,
         ) };
-        let confirm = app.dialog().message(prompt).title(crate::localize("Confirm FileFlow copy", "FileFlow kopyalamasını onaylayın")).buttons(MessageDialogButtons::OkCancel).blocking_show();
+        let confirm = app.dialog().message(prompt).title(crate::localize("Confirm workflow copy", "İş akışındaki kopyalamayı onaylayın")).buttons(MessageDialogButtons::OkCancel).blocking_show();
         if !confirm || job.0.is_cancelled() {
             return Ok("Copy cancelled. No files changed.".into());
         }
@@ -606,14 +606,14 @@ pub async fn fileflow_monitor(
     fileworks::license::Feature::FileFlow.require()?;
     let workflow = Workflow::from_json(document.as_bytes()).map_err(|error| error.to_string())?;
     if source.len() > 1024 {
-        return Err("FileFlow source is too long".into());
+        return Err("Workflow source is too long".into());
     }
     let job = Job::begin(id)?;
     tauri::async_runtime::spawn_blocking(move || {
         const LIMIT: Duration = Duration::from_secs(300);
         const MAX_EVENTS: usize = 8;
-        let source_root = pick_root(&app, crate::localize("Select FileFlow monitor source folder", "FileFlow izleme kaynak klasörünü seçin"), &job)?;
-        let destination_root = pick_root(&app, crate::localize("Select FileFlow monitor destination folder", "FileFlow izleme hedef klasörünü seçin"), &job)?;
+        let source_root = pick_root(&app, crate::localize("Select the folder to monitor", "İzlenecek klasörü seçin"), &job)?;
+        let destination_root = pick_root(&app, crate::localize("Select the destination folder for monitored files", "İzlenen dosyalar için hedef klasörü seçin"), &job)?;
         let source_id = directory_identity(&source_root).map_err(|error| error.to_string())?;
         let destination_id =
             directory_identity(&destination_root).map_err(|error| error.to_string())?;
@@ -651,7 +651,7 @@ pub async fn fileflow_monitor(
                             source,
                             action.localized_description(false)
                         ) })
-                        .title(crate::localize("Authorize triggered FileFlow action", "Tetiklenen FileFlow eylemine izin verin"))
+                        .title(crate::localize("Authorize triggered workflow action", "Tetiklenen iş akışı adımına izin verin"))
                         .buttons(MessageDialogButtons::OkCancel)
                         .blocking_show()
                 {
@@ -680,7 +680,7 @@ pub async fn fileflow_monitor(
                     || directory_identity(&destination_root).map_err(|error| error.to_string())?
                         != destination_id
                 {
-                    return Err("FileFlow monitor folder changed. Select the folders again.".into());
+                    return Err("Workflow monitor folder changed. Select the folders again.".into());
                 }
                 let result = preview_workflow(
                     &workflow,
@@ -752,7 +752,7 @@ pub fn fileflow_cancel_preview(window: tauri::WebviewWindow, id: u64) -> Result<
     authorize(&window)?;
     let state = REGISTRY
         .lock()
-        .map_err(|_| "FileFlow session unavailable")?;
+        .map_err(|_| "Workflow session unavailable")?;
     if id == state.active_id
         && let Some(active) = &state.active
     {
@@ -800,7 +800,7 @@ mod tests {
             folder: "missing".into(),
         });
         let result = wait_for_source(&workflow, Path::new(""), String::new(), &cancellation);
-        assert_eq!(result.unwrap_err(), "FileFlow preview cancelled");
+        assert_eq!(result.unwrap_err(), "Workflow preview cancelled");
     }
 
     #[test]

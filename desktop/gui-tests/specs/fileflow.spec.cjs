@@ -17,7 +17,7 @@ async function open(page) {
             if (!command.startsWith("fileflow_")) return original(command, args);
             calls.push({ command, args });
             if (command === "fileflow_validate_definition") {
-                if (args.document.includes('"unexpected":')) throw new Error("Invalid FileFlow document.");
+                if (args.document.includes('"unexpected":')) throw new Error("Invalid workflow document.");
             } else if (command === "fileflow_save_definition") {
                 if (definitions.has(args.id)) throw new Error("Record already exists");
                 definitions.set(args.id, args.document);
@@ -33,7 +33,7 @@ async function open(page) {
                     detail: action.kind === "hash" ? "BLAKE3 sample" : null
                 })) };
             } else if (command === "fileflow_cancel_preview") {
-                rejectPreview(new Error("FileFlow preview cancelled"));
+                rejectPreview(new Error("Workflow preview cancelled"));
                 return true;
             } else if (command === "fileflow_queue_copy" || command === "fileflow_discard_queued") {
                 return;
@@ -104,7 +104,7 @@ test("imports inert text, saves and restores a template, and rejects invalid imp
     await expect(view.locator("img")).toHaveCount(0);
     const downloadEvent = page.waitForEvent("download");
     await view.getByRole("button", { name: "Export JSON" }).click();
-    expect((await downloadEvent).suggestedFilename()).toBe("fileflow-workflow.json");
+    expect((await downloadEvent).suggestedFilename()).toBe("fileworks-workflow.json");
     await view.getByLabel("Record ID").fill("reports");
     await view.getByLabel("Store as a template").check();
     await view.getByRole("button", { name: "Save new record" }).click();
@@ -113,7 +113,7 @@ test("imports inert text, saves and restores a template, and rejects invalid imp
     await view.getByRole("button", { name: "Load record" }).click();
     await expect(view.getByLabel("Workflow name")).toHaveValue(uploaded.workflow.name);
     await importJson({ ...uploaded, version: 2 });
-    await expect(view.getByRole("status")).toHaveText("Unsupported FileFlow document version.");
+    await expect(view.getByRole("status")).toHaveText("Unsupported workflow version.");
     await expect(view.getByLabel("Workflow name")).toHaveValue(uploaded.workflow.name);
     const calls = await page.evaluate(() => window.fileflowMock.calls);
     expect(calls.map(call => call.command)).toEqual([

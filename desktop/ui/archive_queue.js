@@ -37,12 +37,12 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         inspect: fwText("Inspect Archive"),
         verify: fwText("Verify Archive"),
         hash: fwText("Archive SHA-256"),
-        diff: fwText("Archive Diff"),
-        xray: fwText("Archive X-Ray"),
+        diff: fwText("Compare archives"),
+        xray: fwText("Archive risks"),
         manifest_create: fwText("Create Manifest"),
         manifest_verify: fwText("Verify Manifest"),
-        simulate: fwText("Extraction Simulator"),
-        advise: fwText("Compression Advisor")
+        simulate: fwText("Extraction preview"),
+        advise: fwText("Compression suggestions")
     };
 
     const writingOperations = new Set([
