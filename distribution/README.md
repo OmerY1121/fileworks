@@ -1,37 +1,67 @@
-# FileWorks · Windows x64 beta
+# FileWorks
 
-[Download / İndir](https://github.com/OmerY1121/fileworks-releases/releases) · [Terms and privacy / Koşullar ve gizlilik](https://github.com/OmerY1121/fileworks-releases/blob/HEAD/TERMS.md) · [Feedback / Geri bildirim](https://github.com/OmerY1121/fileworks-releases/issues/new/choose)
+[**Download 0.10.4 beta for Windows x64**](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4) · [Türkçe](#türkçe) · [Source code](https://github.com/OmerY1121/fileworks)
+
+FileWorks is a dual-pane file manager for Windows 10 and 11. Open a project on the left and a backup drive on the right to compare the two folders before copying anything. You can also look inside archives, find duplicate files and rename a group of photos at once.
+
+![FileWorks 0.10.4 showing a project folder and an archive drive side by side](https://raw.githubusercontent.com/OmerY1121/fileworks-releases/main/images/files.png)
+
+<details>
+<summary>How to rename several photos at once</summary>
+
+Select the photos, press **F2** and enter a prefix like `Coast-`. Choose **Preview changes** to see the new names before adding the job to the queue.
+
+![Preview of three photos renamed Coast-001.jpg through Coast-003.jpg](https://raw.githubusercontent.com/OmerY1121/fileworks-releases/main/images/rename.png)
+
+</details>
+
+## Before you install
+
+The beta is free to try and requires an internet connection for activation and renewal. The 60-day beta period is the same for everyone. Reinstalling won’t restart it. You can work offline for up to 14 days after each check or until the beta ends, whichever comes first. After that, this build switches to the Free plan unless you have a paid licence.
+
+Cloudflare handles licence checks. Your IP address and a device identifier may be processed abroad. File names, paths and contents stay off the licence server.
+
+Read the [terms and privacy notice](https://github.com/OmerY1121/fileworks-releases/blob/main/TERMS.md) and make a backup before trying file operations. Some Windows operations are still limited while testing continues.
+
+1. On the [release page](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4), download `FileWorks-setup.exe` and `SHA256SUMS.txt` from **Assets**. FileWorks uses the JSON file to check for updates.
+2. Open PowerShell in the download folder and run `Get-FileHash .\FileWorks-setup.exe -Algorithm SHA256`. Compare the result with the installer entry in `SHA256SUMS.txt`. Stop if they differ.
+3. Run the installer for your Windows account. You can choose English or Turkish. Setup may need to download WebView2. Windows may show an unknown publisher warning. Leave your security settings on.
+
+For updates, open **Settings → Signed updates → Pre-release → Check for updates**. If verification fails, keep your current installation. Keep the `.fw.sig` file next to the app. Finish any pending jobs before uninstalling from **Windows Settings → Apps**.
+
+## Feedback
+
+[Report a problem](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) with your FileWorks version, the steps you took and what happened. Issues are public. Leave out personal details, file paths, logs and licence codes. For security or privacy questions, email [fileworks.support@gmail.com](mailto:fileworks.support@gmail.com) without attachments.
 
 ## Türkçe
 
-FileWorks dosyaları yerel olarak düzenler, klasörleri karşılaştırır ve teslim paketleri hazırlar. Beta ücretsizdir. Hesap veya kart gerekmez. Tüm paketler denemeye açıktır. Beta erişimi kalıcı ücretli lisans sağlamaz.
-FileWorks ücretsiz betada Cloudflare’ı yalnızca lisans doğrulaması ve bu hizmetin kötüye kullanımını önlemek için kullanır. Dosya adlarınız, yollarınız ve içerikleriniz lisans sunucusuna gönderilmez.
+[**Windows x64 için 0.10.4 beta sürümünü indir**](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4) · [Kaynak kodu](https://github.com/OmerY1121/fileworks) · [Koşullar ve gizlilik](https://github.com/OmerY1121/fileworks-releases/blob/main/TERMS.md)
 
-İlk beta doğrulaması internet ister. Ortak 60 günlük süre kurulumla sıfırlanmaz. Çevrimdışı erişim son kontrolden sonra en fazla 14 gün sürer ve beta bitişini aşmaz. Sonrasında aynı kurulum Free veya geçerli lisansınızla çalışır.
+FileWorks, Windows 10 ve 11 için çift panelli bir dosya yöneticisidir. Solda proje klasörünüzü, sağda yedek diskinizi açıp kopyalamadan önce iki klasörü karşılaştırabilirsiniz. Arşivlerin içine bakabilir, aynı dosyanın diğer kopyalarını bulabilir ve birden fazla fotoğrafın adını tek seferde değiştirebilirsiniz.
 
-1. Windows 10/11 x64 ve WebView2 gerekir. WebView2 eksikse kurulum internet isteyebilir. Önce koşulları okuyun ve yedek alın. İlk denemeleri örnek dosyalarda yapın.
-2. En yeni beta sürümünden FileWorks-setup.exe ve SHA256SUMS.txt dosyalarını indirin. İndirilenler klasöründe PowerShell ile aşağıdaki komutu çalıştırın. Özeti aynı sürümün EXE satırıyla karşılaştırın.
-3. Özet uyuşmazsa durun. Kurulum kullanıcı hesabınıza yapılır. Windows bilinmeyen yayıncı uyarısı verebilir. Güvenlik ayarlarını kapatmayın.
-4. Güncellemek için Settings → Signed updates → Pre-release → Check for updates yolunu izleyin. Doğrulama başarısızsa mevcut kurulumu koruyun. Uygulama açılmazsa aynı sürümün doğrulanmış yükleyicisiyle tekrar kurun. .fw.sig dosyasını silmeyin.
-5. Kaldırmak için Windows Ayarları → Uygulamalar → FileWorks → Kaldır yolunu izleyin. Bekleyen işleri önce tamamlayın.
+<details>
+<summary>Birden fazla fotoğrafın adı nasıl değiştirilir?</summary>
 
-**Sık sorulanlar** Kurulumda Türkçe veya İngilizce seçin. Uygulama dilini Ayarlar → Dil bölümünden değiştirip yeniden başlatın. Bazı Windows işlemleri doğrulama tamamlanana kadar kısıtlı olabilir. Geri bildirimler herkese açıktır. Dosya, dizin yolu, log, kişisel bilgi veya lisans kodu paylaşmayın. İlk mesajınızda sürümü ve sorunu yazmanız yeterli. Ek göndermeyin. Özel destek ve güvenlik bildirimleri için fileworks.support@gmail.com adresini kullanın.
+Fotoğrafları seçip **F2** tuşuna basın. Ad ön eki olarak örneğin `Coast-` yazın. İşlemi sıraya eklemeden önce yeni adları görmek için **Değişiklikleri önizle** düğmesine basın.
 
-```powershell
-Get-FileHash .\FileWorks-setup.exe -Algorithm SHA256
-```
+![Üç fotoğrafın yeni adlarını gösteren önizleme](https://raw.githubusercontent.com/OmerY1121/fileworks-releases/main/images/rename.png)
 
-## English
+</details>
 
-FileWorks organizes files locally, compares folders and prepares delivery packages. The beta unlocks all plans for evaluation without an account or payment. It grants no permanent paid licence.
-FileWorks uses Cloudflare in the free beta only to verify licences and protect that service from abuse. File names, paths and contents are never sent to the licence server.
+### Kurulum
 
-Initial beta verification requires internet. Reinstalling never resets the shared 60-day window. Offline access lasts up to 14 days after verification and ends with the beta at the latest. The same installation continues on Free or your licensed plan.
+Beta ücretsizdir. İlk etkinleştirme ve sonraki doğrulamalar için internet gerekir. 60 günlük beta süresi herkes için ortaktır. Yeniden kurmak süreyi başa almaz. Her doğrulamadan sonra en fazla 14 gün çevrimdışı çalışabilirsiniz. Beta daha önce biterse bu süre de o gün sona erer. Beta sonunda ücretli lisansınız yoksa Free paketine geçersiniz.
 
-1. Use Windows 10/11 x64 with WebView2. Setup may need internet access to install WebView2. Read the terms, back up your data and start with sample copies.
-2. Download FileWorks-setup.exe and SHA256SUMS.txt from the same beta release. Run the PowerShell command above in Downloads. Compare the hash with the installer line.
-3. Stop on a mismatch. Setup installs for the current user. Windows may report an unknown publisher. Keep security protections enabled.
-4. In Settings → Signed updates choose Pre-release and Check for updates. If verification fails, keep your current installation. If startup fails, reinstall from the verified installer for the same version. Keep the .fw.sig file beside the application.
-5. Finish pending jobs before uninstalling via Windows Settings → Apps → FileWorks → Uninstall.
+Lisans doğrulaması Cloudflare üzerinden yapılır. IP adresiniz ve cihazınıza ait bir tanımlayıcı yurt dışında işlenebilir. Dosya adları, yolları ve içerikleri lisans sunucusuna gönderilmez.
 
-**FAQ and limitations** Select English or Turkish at setup. Change the app language in Settings → Language and restart. Some native actions may be restricted pending validation. Issues are public. Omit files, paths, logs, personal details and licence codes. Start with the version and a description, without attachments. For private support or security reports email fileworks.support@gmail.com.
+Kurulumdan önce [koşulları ve gizlilik bildirimini](https://github.com/OmerY1121/fileworks-releases/blob/main/TERMS.md) okuyun. İlk denemelerinizi dosyalarınızın kopyalarıyla yapın. Testler sürdüğü için bazı Windows işlemleri sınırlıdır.
+
+1. [Sürüm sayfasında](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4) **Assets** bölümünden `FileWorks-setup.exe` ve `SHA256SUMS.txt` dosyalarını indirin. JSON dosyasını uygulama güncelleme sırasında kullanır.
+2. İndirdiğiniz klasörde PowerShell’i açıp `Get-FileHash .\FileWorks-setup.exe -Algorithm SHA256` komutunu çalıştırın. Sonuç `SHA256SUMS.txt` içindeki kurulum dosyasının özetiyle eşleşmiyorsa kurulumu durdurun.
+3. Kurulum dosyasını çalıştırıp Türkçe veya İngilizceyi seçin. FileWorks yalnızca kendi Windows hesabınıza kurulur. WebView2 eksikse kurulum internet bağlantısı isteyebilir. Windows bilinmeyen yayıncı uyarısı verebilir. Güvenlik ayarlarını açık tutun.
+
+Güncellemek için **Ayarlar → İmzalı güncellemeler → Ön sürüm → Güncellemeleri denetle** yolunu izleyin. Doğrulama başarısız olursa mevcut sürümü kullanmaya devam edin. Uygulamanın yanındaki `.fw.sig` dosyasını silmeyin. FileWorks’ü kaldırmak için bekleyen işlemleri tamamlayıp **Windows Ayarları → Uygulamalar** bölümünü açın.
+
+### Geri bildirim
+
+[Sorun bildirirken](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) kullandığınız sürümü, hangi adımları izlediğinizi ve ne olduğunu yazmanız yeterli. Bildirimler herkese açıktır. Kişisel bilgilerinizi, dosya yollarını, günlükleri ve lisans kodlarını paylaşmayın. Güvenlik veya gizlilikle ilgili konularda [fileworks.support@gmail.com](mailto:fileworks.support@gmail.com) adresine ek göndermeden yazabilirsiniz.
