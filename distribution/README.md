@@ -1,6 +1,6 @@
 # FileWorks · Windows x64 beta
 
-[Download / İndir](https://github.com/OmerY1121/fileworks-releases/releases) · [Terms and privacy / Koşullar ve gizlilik](TERMS.md) · [Feedback / Geri bildirim](https://github.com/OmerY1121/fileworks-releases/issues/new/choose)
+[Download / İndir](https://github.com/OmerY1121/fileworks-releases/releases) · [Terms and privacy / Koşullar ve gizlilik](https://github.com/OmerY1121/fileworks-releases/blob/HEAD/TERMS.md) · [Feedback / Geri bildirim](https://github.com/OmerY1121/fileworks-releases/issues/new/choose)
 
 ## Türkçe
 
