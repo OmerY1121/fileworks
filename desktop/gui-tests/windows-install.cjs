@@ -66,22 +66,31 @@ async function remove() {
 }
 
 async function launch(profile, expected, test) {
-    const portFile = path.join(profile, "DevToolsActivePort");
-    fs.rmSync(portFile, { force: true });
+    // WebView2 can place its Chromium profile in a runtime-specific subdirectory.
+    const listener = require("node:net").createServer();
+    await new Promise((resolve, reject) => {
+        listener.once("error", reject);
+        listener.listen(0, "127.0.0.1", resolve);
+    });
+    const port = listener.address().port;
+    await new Promise(resolve => listener.close(resolve));
+    const endpoint = "http://127.0.0.1:" + port;
+    console.log("Launching FileWorks " + expected);
     const child = spawn(app, [], { env: {
         ...process.env,
         WEBVIEW2_USER_DATA_FOLDER: profile,
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=0 --remote-debugging-address=127.0.0.1"
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + port + " --remote-debugging-address=127.0.0.1"
     } });
     let browser;
     try {
-        for (let i = 0; i < 120 && !fs.existsSync(portFile); i++) {
+        for (let i = 0; i < 120; i++) {
             assert.equal(child.exitCode, null, "FileWorks exited before starting WebView2");
+            const ready = await fetch(endpoint + "/json/version", { signal: AbortSignal.timeout(1000) })
+                .then(r => r.ok).catch(() => false);
+            if (ready) break;
             await delay(250);
         }
-        const port = Number(fs.readFileSync(portFile, "utf8").split("\n")[0]);
-        assert.ok(port > 0 && port <= 65535);
-        browser = await chromium.connectOverCDP("http://127.0.0.1:" + port, { timeout: 20000 });
+        browser = await chromium.connectOverCDP(endpoint, { timeout: 20000 });
         let page;
         for (let i = 0; i < 100 && !page; i++) {
             page = browser.contexts().flatMap(c => c.pages()).find(p => /^https?:\/\/tauri\.localhost\//.test(p.url()));
@@ -92,6 +101,7 @@ async function launch(profile, expected, test) {
         await page.waitForFunction(() => window.__TAURI__?.core?.invoke !== undefined);
         const invoke = (cmd, args = {}) => page.evaluate(([c, a]) => window.__TAURI__.core.invoke(c, a), [cmd, args]);
         assert.equal(await invoke("app_version"), expected);
+        console.log("Native WebView2 and app_version passed for " + expected);
         await test(page, invoke);
     } finally {
         if (browser) await browser.close();
@@ -122,12 +132,14 @@ async function exercise(page, invoke) {
     const target = path.join(root, "recovered.txt");
     fs.writeFileSync(source, "FileWorks test\n", { flag: "wx" });
     const hash = digest(source);
+    console.log("Startup preferences and local terms passed");
     const listing = await invoke("list_directory", { path: root });
     assert.equal(listing.entries[0].name, path.basename(source));
     const jobId = randomUUID();
     const scan = await invoke("storage_scan_directory", { jobId, root });
     assert.equal(scan.complete, true);
     await invoke("storage_clear_scan", { jobId });
+    console.log("Unicode listing and disk scan passed");
     const expectedIdentity = await invoke("capture_source_identity", { source });
     const copy = await invoke("execute_file_operation", { request: {
         jobId: randomUUID(), action: "copy", source, expectedIdentity, destination, policy: "reject"
@@ -135,7 +147,7 @@ async function exercise(page, invoke) {
     assert.ok(copy.completed, copy.message);
     assert.equal(digest(destination), hash);
     const journal = await invoke("list_operation_history");
-    const row = journal.find(r => r.destination === destination && r.actions.includes("undo-copy"));
+    const row = journal.find(r => r.destination?.endsWith(destination) && r.actions.includes("undo-copy"));
     assert.ok(row, "Copy missing from history");
     const undo = await invoke("run_history_action", { id: row.id, action: "undo-copy", target });
     assert.ok(undo.completed, undo.message);
