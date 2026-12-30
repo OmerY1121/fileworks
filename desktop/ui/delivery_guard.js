@@ -1,5 +1,9 @@
 "use strict";
 
+const signedUpdatesAvailable = globalThis.__TAURI__?.core?.invoke
+    ? globalThis.__TAURI__.core.invoke("signed_update_available").catch(() => false)
+    : Promise.resolve(false);
+
 document.addEventListener("DOMContentLoaded", () => {
     const get = id => document.getElementById(id);
     if (!globalThis.__TAURI__?.core?.invoke || !get("delivery-guard-view")) return;
@@ -176,7 +180,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const prefix = "fileworks.update.";
     let candidate, update, working = false;
     channel.value = readPreference(prefix + "channel", "stable") === "beta" ? "beta" : "stable";
-    auto.checked = readPreference(prefix + "auto", "false") === "true";
+    auto.checked = readPreference(prefix + "auto", "true") === "true";
 
     function resetUpdate() {
         candidate = update = undefined;
@@ -203,11 +207,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function checkNow() {
+    function checkNow(background = false) {
         return runUpdate(async () => {
             resetUpdate();
             updateStatus.textContent = fwText("Checking GitHub Releases…");
-            candidate = await invoke("signed_update_check", { channel: channel.value });
+            try {
+                candidate = await invoke("signed_update_check", { channel: channel.value });
+            } catch (error) {
+                if (!background) throw error;
+                updateStatus.textContent = fwText("Could not check for updates. Try again later.");
+                return;
+            }
             if (!candidate) {
                 updateStatus.textContent = fwText("No newer signed release found.");
                 return;
@@ -227,9 +237,11 @@ document.addEventListener("DOMContentLoaded", () => {
         later.hidden = false;
     }
 
-    invoke("signed_update_available").then(async available => {
-        get("signed-update-panel").hidden = !available;
-        if (!available) return;
+    const panel = get("signed-update-panel");
+    signedUpdatesAvailable.then(enabled => { panel.hidden = !enabled; });
+
+    async function checkAtStartup() {
+        if (!(await signedUpdatesAvailable)) return;
         const attempt = readPreference(prefix + "attempt", "");
         if (attempt) {
             const version = await invoke("app_version");
@@ -241,15 +253,26 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
         }
-        if (auto.checked && Date.now() >= Number(readPreference(prefix + "later", "0"))) await checkNow();
-    }).catch(() => {});
-    notice.addEventListener("click", () => openWorkspacePage("settings"));
+        if (auto.checked && Date.now() >= Number(readPreference(prefix + "later", "0"))) await checkNow(true);
+    }
+
+    const start = () => checkAtStartup().catch(() => {});
+    if (window.__TAURI_INTERNALS__) {
+        document.addEventListener("fileworks:terms-ready", start, { once: true });
+    } else {
+        start();
+    }
+    notice.addEventListener("click", () => {
+        openWorkspacePage("settings");
+        panel.scrollIntoView({ block: "center" });
+        (download.hidden ? check : download).focus({ preventScroll: true });
+    });
     auto.addEventListener("change", () => savePreference(prefix + "auto", String(auto.checked)));
     channel.addEventListener("change", () => {
         savePreference(prefix + "channel", channel.value);
         resetUpdate();
     });
-    check.addEventListener("click", checkNow);
+    check.addEventListener("click", () => checkNow());
     later.addEventListener("click", () => {
         savePreference(prefix + "later", String(Date.now() + 86400000));
         resetUpdate();

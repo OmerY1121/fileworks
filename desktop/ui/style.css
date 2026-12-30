@@ -1078,6 +1078,9 @@ p {
 :where(input, select, textarea, a):focus-visible, #page-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #module-view, #dashboard-groups { display: grid; gap: 12px; min-width: 0; }
 #page-help { margin-left: auto; margin-right: 6px; font-weight: bold; }
+#update-notice { margin-left: auto; white-space: nowrap; }
+#update-notice:not([hidden]) + #page-help { margin-left: 6px; }
+.topbar:has(#update-notice:not([hidden])) h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dashboard-intro {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;

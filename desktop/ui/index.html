@@ -71,7 +71,6 @@
 
             <div class="sidebar-footer">
                 <span id="version">v0.10.5</span>
-                <button id="update-notice" type="button" hidden>Update available</button>
                 <button type="button" id="review-interruption" hidden>Review interrupted work</button>
                 <small id="connection">Connecting...</small>
             </div>
@@ -84,6 +83,7 @@
                     <h1 id="page-title" tabindex="-1">Files</h1>
                 </div>
 
+                <button id="update-notice" type="button" hidden>Update available</button>
                 <button id="page-help" class="icon-button" type="button" aria-label="Help for this page" title="Help for this page">?</button>
                 <button id="theme-toggle"
                         class="icon-button"
@@ -653,7 +653,7 @@
                 <option value="beta">Pre-release</option>
             </select>
         </label>
-        <label><input type="checkbox" id="update-auto"> Check GitHub at startup</label>
+        <label><input type="checkbox" id="update-auto"> Check GitHub for updates at startup</label>
         <button type="button" id="update-check">Check for updates</button>
         <p id="update-notes"></p>
         <button type="button" id="update-download" hidden>Download and verify</button>

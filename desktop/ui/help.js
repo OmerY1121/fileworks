@@ -160,6 +160,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         next.focus();
     }
 
+    let offerStartupCheck = false;
     function legal(required) {
         dialog.replaceChildren();
         dialog.lang = lang;
@@ -197,12 +198,27 @@ document.addEventListener("DOMContentLoaded", async () => {
                 " I have read the privacy notice."));
             add(dialog,"small",t("Bu bildirim için açık rıza istenmiyor.",
                 "Acknowledging the notice does not give consent."));
+            if (offerStartupCheck) {
+                const label = add(dialog, "label");
+                const updates = add(label, "input");
+                const setting = byId("update-auto");
+                updates.type = "checkbox";
+                updates.id = "welcome-update-auto";
+                updates.checked = setting.checked;
+                label.append(t(" Açılışta GitHub’da güncelleme ara (isteğe bağlı).",
+                    " Check GitHub for updates at startup (optional)."));
+                updates.onchange = () => {
+                    setting.checked = updates.checked;
+                    setting.dispatchEvent(new Event("change"));
+                };
+            }
             add(dialog,"br");
             button(dialog,t("Çıkış","Exit"),() => call("decline"));
             const accept = button(dialog,t("Kabul et ve devam et","Accept and continue"),async () => {
                 if (!agree.checked || !read.checked) return;
                 info.record = await call("accept",lang);
                 dialog.close();
+                document.dispatchEvent(new Event("fileworks:terms-ready"));
                 render();
                 try {
                     if (localStorage.getItem("fileworks.guide.seen") === "1") return;
@@ -253,8 +269,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         dialog.showModal();
         try {
             info = await call("info");
-            if (!info.record) legal(true);
-            else { dialog.close(); }
+            if (!info.record) {
+                offerStartupCheck = await signedUpdatesAvailable;
+                legal(true);
+            } else {
+                dialog.close();
+                document.dispatchEvent(new Event("fileworks:terms-ready"));
+            }
         } catch {
             dialog.textContent = t("Koşullar okunamadı. Uygulamayı yeniden başlatın.","Unable to read terms. Restart FileWorks.");
             return;
