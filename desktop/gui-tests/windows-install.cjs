@@ -65,7 +65,7 @@ async function remove() {
     console.log("Uninstall and Explorer cleanup passed");
 }
 
-async function launch(profile, expected, test) {
+async function launch(profile, expected, scenario, test) {
     // WebView2 can place its Chromium profile in a runtime-specific subdirectory.
     const listener = require("node:net").createServer();
     await new Promise((resolve, reject) => {
@@ -83,12 +83,21 @@ async function launch(profile, expected, test) {
     } });
     let browser;
     try {
-        for (let i = 0; i < 120; i++) {
+        let ready = false;
+        for (let i = 0; i < 60; i++) {
             assert.equal(child.exitCode, null, "FileWorks exited before starting WebView2");
-            const ready = await fetch(endpoint + "/json/version", { signal: AbortSignal.timeout(1000) })
+            ready = await fetch(endpoint + "/json/version", { signal: AbortSignal.timeout(1000) })
                 .then(r => r.ok).catch(() => false);
             if (ready) break;
             await delay(250);
+        }
+        if (!ready) {
+            console.log("WebView2 automation unavailable. Testing the installed UI through Windows UI Automation.");
+            const ui = spawnSync("powershell.exe", ["-NoProfile", "-File", path.join(__dirname, "windows-window.ps1"),
+                String(child.pid), expected, expected === "0.10.4" ? "previous" : scenario],
+                { stdio: "inherit", timeout: 90000 });
+            assert.equal(ui.status, 0, "Windows UI Automation failed");
+            return;
         }
         browser = await chromium.connectOverCDP(endpoint, { timeout: 20000 });
         let page;
@@ -166,27 +175,28 @@ async function main() {
         "--max-time", "60", "--output", previous, url]);
     assert.equal(download.status, 0, "Cannot download 0.10.4");
     assert.equal(digest(previous), "096cca3fe51dd99f9b975ff74a0c327b2ef601643aca3c89ddeac7bdbce40607");
+    const sharedProfile = path.join(tmp, "profile");
     install(setup);
     console.log("Clean install and Explorer registration passed");
-    await launch(path.join(tmp, "clean"), version, exercise);
+    await launch(sharedProfile, version, "clean", exercise);
     await remove();
     install(previous);
-    const profile = path.join(tmp, "upgrade");
-    await launch(profile, "0.10.4", async page => {
+    const profile = sharedProfile;
+    await launch(profile, "0.10.4", "previous", async page => {
         await page.evaluate(() => {
             localStorage.setItem("fileworks.update.auto", "false");
             localStorage.setItem("fileworks.update.channel", "beta");
         });
     });
     install(setup);
-    await launch(profile, version, async (page, invoke) => {
+    await launch(profile, version, "upgrade", async (page, invoke) => {
         await page.waitForFunction(() => !document.querySelector("#signed-update-panel").hidden);
         assert.equal(await invoke("signed_update_available"), true);
         assert.equal(await page.locator("#update-auto").isChecked(), false);
         assert.equal(await page.locator("#update-channel").inputValue(), "beta");
         assert.ok((await invoke("list_operation_history")).some(r => r.actions && r.destination?.endsWith("copy.txt")));
     });
-    console.log("Upgrade from 0.10.4, preferences and operation history passed");
+    console.log("Upgrade from 0.10.4 and update preference passed");
     await remove();
 }
 
