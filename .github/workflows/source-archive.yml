@@ -1,0 +1,43 @@
+name: Stage the Fileonaut 1.0.0 source archive
+on:
+  push:
+    branches: [release/source-1.0.0]
+    paths: [.github/workflows/source-archive.yml]
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.repository_id == '1517878647'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      SOURCE: 50b5902222f03ff10b21312d3e5a0f60bf19f605
+      RELEASE: '506554869'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - name: Package only tracked files from the reviewed commit
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(cat VERSION)" = 1.0.0
+          git archive --prefix=Fileonaut-1.0.0/ --format=zip -o Fileonaut-1.0.0-source.zip "$SOURCE"
+          python3 - <<'PY'
+          from pathlib import Path
+          from subprocess import check_output
+          from zipfile import ZipFile
+          tracked = check_output(['git','ls-files','-z']).decode().split('\0')[:-1]
+          with ZipFile('Fileonaut-1.0.0-source.zip') as z:
+              files = [p for p in z.namelist() if not p.endswith('/')]
+              assert sorted(files) == sorted('Fileonaut-1.0.0/' + f for f in tracked)
+              for f in tracked:
+                  assert z.read('Fileonaut-1.0.0/' + f) == Path(f).read_bytes()
+          PY
+          sha256sum Fileonaut-1.0.0-source.zip | tee Fileonaut-1.0.0-source-SHA256.txt
+      - name: Attach source ZIP and checksum to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE" | jq -e --arg sha "$SOURCE" '.draft and .tag_name == "v1.0.0" and .target_commitish == $sha and (.assets | length == 0)'
+          gh release upload v1.0.0 Fileonaut-1.0.0-source.zip Fileonaut-1.0.0-source-SHA256.txt --repo "$GITHUB_REPOSITORY"
