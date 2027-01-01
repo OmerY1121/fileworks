@@ -8,7 +8,7 @@
 
 FileWorks is now Fileonaut. The source code is available free on GitHub. Build the Windows desktop app with Rust and Tauri 2.
 
-**Support development** · After Microsoft Store approval, you’ll be able to buy Fileonaut for a one-time **$1.99** in the US. The Store handles installation and updates. Both editions include the same file tools, with no subscription. Local prices may vary.
+**Support development** · After approval, Fileonaut will be available worldwide on the Microsoft Store for a one-time purchase of **$1.99**. Local prices may vary.
 
 - Pin tabs or drag them between panes. Drop files onto the Dock to review an action. Adjust magnification and speed in Settings.
 - Collect files from different folders in the basket. Compare conflicting files side by side before copying or moving them.
@@ -29,7 +29,7 @@ This release contains source code. It does not install over FileWorks. Finish qu
 
 FileWorks’ün yeni adı Fileonaut. Kaynak kodunu GitHub’dan ücretsiz indirip Windows uygulamasını Rust ve Tauri 2 ile derleyebilirsiniz.
 
-**Geliştirmeye destek** · Microsoft Store onayından sonra Fileonaut’u mağazadan tek seferlik **1,99 ABD dolarına** satın alabilirsiniz. Kurulumu ve güncellemeleri mağaza yönetir. İki sürümde de aynı dosya araçları bulunur. Abonelik yoktur. Yerel fiyatlar değişebilir.
+**Geliştirmeye destek** · Onaydan sonra Fileonaut’u dünya genelinde Microsoft Store’dan tek seferlik **1,99 USD** karşılığında satın alabileceksiniz. Yerel fiyatlar değişebilir.
 
 - Sekmeleri sabitleyebilir veya diğer panele taşıyabilirsiniz. Dosyaları Dock’a bıraktığınızda işlem önizlemesi açılır. Büyütme oranı ve hızını Ayarlar’dan değiştirebilirsiniz.
 - Farklı klasörlerdeki dosyaları sepette toplayabilir, aynı adlı dosyaları kopyalamadan veya taşımadan önce yan yana karşılaştırabilirsiniz.

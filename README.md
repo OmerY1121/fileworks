@@ -4,7 +4,7 @@
 
 **Free on GitHub** · [Download the 1.0.0 source ZIP](https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip) · [Release notes](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0) · [Türkçe](#türkçe)
 
-**Support development** · After Microsoft Store approval, you’ll be able to buy Fileonaut for a one-time **$1.99** in the US. The Store handles installation and updates. Both editions include the same file tools, with no subscription. Local prices may vary.
+**Support development** · After approval, Fileonaut will be available worldwide on the Microsoft Store for a one-time purchase of **$1.99**. Local prices may vary.
 
 ![Two folders, one window.](images/windows-dark.png)
 
@@ -70,7 +70,7 @@ This release contains source code. It does not install over FileWorks. Finish qu
 
 **GitHub’da ücretsiz** · [1.0.0 kaynak kodunu indir](https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip) · [Sürüm notları](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0)
 
-**Geliştirmeye destek** · Microsoft Store onayından sonra Fileonaut’u mağazadan tek seferlik **1,99 ABD dolarına** satın alabilirsiniz. Kurulumu ve güncellemeleri mağaza yönetir. İki sürümde de aynı dosya araçları bulunur. Abonelik yoktur. Yerel fiyatlar değişebilir.
+**Geliştirmeye destek** · Onaydan sonra Fileonaut’u dünya genelinde Microsoft Store’dan tek seferlik **1,99 USD** karşılığında satın alabileceksiniz. Yerel fiyatlar değişebilir.
 
 ![İki klasör, tek pencere.](images/windows-dark.png)
 
