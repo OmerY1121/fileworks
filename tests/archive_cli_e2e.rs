@@ -2,13 +2,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-const BINARY: &str = env!("CARGO_BIN_EXE_fileworks");
+const BINARY: &str = env!("CARGO_BIN_EXE_fileonaut");
 
 fn call(args: &[&str]) -> Output {
     Command::new(BINARY)
         .args(args)
         .output()
-        .expect("Failed to execute FileWorks")
+        .expect("Failed to execute Fileonaut")
 }
 
 fn stdout(output: &Output) -> String {
@@ -244,7 +244,7 @@ fn manifest_verification_returns_correct_exit_codes() {
 fn advanced_read_only_commands_preserve_files() {
     let fixture = tempfile::tempdir().unwrap();
 
-    let archive = make_archive(fixture.path(), "original", b"FileWorks");
+    let archive = make_archive(fixture.path(), "original", b"Fileonaut");
 
     let original = fs::read(&archive).unwrap();
 

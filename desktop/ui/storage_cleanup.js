@@ -1,9 +1,9 @@
 var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
-    const duplicates=globalThis.FileWorksStorageDuplicates, disk=globalThis.FileWorksStorageDisk;
+    const duplicates=globalThis.FileonautStorageDuplicates, disk=globalThis.FileonautStorageDisk;
     const MAX=4096, uint=n=>Number.isSafeInteger(n)&&n>=0, bytes=n=>typeof n==="string"&&/^\d{1,39}$/.test(n)&&BigInt(n)<(1n<<128n);
-    const statuses={"nothing-selected":fwText("Nothing selected"), "ready-for-review":fwText("Ready for review"), "blocked-by-guardian":fwText("Blocked by Last Copy Guardian"), "blocked-incomplete-scan":fwText("Blocked: incomplete scan")};
+    const statuses={"nothing-selected":fwText("Nothing selected"), "ready-for-review":fwText("Ready for review"), "blocked-by-guardian":fwText("Blocked by the last copy check"), "blocked-incomplete-scan":fwText("Blocked: incomplete scan")};
     const planId=id=>typeof id==="string"&&/^cleanup-[1-9]\d{0,19}$/.test(id);
     let seq=0;
     const nextId=()=>`cleanup-${Date.now()}-${++seq}-${Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("")}`;
@@ -80,17 +80,17 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         return Object.freeze({snapshot:()=>state,claimForExecution,preview:()=>simulate(false),prepare:reviewed=>simulate(true,reviewed===true),cancel,discard,sync,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}});
     }
     const session=createSession((cmd,args)=>window.__TAURI__.core.invoke(cmd,args),duplicates.session,disk.session);
-    globalThis.FileWorksStorageCleanup=Object.freeze({createSession,validatePreview,session});
+    globalThis.FileonautStorageCleanup=Object.freeze({createSession,validatePreview,session});
     if(typeof document==="undefined")return;
     function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
     function btn(text,fn){const n=el("button","",text);n.type="button";n.addEventListener("click",fn);return n;}
     function render(body){
         if(!window.__TAURI__?.core?.invoke){body.append(el("p","fw-storage-notice",fwText("This tool requires the desktop application. No operation has been started.")));return;}
         const section=el("section","fw-disk-block"),result=el("section","fw-disk-block"),summary=el("p","fw-disk-note"),status=el("p","fw-disk-status"),actions=el("div","fw-disk-actions"),details=el("div","fw-family-content");status.setAttribute("role","status");
-        const open=btn(fwText("Find duplicate files"),()=>globalThis.FileWorksStorageStudio.controller().open("duplicates")),preview=btn(fwText("Run cleanup preview"),()=>session.preview()),cancel=btn(fwText("Cancel simulation"),()=>session.cancel()),prepare=btn(fwText("Prepare reviewed plan"),()=>session.prepare(review.checked)),discard=btn(fwText("Discard plan"),()=>session.discard());
+        const open=btn(fwText("Find duplicate files"),()=>globalThis.FileonautStorageStudio.controller().open("duplicates")),preview=btn(fwText("Run cleanup preview"),()=>session.preview()),cancel=btn(fwText("Cancel simulation"),()=>session.cancel()),prepare=btn(fwText("Prepare reviewed plan"),()=>session.prepare(review.checked)),discard=btn(fwText("Discard plan"),()=>session.discard());
         const label=el("label","fw-duplicate-select"),review=el("input");review.type="checkbox";label.append(review,el("span","",fwText("I reviewed the selected paths and logical size.")));let last=null,page=0;
         const prev=btn(fwText("Previous groups"),()=>{page--;draw();}),next=btn(fwText("Next groups"),()=>{page++;draw();});
-        review.addEventListener("change",()=>draw());actions.append(open,preview,cancel);section.append(el("h3","",fwText("Duplicate cleanup selection")),el("p","fw-disk-note",fwText("Only exact duplicates are eligible. Verification is read-only; nothing is moved or deleted.")),summary,actions,status);result.append(el("h3","",fwText("Review results")),details,prev,next,label,prepare,discard);const recovery=btn(fwText("Review and restore files"),()=>globalThis.FileWorksStorageStudio.controller().open("recovery"));result.append(recovery);body.append(section,result);
+        review.addEventListener("change",()=>draw());actions.append(open,preview,cancel);section.append(el("h3","",fwText("Duplicate cleanup selection")),el("p","fw-disk-note",fwText("Only exact duplicates are eligible. Verification is read-only; nothing is moved or deleted.")),summary,actions,status);result.append(el("h3","",fwText("Review results")),details,prev,next,label,prepare,discard);const recovery=btn(fwText("Review and restore files"),()=>globalThis.FileonautStorageStudio.controller().open("recovery"));result.append(recovery);body.append(section,result);
         function draw(){const s=session.snapshot(),p=s.preview,v=s.selection,busy=s.phase!=="idle";if(last!==p){last=p;page=0;review.checked=false;}
             summary.textContent=v?fwText("{} copies · {} selected paths · {} logical size", (v.selections.length), (v.pathCount), (disk.formatBytes(v.logicalBytes))):fwText("Finish the scan and select copies in Duplicate files.");status.textContent=s.message;preview.disabled=busy||!v||!!s.plan;cancel.disabled=!["previewing","preparing"].includes(s.phase);review.disabled=busy||!p?.ready_for_review||!!s.plan;prepare.disabled=review.disabled||!review.checked;discard.disabled=busy||!s.plan;recovery.disabled=busy||!s.plan;details.replaceChildren();prev.disabled=page===0;next.disabled=!p||((page+1)*25>=p.groups.length);
             if(!p){details.append(el("p","fw-disk-note",fwText("No current preview.")));return;}
@@ -100,5 +100,5 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         }
         const unsub=session.subscribe(draw);session.sync();draw();return unsub;
     }
-    globalThis.FileWorksStorageStudio.registerPanel("cleanup",render);
+    globalThis.FileonautStorageStudio.registerPanel("cleanup",render);
 })();

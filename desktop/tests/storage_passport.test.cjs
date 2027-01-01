@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 require("../ui/storage_disk.js");require("../ui/storage_passport.js");
-const {createSession,validateRecord,validateEvent,validatePage}=globalThis.FileWorksStoragePassport;
+const {createSession,validateRecord,validateEvent,validatePage}=globalThis.FileonautStoragePassport;
 const event=(sequence=1)=>({sequence,observedAt:"1796720000",initial:sequence===1,pathChanged:sequence>1,contentChanged:false,metadataChanged:false,observation:{displayPath:"/data/file",blake3:"a".repeat(64),logicalBytes:"9007199254740993",allocatedBytes:null,category:"Other",hidden:false,readonly:false}});
 const record=(id="abc",source=null,sequence=1)=>({id,associatedSource:source,latest:event(sequence),historicalObservation:true});
 const ready=(id="dir1",count=2)=>({phase:"ready",jobId:id,report:{jobId:id,fileCount:count,complete:true}});

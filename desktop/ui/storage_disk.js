@@ -106,7 +106,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function invoke(command, args) {
         return window.__TAURI__.core.invoke(command, args);
     }
-    const session = createSession(invoke, jobId, () => globalThis.FileWorksWorkspaceSettings.scanPreferences(localStorage));
+    const session = createSession(invoke, jobId, () => globalThis.FileonautWorkspaceSettings.scanPreferences(localStorage));
     let prefillHandler = null;
     function canPrefill(path, state) {
         return typeof path === "string" && !!path.trim() && !path.includes("\0") &&
@@ -115,7 +115,10 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     function prefill(path) {
         return canPrefill(path, session.snapshot()) && !!prefillHandler?.(path);
     }
-    globalThis.FileWorksStorageDisk = Object.freeze({ formatBytes, createSession, scopeRequest, session, PAGE_SIZE, canPrefill, prefill });
+    function usageLevel(percent) {
+        return percent >= 90 ? "critical" : percent >= 80 ? "warning" : "normal";
+    }
+    globalThis.FileonautStorageDisk = Object.freeze({ formatBytes, createSession, scopeRequest, session, PAGE_SIZE, canPrefill, prefill, usageLevel });
     if (typeof document === "undefined") return;
 
     function el(tag, cls, text) {
@@ -295,6 +298,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
                     const progress = el("progress", "fw-disk-capacity");
                     progress.max = 100;
                     progress.value = space.usedPercent;
+                    progress.dataset.usage = usageLevel(space.usedPercent);
                     progress.setAttribute("aria-label", fwText("Volume used percentage"));
                     nodes.push(progress, el("p", "fw-disk-note", fwText("{}% used", (space.usedPercent.toFixed(1)))));
                 }
@@ -410,5 +414,5 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         };
     }
 
-    globalThis.FileWorksStorageStudio.registerPanel("disk", render);
+    globalThis.FileonautStorageStudio.registerPanel("disk", render);
 })();

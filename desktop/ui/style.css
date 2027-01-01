@@ -1022,6 +1022,10 @@ p {
     margin-top: 0;
 }
 
+#fw-workspace-settings h2:not(:first-child) {
+    margin-top: 1.25rem;
+}
+
 .fw-picker-row {
     display: flex;
     align-items: stretch;
@@ -1074,7 +1078,18 @@ p {
 :where(input, select, textarea, a):focus-visible, #page-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #module-view, #dashboard-groups { display: grid; gap: 12px; min-width: 0; }
 #page-help { margin-left: auto; margin-right: 6px; font-weight: bold; }
-.dashboard-intro { display: grid; gap: 8px; padding: 12px; }
+#update-notice { margin-left: auto; white-space: nowrap; }
+#update-notice:not([hidden]) + #page-help { margin-left: 6px; }
+.topbar:has(#update-notice:not([hidden])) h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashboard-intro {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 7px 10px;
+    border-block: 1px solid var(--border);
+    background: var(--surface);
+}
 .dashboard-intro p, .dashboard-group h2 { margin: 0; }
 .dashboard-intro label { font-weight: 600; }
 .dashboard-search-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1089,7 +1104,13 @@ p {
 .dashboard-pin[aria-pressed="true"] { color: #ad6600; }
 :root[data-theme="dark"] .dashboard-pin[aria-pressed="true"] { color: #ffc452; }
 .dashboard-row + .dashboard-row { border-top: 1px solid var(--border); }
-.dashboard-tool > span:last-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; min-width: 0; overflow-wrap: anywhere; }
+.dashboard-tool > span:last-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; min-width: 0; overflow-wrap: anywhere; flex: 1; }
+@media (min-width: 960px) {
+    .dashboard-tool > span:last-child {
+        display: grid;
+        grid-template-columns: minmax(9rem, 25%) minmax(0, 1fr);
+    }
+}
 .dashboard-tool small { color: var(--muted); }
 .dashboard-glyph { display: grid; place-items: center; width: 24px; flex: 0 0 24px; }
 .dashboard-glyph svg { width: 22px; height: 22px; }
@@ -1102,26 +1123,22 @@ p {
     .nav-group-heading { display: none; }
     .nav-group + .nav-group { padding-top: 8px; border-top: 1px solid var(--sidebar-border); }
     .nav-button { justify-content: center; padding: 8px 4px; }
-    .dashboard-intro { padding: 14px; }
+    .dashboard-intro { grid-template-columns: 1fr auto; }
+    .dashboard-search-row { grid-column: 1 / -1; grid-row: 2; }
+    #dashboard-status { text-align: right; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
     button:active:not(:disabled) { transform: none; }
 }
 
-#plan-link { margin-top: 12px; background: none; border: none; box-shadow: none; color: var(--accent); text-decoration: underline; }
-#membership, #terms { line-height: 1.55; overflow-wrap: anywhere; }
-#membership p, #terms p { margin: .65rem 0; }
-#license-plan { font-size: 1.3rem; font-weight: 700; }
-#membership details, #terms details { border-top: 1px solid var(--border); padding: .7rem 0; }
-#membership summary, #terms summary { cursor: pointer; font-weight: 600; }
-#membership input, #membership select, #terms select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: .5rem; max-width: 100%; }
-#membership input { width: min(100%, 30rem); }
-#membership button, #terms button, #membership select { margin: .35rem .45rem .35rem 0; }
-#membership label { display: block; margin-top: .5rem; }
-#membership output { user-select: text; font-family: monospace; }
-#membership .offers { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); margin: .8rem 0; }
-#membership .offers article { border: 1px solid var(--border); border-radius: 8px; padding: .85rem; background: var(--surface); }
+#help-and-support, #terms { line-height: 1.55; overflow-wrap: anywhere; }
+#help-and-support p, #terms p { margin: .65rem 0; }
+#terms details { border-top: 1px solid var(--border); padding: .7rem 0; }
+#terms summary { cursor: pointer; font-weight: 600; }
+#terms select { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: .5rem; max-width: 100%; }
+#help-and-support button, #terms button { margin: .35rem .45rem .35rem 0; }
+#help-and-support output { user-select: text; font-family: monospace; }
 #terms { width: min(42rem, 90vw); max-height: 90vh; padding: 1.4rem; background: var(--surface); color: var(--text); border-radius: 10px; border: 1px solid var(--border); }
 #terms::backdrop { background: rgb(15 30 45 / 65%); }
 #terms h2 { margin: .5rem 0; }
@@ -1194,7 +1211,7 @@ p {
 /* The cursor is scoped to the WebView. Preserve I-beams, busy and resize cues. */
 @media (pointer: fine) and (forced-colors: none) {
     body, button:enabled, a, select:enabled, summary, .file-row, dialog,
-    dialog::backdrop, #terms summary, #membership summary, label,
+    dialog::backdrop, #terms summary, label,
     input[type="checkbox"]:enabled, input[type="radio"]:enabled {
         cursor: url("ginger.svg") 1 1, auto;
     }
@@ -1253,12 +1270,6 @@ p {
 }
 .workspace-dialog input[type="checkbox"] {width:auto; justify-self:start;}
 
-#beta-notice {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    border-color: #89a849;
-}
 @media (max-height: 620px) {
     .sidebar-footer { max-height: 32vh; overflow-y: auto; }
     .workspace-dialog { max-height: 90vh; overflow: auto; }
@@ -1267,7 +1278,7 @@ p {
 /* Compact Gingerbread-style guide. Only the page scrolls on short screens. */
 #fw-guide {
     width: min(32rem, 92vw);
-    height: min(29rem, 90vh);
+    height: min(25rem, 90vh);
     max-height: 90vh;
     padding: 0;
     border: 1px solid #65716c;
@@ -1276,7 +1287,7 @@ p {
     color: var(--text);
     box-shadow: 0 12px 34px #0008;
 }
-#fw-guide[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+#fw-guide[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
 #fw-guide::backdrop { background: #080e10a8; }
 #fw-guide .guide-bar, #fw-guide .guide-controls {
     display: flex;
@@ -1289,10 +1300,26 @@ p {
     box-shadow: inset 0 1px #ffffff40;
 }
 #fw-guide .guide-bar { border-bottom: 3px solid #a6ca39; }
-#fw-guide .guide-page { padding: 1.2rem 1.5rem; overflow: auto; line-height: 1.5; overflow-wrap: anywhere; }
-#fw-guide .tool-icon { width: 3rem; height: 3rem; filter: drop-shadow(0 2px 1px #0005); }
-#fw-guide h2 { margin: .4rem 0; font-size: 1.22rem; color: inherit; }
-#fw-guide .guide-tip { border-inline-start: 3px solid #91b332; padding-inline-start: .8rem; font-size: .95rem; }
+#fw-guide .guide-topics {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .55rem .9rem;
+    border-bottom: 1px solid var(--border);
+}
+#fw-guide select {
+    flex: 1;
+    min-width: 0;
+    padding: .35rem;
+    color: var(--text);
+    background: var(--background);
+    border: 1px solid var(--border);
+    font: inherit;
+}
+#fw-guide .guide-page { padding: .75rem 1rem; overflow: auto; line-height: 1.5; overflow-wrap: anywhere; }
+#fw-guide .tool-icon { display: block; width: 2rem; height: 2rem; filter: drop-shadow(0 2px 1px #0005); }
+#fw-guide h2 { display: flex; align-items: center; gap: .65rem; margin: 0; font-size: 1.1rem; color: inherit; }
+#fw-guide .guide-tip { margin-bottom: 0; }
 #fw-guide button { min-width: 4.5rem; min-height: 2.25rem; padding: .35rem .65rem; }
 #fw-guide .guide-controls span { font-variant-numeric: tabular-nums; }
 #fw-guide .guide-controls button:last-child {

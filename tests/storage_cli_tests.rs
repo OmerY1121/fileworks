@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 fn storage(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_fileworks"))
+    Command::new(env!("CARGO_BIN_EXE_fileonaut"))
         .arg("storage")
         .args(args)
         .output()
@@ -12,7 +12,7 @@ fn storage(args: &[&str]) -> Output {
 }
 
 fn scan(command: &str, root: &Path, flags: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_fileworks"))
+    Command::new(env!("CARGO_BIN_EXE_fileonaut"))
         .args(["storage", command])
         .arg(root)
         .args(flags)
@@ -168,7 +168,7 @@ fn unsupported_capacity_path_is_rejected() {
 fn health_accepts_relative_directory_without_scope_mismatch() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("a.txt"), b"abc").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_fileworks"))
+    let output = Command::new(env!("CARGO_BIN_EXE_fileonaut"))
         .current_dir(dir.path())
         .args(["storage", "health", "."])
         .output()

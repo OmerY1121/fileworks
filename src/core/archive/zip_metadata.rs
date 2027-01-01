@@ -4,7 +4,6 @@ use super::{ArchiveLimits, invalid};
 use std::io::{self, Read, Seek, SeekFrom};
 
 const MAX_CENTRAL_BYTES: u64 = 32 * 1024 * 1024;
-const MAX_ENTRIES: u64 = 100_000;
 const MAX_FOOTER_BYTES: u64 = 65_557;
 
 fn le16(bytes: &[u8], offset: usize) -> u16 {
@@ -26,7 +25,7 @@ fn validate_directory(
     end: u64,
     limits: ArchiveLimits,
 ) -> io::Result<()> {
-    if entries > limits.max_entries.min(MAX_ENTRIES) {
+    if entries > limits.max_entries.min(super::MAX_INDEX_ENTRIES) {
         return Err(invalid("ZIP metadata entry limit exceeded"));
     }
 

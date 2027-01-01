@@ -1,8 +1,8 @@
-use fileworks::core::compare_merge::{
+use fileonaut::core::compare_merge::{
     CompareContext, CompareError, CompareLimits, CompareMode, CompareOptions, FolderComparison,
     FolderEntryKind, FolderEntryOutcome, FolderSort, compare_folders,
 };
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::storage::ScanCancellation;
 use std::fs;
 use std::path::{Path, PathBuf};
 

@@ -1,7 +1,7 @@
 mod work;
 
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::{
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::{
     DirectoryReport, ScanCancellation, ScanLimits, analyze_directory_with_options,
 };
 use serde::Deserialize;
@@ -846,7 +846,7 @@ fn treemap_response(
     scope: Option<usize>,
     max_tiles: usize,
 ) -> Result<Value, String> {
-    use fileworks::core::storage::{TreemapKind, build_treemap};
+    use fileonaut::core::storage::{TreemapKind, build_treemap};
     use std::collections::HashMap;
 
     let path = scoped_directory(report, scope)?;
@@ -954,8 +954,8 @@ pub async fn storage_treemap(
     .map_err(|error| error.to_string())?
 }
 
-fn volume_descriptor_response(volume: &fileworks::core::storage::VolumeDescriptor) -> Value {
-    use fileworks::core::storage::VolumeKind;
+fn volume_descriptor_response(volume: &fileonaut::core::storage::VolumeDescriptor) -> Value {
+    use fileonaut::core::storage::VolumeKind;
 
     let probe_supported = !matches!(volume.kind, VolumeKind::Network | VolumeKind::Optical)
         && volume.root.to_str().is_some();
@@ -971,7 +971,7 @@ fn volume_descriptor_response(volume: &fileworks::core::storage::VolumeDescripto
 }
 
 fn volume_page(
-    volumes: &[fileworks::core::storage::VolumeDescriptor],
+    volumes: &[fileonaut::core::storage::VolumeDescriptor],
     offset: usize,
     limit: usize,
 ) -> Result<Value, String> {
@@ -994,11 +994,11 @@ fn volume_page(
 }
 
 fn select_volume<'a>(
-    volumes: &'a [fileworks::core::storage::VolumeDescriptor],
+    volumes: &'a [fileonaut::core::storage::VolumeDescriptor],
     root: &str,
     mount_id: Option<&str>,
-) -> Result<&'a fileworks::core::storage::VolumeDescriptor, String> {
-    use fileworks::core::storage::VolumeKind;
+) -> Result<&'a fileonaut::core::storage::VolumeDescriptor, String> {
+    use fileonaut::core::storage::VolumeKind;
 
     let mut matches = volumes
         .iter()
@@ -1023,7 +1023,7 @@ fn select_volume<'a>(
     Ok(volume)
 }
 
-fn volume_space_response(space: &fileworks::core::storage::VolumeSpace) -> Value {
+fn volume_space_response(space: &fileonaut::core::storage::VolumeSpace) -> Value {
     json!({
         "totalBytes": space.total_bytes.to_string(),
         "freeBytes": space.free_bytes.to_string(),
@@ -1042,7 +1042,7 @@ pub async fn storage_volume_page(offset: usize, limit: usize) -> Result<Value, S
     }
     let permit = VOLUME_SLOT.enter()?;
     tauri::async_runtime::spawn_blocking(move || {
-        use fileworks::core::storage::list_volumes;
+        use fileonaut::core::storage::list_volumes;
         let _permit = permit;
 
         let mut volumes = list_volumes().map_err(|error| error.to_string())?;
@@ -1065,7 +1065,7 @@ pub async fn storage_probe_volume(root: String, mount_id: Option<String>) -> Res
     validate_volume_request(&root, mount_id.as_deref())?;
     let permit = VOLUME_SLOT.enter()?;
     tauri::async_runtime::spawn_blocking(move || {
-        use fileworks::core::storage::{list_volumes, probe_volume};
+        use fileonaut::core::storage::{list_volumes, probe_volume};
         let _permit = permit;
 
         let volumes = list_volumes().map_err(|error| error.to_string())?;
@@ -1091,7 +1091,7 @@ pub async fn storage_probe_volume(root: String, mount_id: Option<String>) -> Res
 #[cfg(test)]
 mod visualization_tests {
     use super::*;
-    use fileworks::core::storage::{SpaceScope, VolumeDescriptor, VolumeKind, VolumeSpace};
+    use fileonaut::core::storage::{SpaceScope, VolumeDescriptor, VolumeKind, VolumeSpace};
     use std::path::PathBuf;
 
     fn scan(root: &Path) -> DirectoryReport {

@@ -1,5 +1,5 @@
-use fileworks::core::comparison::{ComparisonResult, compare_files};
-use fileworks::core::hashing::BUFFER_SIZE;
+use fileonaut::core::comparison::{ComparisonResult, compare_files};
+use fileonaut::core::hashing::BUFFER_SIZE;
 use std::fs;
 use std::io;
 use std::path::PathBuf;

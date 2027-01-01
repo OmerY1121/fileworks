@@ -4,13 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport"
           content="width=device-width, initial-scale=1">
-    <title>FileWorks</title>
-    <link rel="icon" href="fileworks-mark.png">
+    <title>Fileonaut</title>
+    <link rel="icon" href="fileonaut-mark.png">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="archive_studio.css">
     <link rel="stylesheet" href="storage_studio.css">
     <link rel="stylesheet" href="compare_studio.css">
     <link rel="stylesheet" href="fileflow.css">
+    <link rel="stylesheet" href="classic.css">
     <script src="tr.js" defer></script>
     <script src="i18n.js" defer></script>
     <script src="icons.js" defer></script>
@@ -24,7 +25,7 @@
     <script src="archive_advanced.js" defer></script>
     <script src="app.js" defer></script>
     <script src="legal.js" defer></script>
-    <script src="membership.js" defer></script>
+    <script src="help.js" defer></script>
     <script src="storage_studio.js" defer></script>
     <script src="workspace_settings.js" defer></script>
     <script src="storage_disk.js" defer></script>
@@ -44,6 +45,8 @@
     <script src="history.js" defer></script>
     <script src="recycle.js" defer></script>
     <script src="path_pickers.js" defer></script>
+    <script src="workspace_tools.js" defer></script>
+    <script src="transfers.js" defer></script>
     <script src="workspace_actions.js" defer></script>
 </head>
 <body>
@@ -55,24 +58,28 @@
             <linearGradient id="fw-rust" x2="0" y2="100%"><stop stop-color="#efb080"/><stop offset=".55" stop-color="#c86f52"/><stop offset="1" stop-color="#914331"/></linearGradient>
             <linearGradient id="fw-green" x2="0" y2="100%"><stop stop-color="#c6e5a5"/><stop offset=".52" stop-color="#7bac76"/><stop offset="1" stop-color="#4b7969"/></linearGradient>
             <linearGradient id="fw-steel" x2="0" y2="100%"><stop stop-color="#e1edf0"/><stop offset=".5" stop-color="#a2b5bc"/><stop offset="1" stop-color="#697f8a"/></linearGradient>
+            <linearGradient id="gold" x2="0" y2="1">
+                <stop stop-color="#fffbc8"/><stop offset=".09" stop-color="#ffe46a"/><stop offset=".48" stop-color="#ffd438"/>
+                <stop offset=".53" stop-color="#ffc315"/><stop offset=".94" stop-color="#e69b03"/><stop offset="1" stop-color="#ffde44"/>
+            </linearGradient>
+            <image id="fw-dock" href="classic-dock.png" width="1254" height="1254"/>
+            <image id="fw-tools" href="classic-tools.png" width="1254" height="1254"/>
         </defs>
     </svg>
     <a class="workspace-skip" href="#page-title">Skip to workspace</a>
     <div class="app-shell">
         <aside class="sidebar">
             <div class="brand">
-                <img class="brand-icon" src="fileworks-mark.png" width="43" height="43" alt="">
+                <span class="brand-icon" data-icon="brand" aria-hidden="true"></span>
                 <div>
-                    <strong>FileWorks</strong>
+                    <strong>Fileonaut</strong>
                 </div>
             </div>
 
             <nav id="navigation" aria-label="Workspace"></nav>
 
             <div class="sidebar-footer">
-                <span id="version">v0.10.4</span>
-                <button id="beta-notice" type="button" hidden aria-live="polite"></button>
-                <button id="update-notice" type="button" hidden>Update available</button>
+                <span id="version">v1.0.0</span>
                 <button type="button" id="review-interruption" hidden>Review interrupted work</button>
                 <small id="connection">Connecting...</small>
             </div>
@@ -85,11 +92,17 @@
                     <h1 id="page-title" tabindex="-1">Files</h1>
                 </div>
 
+                <button id="update-notice" type="button" hidden>Update available</button>
                 <button id="page-help" class="icon-button" type="button" aria-label="Help for this page" title="Help for this page">?</button>
+                <button id="basket-button" class="icon-button" type="button" aria-label="Basket" title="Basket"><span data-icon="basket"></span></button>
+                <button class="transfer-button icon-button" type="button" aria-label="Transfers" title="Transfers"><span data-icon="transfers"></span></button>
                 <button id="theme-toggle"
                         class="icon-button"
                         aria-label="Change theme">
                     <span data-icon="sun"></span>
+                </button>
+                <button id="dual-toggle" aria-pressed="false">
+                    <span>Dual pane</span>
                 </button>
             </header>
 
@@ -100,21 +113,18 @@
                 <span data-icon="copy"></span> Copy
             </button>
             <button disabled data-file-operation="move">
-                <span data-icon="scissors"></span> Move
+                <span data-icon="move"></span> Move
             </button>
             <button disabled data-file-operation="rename">
                 <span data-icon="edit"></span> Rename
             </button>
-            <button id="analyze-current-directory" type="button" disabled>
-                <span data-icon="storage"></span> Analyze current directory
+            <button id="analyze-current-directory" aria-label="Analyze current directory" title="Analyze current directory" type="button" disabled>
+                <span data-icon="usage"></span> Disk usage
             </button>
-            <button id="trash-button" disabled>
-                <span data-icon="trash"></span> Trash
+            <button id="trash-button" title="Move to Recycle Bin" aria-label="Trash" disabled>
+                <span data-icon="trash"></span> Recycle Bin
             </button>
-            <button id="dual-toggle" aria-pressed="false">
-                <span data-icon="columns"></span>
-                <span>Dual pane</span>
-            </button>
+
         </div>
 
         <div id="operation-message" class="operation-message" role="status" hidden></div>
@@ -139,9 +149,9 @@
                         title="Parent directory"
                         aria-label="Parent directory"></button>
 
-                <button data-action="refresh"
+                <button data-action="refresh" data-icon="reload"
                         title="Refresh"
-                        aria-label="Refresh">↻</button>
+                        aria-label="Refresh"></button>
 
                 <button data-action="open"
                         disabled>Open</button>
@@ -188,9 +198,9 @@
                         title="Parent directory"
                         aria-label="Parent directory"></button>
 
-                <button data-action="refresh"
+                <button data-action="refresh" data-icon="reload"
                         title="Refresh"
-                        aria-label="Refresh">↻</button>
+                        aria-label="Refresh"></button>
 
                 <button data-action="open"
                         disabled>Open</button>
@@ -301,7 +311,6 @@
 <section id="compare-studio-view" class="tool-view" aria-label="Compare and merge" hidden></section>
 
 <section id="delivery-guard-view" class="tool-view" aria-label="Delivery packages" hidden>
-    <p id="delivery-guard-license" hidden>Delivery exports require Pro. Verification and recovery are available.</p>
     <div class="tool-card">
         <p id="delivery-explorer" hidden></p>
         <div class="fileflow-controls">
@@ -346,36 +355,55 @@
 </section>
 
 <section id="fileflow-view" class="tool-view" aria-label="Automation" hidden>
-    <p id="fileflow-license" hidden>Workflow automation requires Pro.</p>
     <fieldset id="fileflow-editor" class="tool-card fileflow-panel">
         <legend>New workflow</legend>
-        <label for="fileflow-name">Workflow name</label>
-        <input id="fileflow-name" maxlength="1024" value="Untitled workflow">
-        <label for="fileflow-trigger">Trigger</label>
-        <select id="fileflow-trigger"></select>
-        <div id="fileflow-trigger-fields" class="fileflow-fields"></div>
-        <div class="fileflow-builder">
-            <section aria-labelledby="fileflow-filters-label">
-                <h2 id="fileflow-filters-label">Conditions</h2>
-                <p>All conditions must be met.</p>
-                <div class="fileflow-controls">
-                    <select id="fileflow-conditions-kind" aria-label="Condition type"></select>
-                    <button type="button" id="fileflow-conditions-add">Add condition</button>
-                </div>
-                <ol id="fileflow-conditions"></ol>
-            </section>
-            <section aria-labelledby="fileflow-actions-label">
-                <h2 id="fileflow-actions-label">Actions</h2>
-                <p>Drag or use the arrows to reorder.</p>
-                <div class="fileflow-controls">
-                    <select id="fileflow-actions-kind" aria-label="Action type"></select>
-                    <button type="button" id="fileflow-actions-add">Add action</button>
-                </div>
-                <ol id="fileflow-actions"></ol>
-            </section>
+        <label for="fileflow-mode">What do you want to do?</label>
+        <select id="fileflow-mode">
+            <option value="watch">Watch a folder for new files</option>
+            <option value="copy">Copy a file</option>
+            <option value="zip">Create a ZIP from a file</option>
+            <option value="hash">Calculate a file checksum</option>
+            <option value="custom">Custom rule</option>
+        </select>
+        <p id="fileflow-hint"></p>
+        <div class="fileflow-pick">
+            <button type="button" id="fileflow-pick-source">Choose source file</button>
+            <span id="fileflow-picked-source"></span>
         </div>
-        <label for="fileflow-source">Preview input relative to the source folder</label>
-        <input id="fileflow-source" maxlength="1024" placeholder="incoming/report.csv">
+        <div id="fileflow-target-row" class="fileflow-pick">
+            <button type="button" id="fileflow-pick-destination">Choose destination folder</button>
+            <span id="fileflow-picked-destination"></span>
+        </div>
+        <div id="fileflow-custom" hidden>
+            <label for="fileflow-name">Workflow name</label>
+            <input id="fileflow-name" maxlength="1024" value="Untitled workflow">
+            <label for="fileflow-trigger">Trigger</label>
+            <select id="fileflow-trigger"></select>
+            <div id="fileflow-trigger-fields" class="fileflow-fields"></div>
+            <div class="fileflow-builder">
+                <section aria-labelledby="fileflow-filters-label">
+                    <h2 id="fileflow-filters-label">Conditions</h2>
+                    <p>All conditions must be met.</p>
+                    <div class="fileflow-controls">
+                        <select id="fileflow-conditions-kind" aria-label="Condition type"></select>
+                        <button type="button" id="fileflow-conditions-add">Add condition</button>
+                    </div>
+                    <ol id="fileflow-conditions"></ol>
+                </section>
+                <section aria-labelledby="fileflow-actions-label">
+                    <h2 id="fileflow-actions-label">Actions</h2>
+                    <p>Drag or use the arrows to reorder.</p>
+                    <div class="fileflow-controls">
+                        <select id="fileflow-actions-kind" aria-label="Action type"></select>
+                        <button type="button" id="fileflow-actions-add">Add action</button>
+                    </div>
+                    <ol id="fileflow-actions"></ol>
+                </section>
+            </div>
+            <label for="fileflow-source">Preview input relative to the source folder</label>
+            <input id="fileflow-source" maxlength="1024" placeholder="incoming/report.csv">
+        </div>
+        <p id="fileflow-summary" hidden></p>
         <div class="fileflow-controls">
             <button type="button" class="primary-button" id="fileflow-preview">Preview workflow</button>
             <button type="button" id="fileflow-wait" hidden>Wait for trigger</button>
@@ -384,24 +412,11 @@
             <label id="fileflow-arm-option" hidden><input type="checkbox" id="fileflow-arm"> Preapprove this input once for the next matching trigger</label>
         </div>
     </fieldset>
-    <fieldset id="fileflow-library" class="tool-card fileflow-panel">
-        <legend>Saved workflows</legend>
-        <label for="fileflow-record">Record ID</label>
-        <input id="fileflow-record" maxlength="64" placeholder="weekly-reports">
-        <label><input id="fileflow-template" type="checkbox"> Store as a template</label>
-        <div class="fileflow-controls">
-            <button type="button" id="fileflow-save">Save new record</button>
-            <button type="button" id="fileflow-load">Load record</button>
-            <button type="button" id="fileflow-export">Export JSON</button>
-        </div>
-        <label for="fileflow-import">Import workflow JSON</label>
-        <input id="fileflow-import" type="file" accept=".json,application/json">
-    </fieldset>
     <p id="fileflow-status" role="status"></p>
     <button type="button" id="fileflow-cancel" hidden>Cancel preview</button>
     <section class="tool-card fileflow-panel">
         <h2>Preview review</h2>
-        <p>Monitor runs up to eight previews in five minutes by default. Continuous monitoring runs while the app is open and shows the last eight results when stopped. USB monitoring requires Windows. Manual previews can queue a copy or run reviewed file actions in order. Each write opens its own confirmation.</p>
+        <p id="fileflow-monitor-help" hidden>Monitor runs up to eight previews in five minutes by default. Continuous monitoring runs while the app is open and shows the last eight results when stopped. USB monitoring requires Windows. Manual previews can queue a copy or run reviewed file actions in order. Each write opens its own confirmation.</p>
         <ol id="fileflow-review"></ol>
         <button type="button" id="fileflow-action" hidden>Review and run action</button>
         <button type="button" id="fileflow-copy" hidden>Review and copy</button>
@@ -412,6 +427,22 @@
             <ul id="fileflow-history"></ul>
         </details>
     </section>
+    <details id="fileflow-saved">
+        <summary>Save, load or import a rule</summary>
+        <fieldset id="fileflow-library" class="tool-card fileflow-panel">
+            <legend>Saved workflows</legend>
+            <label for="fileflow-record">Record ID</label>
+            <input id="fileflow-record" maxlength="64" placeholder="weekly-reports">
+            <label><input id="fileflow-template" type="checkbox"> Store as a template</label>
+            <div class="fileflow-controls">
+                <button type="button" id="fileflow-save">Save new record</button>
+                <button type="button" id="fileflow-load">Load record</button>
+                <button type="button" id="fileflow-export">Export JSON</button>
+            </div>
+            <label for="fileflow-import">Import workflow JSON</label>
+            <input id="fileflow-import" type="file" accept=".json,application/json">
+        </fieldset>
+    </details>
 </section>
 
 <section id="duplicates-view" class="tool-view" hidden>
@@ -471,9 +502,9 @@
         <button type="button" id="queue-history">View history</button>
         <button type="button" id="queue-report">Prepare diagnostic report</button>
         <div id="queue-diagnostics" hidden>
-            <p>Local summary only. No paths, file contents, licence identifiers or error messages.</p>
+            <p>Local summary only. No paths, file contents or error messages.</p>
             <textarea id="queue-summary" aria-label="Diagnostic summary" rows="11" readonly></textarea>
-            <a id="queue-download" download="FileWorks-diagnostics.txt">Download text report</a>
+            <a id="queue-download" download="Fileonaut-diagnostics.txt">Download text report</a>
         </div>
 
         <p id="queue-empty" role="status">
@@ -558,16 +589,15 @@
 </section>
 
 <section id="module-view" hidden>
-                <div class="dashboard-intro module-card">
+                <div class="dashboard-intro">
                     <label for="dashboard-search">Find a tool</label>
                     <div class="dashboard-search-row">
-                        <input id="dashboard-search" type="search" placeholder="Search tools" autocomplete="off">
+                        <input id="dashboard-search" type="search" placeholder="e.g. archives" autocomplete="off">
                         <button id="dashboard-clear" type="button">Clear</button>
                     </div>
                     <p id="dashboard-status" role="status"></p>
                 </div>
                 <div id="dashboard-groups"></div>
-                <button type="button" id="plan-link" hidden>Compare plans</button>
             </section>
 
             <section id="settings-view" hidden>
@@ -580,10 +610,9 @@
                     <p id="language-status" role="status"></p>
                     <button type="button" id="open-guide"></button>
                 </div>
-                <div class="settings-card" id="membership">
-                    <p id="license-plan" role="status"></p>
-                    <div id="license-controls"></div>
-                    <p id="license-result" role="status"></p>
+                <div class="settings-card" id="help-and-support">
+                    <div id="support-controls"></div>
+                    <p id="support-result" role="status"></p>
                 </div>
                 <div class="settings-card">
                     <h2>Appearance</h2>
@@ -601,9 +630,28 @@
                     </div>
                 </div>
 
+    <div class="settings-card" id="dock-preferences">
+        <h2>Dock</h2>
+        <label class="settings-checkbox"><input type="checkbox" id="dock-enabled"> Magnify icons on hover</label>
+        <div class="dock-levels">
+            <label for="dock-strength">Magnification</label>
+            <input type="range" min="10" max="90" step="5" id="dock-strength">
+            <output for="dock-strength" id="dock-strength-value"></output>
+            <label for="dock-speed">Animation speed</label>
+            <input type="range" min="50" max="150" step="10" id="dock-speed">
+            <output for="dock-speed" id="dock-speed-value"></output>
+        </div>
+        <small id="dock-reduced" hidden>System reduced motion is active.</small>
+        <button type="button" id="dock-defaults">Restore Dock defaults</button>
+    </div>
+
     <div class="settings-card">
         <h2>Files</h2>
 
+        <label class="settings-checkbox">
+            <input type="checkbox" id="restore-tabs">
+            Restore folder tabs at startup
+        </label>
         <label class="settings-checkbox">
             <input type="checkbox" id="settings-dual-pane">
             Show two panes
@@ -635,43 +683,44 @@
                 <option value="beta">Pre-release</option>
             </select>
         </label>
-        <label><input type="checkbox" id="update-auto"> Check GitHub at startup</label>
+        <p id="update-channel-hint" hidden>Pre-release checks only find test builds. Choose Stable to receive official releases.</p>
+        <label><input type="checkbox" id="update-auto"> Check GitHub for updates at startup</label>
         <button type="button" id="update-check">Check for updates</button>
         <p id="update-notes"></p>
         <button type="button" id="update-download" hidden>Download and verify</button>
         <button type="button" id="update-later" hidden>Remind me tomorrow</button>
         <progress id="update-progress" aria-label="Download progress" hidden></progress>
         <button type="button" id="signed-update-review">Choose update files</button>
-        <button type="button" id="signed-update-install" disabled>Close FileWorks and install</button>
+        <button type="button" id="signed-update-install" disabled>Close Fileonaut and install</button>
         <p id="signed-update-status" role="status"></p>
     </div>
 
     <div class="settings-card" id="fw-workspace-settings">
         <h2>Disk scan settings</h2>
-        <p>These settings apply to the next directory scan and its dependent duplicate and photo scans. Filtered results are partial and cannot authorize cleanup.</p>
+        <p>Changes apply to the next scan, including duplicates and photos. Cleanup is disabled for filtered results.</p>
         <label class="settings-checkbox"><input type="checkbox" id="fw-include-hidden"> Include hidden entries</label>
         <div class="settings-fields">
             <label for="fw-excluded-names">Excluded directory names (one per line)</label>
             <textarea id="fw-excluded-names" rows="4" maxlength="16384" spellcheck="false" placeholder="node_modules"></textarea>
-            <p>Up to 64 exact names, matched without ASCII case distinctions. Applies to descendants, not the explicitly selected root. No wildcards or paths.</p>
+            <p>Enter up to 64 subfolder names. ASCII letters ignore case. Paths and wildcards aren’t supported.</p>
             <div class="fw-disk-actions">
                 <button type="button" id="fw-save-scan-settings">Save scan preferences</button>
                 <button type="button" id="fw-reset-scan-settings">Restore scan defaults</button>
             </div>
         </div>
         <p id="fw-settings-status" role="status"></p>
-        <h2>Local data management</h2>
-        <p>Passport records are stored locally in SQLite. Use File Passport to export or remove records. Use Recovery Center for quarantined files; no database or vault is deleted here.</p>
+        <h2>Local data</h2>
+        <p>You can export or delete saved records without deleting the files. You can also restore files moved during cleanup.</p>
         <div class="fw-disk-actions">
-            <button type="button" id="fw-manage-passports">Manage Passport records</button>
-            <button type="button" id="fw-manage-recovery">Open Recovery Center</button>
-            <button type="button" id="fw-manage-scan">Manage current scan</button>
+            <button type="button" id="fw-manage-passports">File changes</button>
+            <button type="button" id="fw-manage-recovery">Restore files</button>
+            <button type="button" id="fw-manage-scan">File and folder sizes</button>
         </div>
-        <h2>Help &amp; Feedback</h2>
-        <p>Start with Disk Analyzer, then review exact duplicates and prepare a cleanup plan. Guardian checks are point-in-time; recovery moves may not free disk space. Use test files until platform validation is complete.</p>
-        <p>CLI help: <code>fileworks storage --help</code>.</p>
-        <h2>Community &amp; Discord</h2>
-        <p>Prepare a Markdown draft for Discord or another support channel. No official invite is configured. Nothing is sent automatically; no account, telemetry or webhook is required.</p>
+        <h2>Before cleanup</h2>
+        <p>Check which copy you want to keep. Results can change after a scan. Moving files to the recovery folder may not free up space.</p>
+        <p>CLI help: <code>fileonaut storage --help</code>.</p>
+        <h2>Feedback drafts</h2>
+        <p>Choose a template, then copy the draft. Nothing is sent automatically.</p>
         <div class="settings-fields">
             <label for="fw-template-kind">Template</label>
             <select id="fw-template-kind"><option value="bug">Bug report</option><option value="feature">Feature request</option><option value="release">Release announcement draft</option></select>
@@ -679,23 +728,22 @@
             <label for="fw-feedback-template">Draft to review and copy</label>
             <textarea id="fw-feedback-template" rows="8" readonly></textarea>
             <button type="button" id="fw-copy-template">Copy draft</button>
-            <p>Do not include private paths, hashes, license keys or personal information when sharing.</p>
+            <p>Do not include private paths, hashes or personal information when sharing.</p>
             <p id="fw-feedback-status" role="status"></p>
         </div>
     </div>
 
     <div class="settings-card">
-        <h2>About FileWorks</h2>
-        <p>Version 0.10.4</p>
-        <p>Local-first file management and automation.</p>
-        <p>Development release. Use test files until platform validation is complete.</p>
+        <h2>About Fileonaut</h2>
+        <p>Version 1.0.0</p>
+        <p>Free on GitHub. A one-time Microsoft Store purchase supports development. Both editions include all file tools. No subscription.</p>
     </div>
 
 </section>
 
             <footer class="statusbar">
                 <span id="workspace-status">No directory selected</span>
-                <span>FileWorks Core</span>
+                <span>Fileonaut Core</span>
             </footer>
         </main>
     </div>
@@ -736,6 +784,7 @@
             Existing files will not be replaced.
         </p>
 
+        <div class="copy-space" id="copy-space" role="status" hidden></div>
         <p>Queued operations use the selected paths when they start.</p>
 
 

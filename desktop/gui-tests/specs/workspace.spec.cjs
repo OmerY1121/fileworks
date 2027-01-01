@@ -196,24 +196,28 @@ for (const operation of ["copy", "move"]) {
                 page.locator("#operation-dialog")
             ).toBeVisible();
 
-            // Selecting a path is not confirmation.
-            const unexpected = await page.evaluate(() =>
+            // A copy can read capacity, but selecting a path never starts an operation.
+            if(operation==="copy")await expect(page.locator("#copy-space")).toContainText("Space estimate unavailable");
+            const additionalCalls = await page.evaluate(() =>
                 window.__fwWorkspaceMock.calls.filter(call =>
                     ![
                         "app_version",
-                        "license_status",
                         "home_directory",
                         "startup_location",
                         "delivery_startup",
                         "signed_update_available",
                         "list_directory",
+                        "folder_changed",
                         "list_operation_history",
                         "recycle_supported"
                     ].includes(call.command)
                 )
             );
 
-            expect(unexpected).toEqual([]);
+            expect(additionalCalls).toEqual([
+                {command:"storage_probe_volume", args:{root:"C:\\", mountId:null}},
+                ...(operation==="copy"?[{command:"storage_probe_volume",args:{root:"D:\\",mountId:null}}]:[])
+            ]);
         }
     );
 }
@@ -435,7 +439,7 @@ test("queue pauses before execution, redacts diagnostics and resumes once", asyn
     expect(report).not.toMatch(/private|secret|data\.txt|Backup|Documents|denied/);
     const saved = page.waitForEvent("download");
     await page.locator("#queue-download").click();
-    expect((await saved).suggestedFilename()).toBe("FileWorks-diagnostics.txt");
+    expect((await saved).suggestedFilename()).toBe("Fileonaut-diagnostics.txt");
     await page.reload();
     await page.locator("#review-interruption").click();
     await expect(page.locator("#history-view")).toBeVisible();
@@ -509,7 +513,8 @@ test("folder star persists and the advanced group can be folded", async ({page})
     await star.click();
     await page.locator("button.nav-group-heading").click();
     await page.reload();
-    await expect(star).toHaveText("★");
+    await expect(star).toHaveAttribute("aria-pressed","true");
+    await expect(star.locator("use")).toHaveAttribute("href","#fw-icon-star");
     await expect(page.locator('.nav-button[data-page="fileflow"]')).toBeHidden();
     await page.locator("button.nav-group-heading").click();
     await expect(page.locator('.nav-button[data-page="fileflow"]')).toBeVisible();

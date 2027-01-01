@@ -1,4 +1,4 @@
-"""Read-only consistency check for FileWorks release version metadata."""
+"""Read-only consistency check for Fileonaut release version metadata."""
 import json
 import re
 import tomllib
@@ -19,7 +19,7 @@ def verify(root):
         if actual != version:
             raise ValueError(f'{label}: expected {version}, got {actual!r}')
 
-    for prefix, package in [('', 'fileworks'), ('desktop/src-tauri/', 'fileworks-desktop')]:
+    for prefix, package in [('', 'fileonaut'), ('desktop/src-tauri/', 'fileonaut-desktop')]:
         path = prefix + 'Cargo.toml'
         manifest = tomllib.loads(read(path))['package']
         if manifest['name'] != package:
@@ -27,7 +27,7 @@ def verify(root):
         require(path, manifest['version'])
         lock = prefix + 'Cargo.lock'
         entries = tomllib.loads(read(lock))['package']
-        for name in ([package] if not prefix else ['fileworks', package]):
+        for name in ([package] if not prefix else ['fileonaut', package]):
             matches = [entry for entry in entries if entry['name'] == name and 'source' not in entry]
             if len(matches) != 1:
                 raise ValueError(f'{lock}: expected exactly one local {name} package')

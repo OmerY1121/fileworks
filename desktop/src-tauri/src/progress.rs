@@ -1,5 +1,5 @@
 mod rate;
-use fileworks::core::operations::{CopyPhase, CopyProgress};
+use fileonaut::core::operations::{CopyPhase, CopyProgress};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::{
@@ -13,6 +13,7 @@ pub struct ProgressSnapshot {
     pub phase: String,
     pub current_file: String,
     pub transferred_bytes: f64,
+    pub session_bytes: f64,
     pub total_bytes: f64,
     pub percentage: f64,
     pub completed_files: usize,
@@ -27,6 +28,7 @@ pub(super) struct Control {
     cancellable: bool,
     started: Instant,
     rate: rate::Rate,
+    pub(super) pace: Mutex<crate::workspace_tools::Pace>,
     progress: Mutex<ProgressSnapshot>,
 }
 
@@ -38,10 +40,12 @@ impl Control {
             cancellable,
             started: Instant::now(),
             rate: rate::Rate::default(),
+            pace: Mutex::default(),
             progress: Mutex::new(ProgressSnapshot {
                 phase: "Preparing".into(),
                 current_file: String::new(),
                 transferred_bytes: 0.0,
+                session_bytes: 0.0,
                 total_bytes: 0.0,
                 percentage: 0.0,
                 completed_files: 0,
@@ -68,6 +72,11 @@ impl Control {
         total: u128,
         files: usize,
     ) {
+        if matches!(event.phase, CopyPhase::Copying | CopyPhase::Completed)
+            && let Ok(mut pace) = self.pace.lock()
+        {
+            pace.account(base + u128::from(event.bytes_copied), &self.cancel);
+        }
         let intermediate = event.phase == CopyPhase::Copying
             && event.bytes_copied > 0
             && event.bytes_copied < event.total_bytes;
@@ -82,8 +91,10 @@ impl Control {
 
         let seconds = self.started.elapsed().as_secs_f64();
 
+        // Already verified bytes in a resumed file advance progress, not throughput.
+        let session_bytes = self.pace.lock().map_or(0., |pace| pace.written as f64);
         let speed = if seconds > 0.0 {
-            transferred / seconds
+            session_bytes / seconds
         } else {
             0.0
         };
@@ -101,6 +112,7 @@ impl Control {
                 phase: format!("{:?}", event.phase),
                 current_file: path.to_string_lossy().into_owned(),
                 transferred_bytes: transferred,
+                session_bytes,
                 total_bytes: total,
                 percentage,
                 completed_files,
@@ -124,6 +136,13 @@ pub(super) struct ActiveJob {
 
 impl Drop for ActiveJob {
     fn drop(&mut self) {
+        if let Ok(pace) = self.control.pace.lock() {
+            crate::workspace_tools::remember(
+                &self.control.id,
+                pace.written,
+                self.control.started.elapsed().as_secs_f64(),
+            );
+        }
         if let Ok(mut active) = ACTIVE.lock()
             && active
                 .as_ref()

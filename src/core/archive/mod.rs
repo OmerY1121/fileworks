@@ -108,6 +108,10 @@ pub fn validate_entry_path(raw: &str, directory: bool) -> io::Result<PathBuf> {
     Ok(result)
 }
 
+/// Upper bound for callers that explicitly support large archive indexes.
+/// Default readers and callers supplying smaller budgets keep their own limits.
+pub const MAX_INDEX_ENTRIES: u64 = 250_000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ArchiveLimits {
     pub max_entries: u64,
@@ -156,7 +160,7 @@ impl ArchiveBudget {
             .checked_add(bytes)
             .ok_or_else(|| invalid("Archive size overflow"))?;
 
-        if entries > self.limits.max_entries.min(100_000) {
+        if entries > self.limits.max_entries.min(MAX_INDEX_ENTRIES) {
             return Err(invalid("Archive entry count limit exceeded"));
         }
 

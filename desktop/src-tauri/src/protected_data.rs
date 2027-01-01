@@ -33,7 +33,7 @@ pub(super) fn protect(root: &Path, path: &Path) -> io::Result<()> {
     if prefix(&path, &root) || prefix(&root, &path) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "Operations involving FileWorks protected data are forbidden",
+            "Operations involving Fileonaut protected data are forbidden",
         ));
     }
     Ok(())

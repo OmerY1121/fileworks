@@ -1,9 +1,9 @@
-use fileworks::core::identity::{file_identity, fingerprint_file};
-use fileworks::core::journal::Journal;
-use fileworks::core::moving::{MoveDecision, execute_move, plan_move};
-use fileworks::core::operations::ConflictPolicy;
-use fileworks::core::tracked::tracked_move;
-use fileworks::core::undo::{execute_undo_move, plan_undo_move};
+use fileonaut::core::identity::{file_identity, fingerprint_file};
+use fileonaut::core::journal::Journal;
+use fileonaut::core::moving::{MoveDecision, execute_move, plan_move};
+use fileonaut::core::operations::ConflictPolicy;
+use fileonaut::core::tracked::tracked_move;
+use fileonaut::core::undo::{execute_undo_move, plan_undo_move};
 use std::fs;
 use std::path::PathBuf;
 

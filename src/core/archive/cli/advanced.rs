@@ -160,7 +160,7 @@ fn run_xray(args: &[OsString], output: &mut impl Write, limits: ArchiveLimits) -
 
     let report = analyze_archive(Path::new(&args[0]), limits, verify)?;
 
-    writeln!(output, "Archive X-Ray")?;
+    writeln!(output, "Archive risks")?;
     writeln!(output, "Format: {:?}", report.archive.format)?;
     writeln!(output, "Integrity: {:?}", report.archive.integrity)?;
     writeln!(output, "Files: {}", report.archive.file_count())?;

@@ -338,7 +338,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
         const monitor = createMonitor({
             call: (command, args) => {
-                const queue = globalThis.FileWorksArchiveQueue;
+                const queue = globalThis.FileonautArchiveQueue;
 
                 return queue
                     ? queue.monitorCall(command, args)
@@ -358,7 +358,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         return monitor;
     }
 
-    globalThis.FileWorksArchiveProgress = Object.freeze({
+    globalThis.FileonautArchiveProgress = Object.freeze({
         createMonitor,
         formatDuration,
         mount

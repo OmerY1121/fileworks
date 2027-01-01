@@ -20,7 +20,7 @@ $registry = [Microsoft.Win32.Registry]::CurrentUser
 
 if (-not $Remove) {
     if ([string]::IsNullOrWhiteSpace($Executable)) {
-        throw 'Specify the FileWorks executable.'
+        throw 'Specify the Fileonaut executable.'
     }
 
     $file = Get-Item -LiteralPath $Executable
@@ -41,7 +41,7 @@ foreach ($name in $keys) {
     if ($null -ne $key) {
         try {
             if ($key.GetValue('FileWorksOwner') -ne $owner) {
-                throw "Existing registry key is not owned by FileWorks: $name"
+                throw "Existing registry key is not owned by Fileonaut: $name"
             }
         }
         finally {
@@ -60,7 +60,7 @@ foreach ($name in $keys) {
 
     try {
         $key.SetValue('FileWorksOwner', $owner)
-        $key.SetValue('', 'Open in FileWorks')
+        $key.SetValue('', 'Open in Fileonaut')
         $key.SetValue('Icon', $icon)
         $key.SetValue('MultiSelectModel', 'Single')
 
@@ -79,8 +79,8 @@ foreach ($name in $keys) {
 }
 
 if ($Remove) {
-    Write-Host 'FileWorks Explorer integration removed.'
+    Write-Host 'Fileonaut Explorer integration removed.'
 }
 else {
-    Write-Host 'FileWorks Explorer integration installed.'
+    Write-Host 'Fileonaut Explorer integration installed.'
 }

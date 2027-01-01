@@ -1,4 +1,4 @@
-use fileworks::core::storage::{PassportStore, ScanCancellation};
+use fileonaut::core::storage::{PassportStore, ScanCancellation};
 use std::fs;
 
 #[test]

@@ -62,7 +62,7 @@ fn propagates_disk_query_errors() {
         ))
     });
 
-    let error = writer.write_all(b"FileWorks").unwrap_err();
+    let error = writer.write_all(b"Fileonaut").unwrap_err();
 
     assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
 

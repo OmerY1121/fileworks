@@ -21,22 +21,22 @@ pub const EXIT_USAGE: u8 = 2;
 pub const EXIT_DIFFERENCES: u8 = 3;
 
 pub const HELP: &str = "\
-FileWorks Archive
+Fileonaut Archive
 
 Usage:
-  fileworks archive create <format> <level> <output> <source>...
-  fileworks archive extract <archive> <destination>
-  fileworks archive inspect <archive>
-  fileworks archive verify <archive>
-  fileworks archive hash <archive>
-  fileworks archive diff <left> <right>
-  fileworks archive deep-diff <left> <right>
-  fileworks archive manifest-create <archive> [output]
-  fileworks archive manifest-verify <archive> <manifest>
-  fileworks archive xray <archive> [--verify]
-  fileworks archive simulate <archive> <destination>
-  fileworks archive advise <goal> <source>...
-  fileworks archive help
+  fileonaut archive create <format> <level> <output> <source>...
+  fileonaut archive extract <archive> <destination>
+  fileonaut archive inspect <archive>
+  fileonaut archive verify <archive>
+  fileonaut archive hash <archive>
+  fileonaut archive diff <left> <right>
+  fileonaut archive deep-diff <left> <right>
+  fileonaut archive manifest-create <archive> [output]
+  fileonaut archive manifest-verify <archive> <manifest>
+  fileonaut archive xray <archive> [--verify]
+  fileonaut archive simulate <archive> <destination>
+  fileonaut archive advise <goal> <source>...
+  fileonaut archive help
 
 Formats:
   zip, tar, tar.gz, gz

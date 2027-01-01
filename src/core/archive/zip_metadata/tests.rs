@@ -15,7 +15,7 @@ fn sample_zip() -> Vec<u8> {
         )
         .unwrap();
 
-    writer.write_all(b"FileWorks").unwrap();
+    writer.write_all(b"Fileonaut").unwrap();
 
     writer.finish().unwrap().into_inner()
 }

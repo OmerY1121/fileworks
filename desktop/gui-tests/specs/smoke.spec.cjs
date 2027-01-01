@@ -6,12 +6,12 @@ const {
     openArchiveStudio
 } = require("../fixtures.cjs");
 
-test("loads FileWorks without JavaScript runtime errors", async ({ page }) => {
+test("loads Fileonaut without JavaScript runtime errors", async ({ page }) => {
     const response = await page.goto("/");
 
     expect(response.ok()).toBe(true);
 
-    await expect(page).toHaveTitle("FileWorks");
+    await expect(page).toHaveTitle("Fileonaut");
 
     await expect(
         page.locator(".app-shell")
@@ -48,11 +48,11 @@ test("renders all eight archive operation panels", async ({ page }) => {
         "Create archive",
         "Extract files",
         "Archive contents",
-        "Archive X-Ray",
-        "Archive Diff",
-        "Verified Archive",
-        "Extraction Simulator",
-        "Compression Advisor"
+        "Archive risks",
+        "Compare archives",
+        "Archive checksums",
+        "Extraction preview",
+        "Compression suggestions"
     ];
 
     for (const title of operations) {
@@ -74,7 +74,7 @@ test("renders all eight archive operation panels", async ({ page }) => {
         await expect(
             view.locator(".fw-archive-form")
         ).toHaveCount(
-            title === "Verified Archive" ? 2 : 1
+            title === "Archive checksums" ? 2 : 1
         );
 
         await expect(

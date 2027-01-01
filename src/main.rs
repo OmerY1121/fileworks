@@ -1,28 +1,27 @@
-use fileworks::VERSION;
-use fileworks::core::comparison::{ComparisonResult, compare_files};
-use fileworks::core::duplicates::find_duplicates;
-use fileworks::core::hashing::{HashAlgorithm, hash_file};
-use fileworks::core::scanner::{ScanOptions, scan_with_options};
+use fileonaut::VERSION;
+use fileonaut::core::comparison::{ComparisonResult, compare_files};
+use fileonaut::core::duplicates::find_duplicates;
+use fileonaut::core::hashing::{HashAlgorithm, hash_file};
+use fileonaut::core::scanner::{ScanOptions, scan_with_options};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::str::FromStr;
 
 const HELP: &str = "\
-FileWorks - Local file management and automation
+Fileonaut - Local file management and automation
 
 USAGE:
-    fileworks --help
-    fileworks --version
-    fileworks license <status|device|install>  (install reads a signed response from stdin)
-    fileworks scan <PATH> [OPTIONS]
-    fileworks hash <FILE> [--algorithm blake3|sha256]
-    fileworks compare <FILE1> <FILE2>
-    fileworks compare-studio --help
-    fileworks duplicates <PATH>
-    fileworks storage --help
-    fileworks archive help [OPTIONS]
-    fileworks delivery-view <ZIP> [RECEIPT_ID]
+    fileonaut --help
+    fileonaut --version
+    fileonaut scan <PATH> [OPTIONS]
+    fileonaut hash <FILE> [--algorithm blake3|sha256]
+    fileonaut compare <FILE1> <FILE2>
+    fileonaut compare-studio --help
+    fileonaut duplicates <PATH>
+    fileonaut storage --help
+    fileonaut archive help [OPTIONS]
+    fileonaut delivery-view <ZIP> [RECEIPT_ID]
 
 SCAN AND DUPLICATE OPTIONS:
     --max-depth <N>     Maximum directory depth
@@ -38,10 +37,10 @@ HASH AND DUPLICATE OPTIONS:
     --algorithm <NAME>  blake3 (default) or sha256
 
 EXAMPLES:
-    fileworks scan . --ext pdf --list
-    fileworks hash document.pdf --algorithm sha256
-    fileworks compare first.zip second.zip
-    fileworks duplicates . --min-size 1024
+    fileonaut scan . --ext pdf --list
+    fileonaut hash document.pdf --algorithm sha256
+    fileonaut compare first.zip second.zip
+    fileonaut duplicates . --min-size 1024
 
 EXIT CODES:
     0  Completed successfully
@@ -147,7 +146,7 @@ fn run_scan(mut args: impl Iterator<Item = OsString>) -> Result<ExitCode, String
         Err(error) => return Ok(processing_error(error)),
     };
 
-    println!("FileWorks {VERSION}");
+    println!("Fileonaut {VERSION}");
     println!("Directory: {:?}", root);
     println!("Files: {}", result.file_count());
     println!("Directories: {}", result.directory_count);
@@ -263,7 +262,7 @@ fn run_duplicates(mut args: impl Iterator<Item = OsString>) -> Result<ExitCode, 
         Err(error) => return Ok(processing_error(error)),
     };
 
-    println!("FileWorks {VERSION}");
+    println!("Fileonaut {VERSION}");
     println!("Directory: {:?}", root);
     println!("Algorithm: {}", algorithm.name());
     println!("Scanned files: {}", report.scanned_files);
@@ -317,32 +316,7 @@ fn run() -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         Some("--version") | Some("-V") => {
-            println!("FileWorks {VERSION}");
-            Ok(ExitCode::SUCCESS)
-        }
-        Some("license") => {
-            use fileworks::license;
-            use std::io::Read;
-            let action = args.next();
-            if args.next().is_some() {
-                return Err("Unexpected license argument".into());
-            }
-            match action.as_deref().and_then(|s| s.to_str()) {
-                Some("status") => println!("{}", license::status()),
-                Some("device") => println!("{}", license::device()?),
-                Some("install") => {
-                    let mut input = String::new();
-                    std::io::stdin()
-                        .take(515)
-                        .read_to_string(&mut input)
-                        .map_err(|_| "Invalid license input")?;
-                    if input.len() > 514 {
-                        return Err("Oversized license input".into());
-                    }
-                    println!("{:?}", license::install(input.trim())?);
-                }
-                _ => return Err("Expected license status, device or install".into()),
-            }
+            println!("Fileonaut {VERSION}");
             Ok(ExitCode::SUCCESS)
         }
         Some("scan") => run_scan(args),
@@ -357,7 +331,7 @@ fn run() -> Result<ExitCode, String> {
 }
 
 fn run_delivery_view(mut args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
-    use fileworks::modules::delivery_guard::verify_delivery;
+    use fileonaut::modules::delivery_guard::verify_delivery;
     use std::sync::atomic::AtomicBool;
 
     let path = args.next().ok_or("Expected a delivery ZIP path")?;
@@ -366,7 +340,7 @@ fn run_delivery_view(mut args: impl Iterator<Item = OsString>) -> Result<ExitCod
         .map(|value| value.into_string().map_err(|_| "Invalid receipt ID"))
         .transpose()?;
     if args.next().is_some() {
-        return Err("Usage: fileworks delivery-view <ZIP> [RECEIPT_ID]".into());
+        return Err("Usage: fileonaut delivery-view <ZIP> [RECEIPT_ID]".into());
     }
     match verify_delivery(&PathBuf::from(path), id.as_deref(), &AtomicBool::new(false)) {
         Ok(view) => {
@@ -391,7 +365,7 @@ fn run_delivery_view(mut args: impl Iterator<Item = OsString>) -> Result<ExitCod
 }
 
 fn archive_exit_code() -> Option<std::process::ExitCode> {
-    use fileworks::core::archive::cli::{
+    use fileonaut::core::archive::cli::{
         EXIT_FAILURE, EXIT_USAGE, is_usage_error, run_archive_cli,
     };
 
@@ -434,18 +408,9 @@ fn archive_exit_code() -> Option<std::process::ExitCode> {
 }
 
 fn main() -> ExitCode {
-    if fileworks::license::integrity::check().is_err() {
-        eprintln!("FileWorks integrity check failed. Reinstall from a verified release.");
+    if fileonaut::integrity::check().is_err() {
+        eprintln!("Fileonaut integrity check failed. Reinstall from a verified release.");
         return ExitCode::FAILURE;
-    }
-    if matches!(
-        std::env::args_os()
-            .nth(1)
-            .as_deref()
-            .and_then(|v| v.to_str()),
-        Some("compare-studio" | "ops" | "license")
-    ) {
-        let _ = fileworks::license::online::refresh(false);
     }
     if let Some(code) = archive_exit_code() {
         return code;

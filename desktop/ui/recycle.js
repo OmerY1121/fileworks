@@ -6,7 +6,7 @@ const trashDialog = byId("trash-dialog");
 let recycleSupported = false;
 let trashSource = null;
 
-window.fileworksTrashRunning = false;
+window.fileonautTrashRunning = false;
 
 function updateTrashButton() {
     const selected = activeExplorerPanel?.selected;
@@ -15,7 +15,7 @@ function updateTrashButton() {
         recycleSupported &&
         !queueRunning &&
         !recoveryRunning &&
-        !window.fileworksTrashRunning &&
+        !window.fileonautTrashRunning &&
         !activeExplorerPanel?.busy &&
         ((selected?.path && selected.kind === "file") ||
             (activeExplorerPanel?.marked.size > 1 && [...activeExplorerPanel.marked].every(item =>
@@ -63,12 +63,12 @@ byId("trash-form").addEventListener("submit", async event => {
         !recycleSupported ||
         queueRunning ||
         recoveryRunning ||
-        window.fileworksTrashRunning
+        window.fileonautTrashRunning
     ) return;
 
     const sources = trashSource;
 
-    window.fileworksTrashRunning = true;
+    window.fileonautTrashRunning = true;
 
     trashDialog.close();
     trashSource = null;
@@ -81,20 +81,22 @@ byId("trash-form").addEventListener("submit", async event => {
         false
     );
 
+    const meter=fwTransfers.track(fwText("Recycle Bin"),fwText("{} items",sources.length),"trash",sources.length,true);
     let done = 0;
     try {
         for (const source of sources) {
             const message = await explorerInvoke("recycle_file", { source });
-            done++;
+            meter.report(++done);
             showOperationMessage(sources.length === 1 ? fwText.status(message)
                 : fwText("Moved to Recycle Bin: {} / {}", done, sources.length), true);
         }
     } catch (error) {
         showOperationMessage((sources.length > 1 ? fwText("Moved to Recycle Bin: {} / {}", done, sources.length) + " · " : "") + fwText.status(String(error)), false);
     } finally {
+        meter.finish();
         await refreshExplorerPanels();
 
-        window.fileworksTrashRunning = false;
+        window.fileonautTrashRunning = false;
 
         updateOperationButtons();
         updateTrashButton();

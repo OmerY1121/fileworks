@@ -44,9 +44,12 @@ async function installWorkspaceMock(page, selections = [], deliveryOptions = {})
                         case "recycle_supported":
                             return deliveryOptions.recycle === true;
 
-                        case "license_status": return deliveryOptions.plan ?? "Beta";
+                        case "fw_copy_limit":
+                        case "fw_last_copy":
+                            return null;
+
                         case "app_version":
-                            return "0.10.4";
+                            return "1.0.0";
 
                         case "home_directory":
                             return home;

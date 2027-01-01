@@ -1,5 +1,5 @@
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
-use fileworks::core::recovery::{PathState, RecoveryStatus, inspect_unresolved};
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::recovery::{PathState, RecoveryStatus, inspect_unresolved};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -213,7 +213,7 @@ fn rejects_symbolic_link_during_recovery() {
 mod archive_recovery_tests {
     use super::*;
 
-    use fileworks::core::recovery::{
+    use fileonaut::core::recovery::{
         ArchivePathState, acknowledge_archive, inspect_archive_unresolved,
     };
 

@@ -13,7 +13,7 @@ fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf) {
     let archive = directory.path().join("archive.tar");
     let output = directory.path().join("output");
 
-    fs::write(&source, b"FileWorks").unwrap();
+    fs::write(&source, b"Fileonaut").unwrap();
 
     (directory, source, archive, output)
 }
@@ -66,7 +66,7 @@ fn round_trip_tar_and_tar_gz() {
         assert_eq!(result.entries, 1);
         assert_eq!(result.extracted_bytes, 9);
 
-        assert_eq!(fs::read(output.join("source.txt")).unwrap(), b"FileWorks");
+        assert_eq!(fs::read(output.join("source.txt")).unwrap(), b"Fileonaut");
 
         assert!(source.exists());
         assert!(archive.exists());
@@ -82,7 +82,7 @@ fn preserves_nested_and_empty_directories() {
     fs::create_dir_all(source.join("empty")).unwrap();
     fs::create_dir_all(source.join("nested")).unwrap();
 
-    fs::write(source.join("nested/Türkçe.txt"), b"FileWorks").unwrap();
+    fs::write(source.join("nested/Türkçe.txt"), b"Fileonaut").unwrap();
 
     create(&source, &archive, ArchiveFormat::TarGz);
 
@@ -94,7 +94,7 @@ fn preserves_nested_and_empty_directories() {
 
     assert_eq!(
         fs::read(output.join("documents/nested/Türkçe.txt")).unwrap(),
-        b"FileWorks"
+        b"Fileonaut"
     );
 }
 

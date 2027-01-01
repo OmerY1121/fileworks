@@ -9,10 +9,10 @@
         if (saved === "en" || saved === "tr") locale = saved;
     } catch { /* Use the system locale if web storage is unavailable. */ }
     document.documentElement.lang = locale;
-    globalThis.fileWorksLocale = locale;
+    globalThis.fileonautLocale = locale;
 
     function translate(language, key) {
-        const tr = globalThis.fileWorksTurkish;
+        const tr = globalThis.fileonautTurkish;
         return language === "tr" && Object.hasOwn(tr, key) ? tr[key] : key;
     }
     globalThis.fwText = (key, ...values) => {
@@ -22,7 +22,7 @@
     };
 
     // Only application messages go through this formatter. Keep paths and IDs verbatim.
-    const prefixes = Object.keys(globalThis.fileWorksTurkish).filter(key =>
+    const prefixes = Object.keys(globalThis.fileonautTurkish).filter(key =>
         !key.includes("{}") && /(: | Operation | Checkpoint )$/.test(key));
     globalThis.fwText.status = message => {
         if (locale !== "tr" || typeof message !== "string") return message;
@@ -54,14 +54,14 @@
     const picker = document.getElementById("app-language");
     const notice = document.getElementById("language-status");
     picker.value = locale;
-    globalThis.setFileWorksLanguage = next => {
+    globalThis.setFileonautLanguage = next => {
         if (next !== "en" && next !== "tr") return;
         picker.value = next;
         notice.lang = next;
         try {
             localStorage.setItem(preference, next);
             notice.textContent = next === locale ? "" : translate(next,
-                "Restart FileWorks after finishing your work to apply the language everywhere.");
+                "Restart Fileonaut after finishing your work to apply the language everywhere.");
         } catch {
             picker.value = locale;
             notice.textContent = translate(next, "Could not save language.");

@@ -1,4 +1,4 @@
-use fileworks::core::storage::{
+use fileonaut::core::storage::{
     IndexChanges, IndexRefresh, ScanCancellation, ScanCompletion, ScanLimits, StorageIndex,
 };
 use std::fs;

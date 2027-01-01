@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 56" preserveAspectRatio="none">
+  <defs><linearGradient id="tab" x2="0" y2="1"><stop offset="0%" stop-color="#e6ff47"/><stop offset="8%" stop-color="#c4f300"/><stop offset="48%" stop-color="#b0de00"/><stop offset="54%" stop-color="#89c000"/><stop offset="95%" stop-color="#70a401"/><stop offset="100%" stop-color="#b1e411"/></linearGradient></defs>
+  <path d="M1 57V23Q1 2 22 2H220C244 2 244 4 260 20S278 40 298 40H587Q611 40 611 57Z" fill="url(#tab)" stroke="#e6ff47" stroke-width="1.8"/>
+</svg>

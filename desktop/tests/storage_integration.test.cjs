@@ -14,8 +14,8 @@ test("every Storage frontend IPC command is registered in the real Tauri handler
 });
 test("all nine feature renderers register exactly once in actual HTML loading order",()=>{
     const ids=[];const ctx=vm.createContext({document:{getElementById:()=>null},window:{}});
-    vm.runInContext(source(scripts[0]),ctx);const studio=ctx.FileWorksStorageStudio;
-    ctx.FileWorksStorageStudio={registerPanel(id,fn){assert.equal(typeof fn,"function");ids.push(id);}};
+    vm.runInContext(source(scripts[0]),ctx);const studio=ctx.FileonautStorageStudio;
+    ctx.FileonautStorageStudio={registerPanel(id,fn){assert.equal(typeof fn,"function");ids.push(id);}};
     for(const file of scripts.slice(1))vm.runInContext(source(file),ctx,{filename:file});
     assert.deepEqual([...ids].sort(),Array.from(studio.panelIds()).sort());
 });

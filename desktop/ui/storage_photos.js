@@ -1,7 +1,7 @@
 var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
-    const disk = globalThis.FileWorksStorageDisk;
+    const disk = globalThis.FileonautStorageDisk;
     const PAGE_SIZE = 50, MAX_PREVIEW = 512;
     const index = n => Number.isSafeInteger(n) && n >= 0;
     const positive = n => index(n) && n > 0;
@@ -117,7 +117,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         return Object.freeze({scan,cancel,clear,page,open,select,close,snapshot:()=>state,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}});
     }
     const session=createSession((command,args)=>window.__TAURI__.core.invoke(command,args),disk.session);
-    globalThis.FileWorksStoragePhotos=Object.freeze({createSession,validateSummary,validatePage,validateComparison,previewBytes,session});
+    globalThis.FileonautStoragePhotos=Object.freeze({createSession,validateSummary,validatePage,validateComparison,previewBytes,session});
     if(typeof document==="undefined")return;
     function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
     function btn(text,fn){const n=el("button","",text);n.type="button";n.addEventListener("click",fn);return n;}
@@ -127,7 +127,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         let disposed=false,version=0,kind="match",offset=0,lastReport=null,pageBusy=false;
         const scanBlock=block(fwText("Similar photo scan")), actions=el("div","fw-disk-actions"), status=el("p","fw-disk-status"), summary=el("p","fw-disk-note");status.setAttribute("role","status");
         const start=btn(fwText("Find similar photos"),()=>session.scan()), cancel=btn(fwText("Cancel photo scan"),()=>session.cancel()), clear=btn(fwText("Clear photo report"),()=>session.clear());
-        actions.append(btn(fwText("Show folder sizes"),()=>FileWorksStorageStudio.controller().open("disk")),start,cancel,clear);
+        actions.append(btn(fwText("Show folder sizes"),()=>FileonautStorageStudio.controller().open("disk")),start,cancel,clear);
         scanBlock.append(el("p","fw-disk-note",fwText("Perceptual hash similarity is not proof of identical content. No automatic deletion is allowed.")),actions,status,summary);
         const list=block(fwText("Photo results")), nav=el("div","fw-disk-actions"), rows=el("div","fw-disk-list"), pageStatus=el("p","fw-disk-status");pageStatus.setAttribute("role","status");
         const matches=btn(fwText("Matches"),()=>{kind="match";load(0);}), photos=btn(fwText("Photos"),()=>{kind="photo";load(0);}),prev=btn(fwText("Previous page"),()=>load(offset-PAGE_SIZE)),next=btn(fwText("Next page"),()=>load(offset+PAGE_SIZE));
@@ -150,5 +150,5 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         function sync(s){if(disposed)return;status.textContent=s.message;summary.textContent=s.report?fwText("{} photos · {} matches{}", (s.report.photoCount), (s.report.matchCount), (s.report.complete?"":fwText(" · Partial results"))):"";if(lastReport!==s.report){lastReport=s.report;version++;pageBusy=false;rows.replaceChildren();pageStatus.textContent="";offset=0;if(s.report&&s.phase==="ready")load(0);}controls(s);draw(s);}
         const unsubscribe=session.subscribe(sync);sync(session.snapshot());return()=>{disposed=true;version++;unsubscribe();};
     }
-    FileWorksStorageStudio.registerPanel("photos",render);
+    FileonautStorageStudio.registerPanel("photos",render);
 })();

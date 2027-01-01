@@ -2,8 +2,8 @@ pub(crate) mod recovery;
 
 use super::{PendingReview, ReviewStore, ScanCancellation, current_report, review_store};
 use crate::storage::validate_directory;
-use fileworks::core::journal::Journal;
-use fileworks::core::storage::{
+use fileonaut::core::journal::Journal;
+use fileonaut::core::storage::{
     CleanupExecutionReport, CleanupExecutionStatus, execute_duplicate_cleanup,
 };
 use serde_json::{Value, json};
@@ -142,7 +142,7 @@ fn protect_application_data(root: &Path, plan: &PendingReview) -> Result<(), Str
                 let canonical = fs::canonicalize(path).map_err(error_text)?;
 
                 if canonical.starts_with(root) {
-                    return Err("Cleanup cannot include FileWorks application data".into());
+                    return Err("Cleanup cannot include Fileonaut application data".into());
                 }
             }
         }
@@ -241,7 +241,7 @@ pub async fn storage_execute_cleanup_plan(
 
         let _operation_guard = crate::file_ops::OPERATION_LOCK
             .try_lock()
-            .map_err(|_| "Another FileWorks operation is active".to_owned())?;
+            .map_err(|_| "Another Fileonaut operation is active".to_owned())?;
 
         let execution = review_store().claim(&plan_id, confirmed)?;
 

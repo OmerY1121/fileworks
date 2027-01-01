@@ -1,5 +1,5 @@
-use fileworks::core::compare_merge::*;
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::compare_merge::*;
+use fileonaut::core::storage::ScanCancellation;
 use std::{fs, path::PathBuf};
 
 fn context() -> CompareContext {

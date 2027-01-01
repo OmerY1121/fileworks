@@ -1,5 +1,5 @@
 use super::*;
-use fileworks::core::identity::fingerprint_file;
+use fileonaut::core::identity::fingerprint_file;
 use std::io::{Seek, SeekFrom};
 
 fn paths(root: &Path, first: &Path) -> Result<Vec<PathBuf>> {
@@ -228,7 +228,7 @@ fn normalize(f: &mut fs::File, starts: &[u64], parent: &Path) -> Result<()> {
             end,
         )
     };
-    if start.checked_add(size) != Some(stop) || count > ArchiveLimits::default().max_entries {
+    if start.checked_add(size) != Some(stop) || count > explorer_limits().max_entries {
         return Err("Invalid ZIP directory size".into());
     }
     let mut cd = tempfile::tempfile_in(parent)?;
@@ -368,9 +368,9 @@ pub(super) fn rar(root: &Path, first: &Path, folder: &Path, password: &str) -> R
     }
     let options = rars::ArchiveReadOptions::with_password(password.as_bytes())
         .with_max_reader_workspace_bytes(CODEC_MEMORY)
-        .with_max_header_count(100_000)
+        .with_max_header_count(explorer_limits().max_entries)
         .with_max_header_bytes(64 * 1024 * 1024)
-        .with_max_total_output_bytes(ArchiveLimits::default().max_total_bytes);
+        .with_max_total_output_bytes(explorer_limits().max_total_bytes);
     let mut volumes = vec![];
     for path in list {
         let archive =

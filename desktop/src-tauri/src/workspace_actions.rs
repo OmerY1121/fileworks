@@ -32,8 +32,8 @@ pub(super) fn checked(root: &Path, path: &Path) -> io::Result<fs::Metadata> {
     path.symlink_metadata()
 }
 
-use fileworks::core::identity::fingerprint_file;
-use fileworks::core::{directory_move::directory_identity, identity::FileIdentity};
+use fileonaut::core::identity::fingerprint_file;
+use fileonaut::core::{directory_move::directory_identity, identity::FileIdentity};
 use std::collections::BTreeMap;
 
 pub(crate) type Tree = BTreeMap<PathBuf, (FileIdentity, u64, Option<String>)>;
@@ -97,13 +97,37 @@ fn new_folder(root: &Path, parent: &Path, name: &str) -> io::Result<PathBuf> {
     if !checked(root, parent)?.is_dir() || name.contains(['/', '\\']) || name.trim() != name {
         return Err(io::Error::other("Invalid folder name"));
     }
-    let path = parent.join(fileworks::core::archive::validate_entry_path(name, false)?);
+    let path = parent.join(fileonaut::core::archive::validate_entry_path(name, false)?);
     crate::protected_data::protect(root, &path)?;
     fs::create_dir(&path)?;
     Ok(path)
 }
 
-fn preview(root: &Path, path: &Path, offset: u64) -> io::Result<Vec<u8>> {
+// Bound decoded memory and IPC payload independently of the source file size.
+// Serializing large decodes also bounds the cost of scrolling a folder of photos.
+fn scaled_image(path: &Path, thumbnail: bool) -> io::Result<Vec<u8>> {
+    static DECODER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _permit = DECODER
+        .lock()
+        .map_err(|_| io::Error::other("Preview unavailable"))?;
+    let mut reader = image::ImageReader::open(path)?;
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(256 * 1024 * 1024);
+    limits.max_image_width = Some(32_768);
+    limits.max_image_height = Some(32_768);
+    reader.limits(limits);
+    let decoded = reader.decode().map_err(io::Error::other)?;
+    let side = if thumbnail { 80 } else { 2048 };
+    let small = decoded.thumbnail(side.min(decoded.width()), side.min(decoded.height()));
+    let mut output = io::Cursor::new(Vec::new());
+    small
+        .to_rgba8()
+        .write_to(&mut output, image::ImageFormat::Png)
+        .map_err(io::Error::other)?;
+    Ok(output.into_inner())
+}
+
+fn preview(root: &Path, path: &Path, offset: u64, thumbnail: bool) -> io::Result<Vec<u8>> {
     let m = checked(root, path)?;
     let ext = path
         .extension()
@@ -117,8 +141,14 @@ fn preview(root: &Path, path: &Path, offset: u64) -> io::Result<Vec<u8>> {
         _ => return Err(io::Error::other("Unsupported preview format")),
     };
     let limit = if image { 8 * 1024 * 1024 } else { 512 * 1024 };
-    if !m.is_file() || offset > m.len() || (image && (offset != 0 || m.len() > limit)) {
+    if !m.is_file() || offset > m.len() || (image && offset != 0) || (thumbnail && !image) {
         return Err(io::Error::other("Preview size limit exceeded"));
+    }
+    if image && (thumbnail || m.len() > limit) {
+        if ext == "gif" {
+            return Err(io::Error::other("Preview size limit exceeded"));
+        }
+        return scaled_image(path, thumbnail);
     }
     let mut file = fs::File::open(path)?;
     file.seek(SeekFrom::Start(offset))?;
@@ -148,10 +178,16 @@ pub async fn preview_bytes(
     app: tauri::AppHandle,
     path: String,
     offset: Option<u64>,
+    thumbnail: Option<bool>,
 ) -> Result<tauri::ipc::Response, String> {
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        preview(&root, Path::new(&path), offset.unwrap_or(0))
+        preview(
+            &root,
+            Path::new(&path),
+            offset.unwrap_or(0),
+            thumbnail.unwrap_or(false),
+        )
     })
     .await
     .map_err(|e| e.to_string())?
@@ -486,24 +522,37 @@ mod tests {
         fs::create_dir(&root).unwrap();
         let file = p.join("a.txt");
         fs::write(&file, b"text").unwrap();
-        assert_eq!(preview(&root, &file, 0).unwrap(), b"text");
+        assert_eq!(preview(&root, &file, 0, false).unwrap(), b"text");
         let mut data = vec![b'a'; 524287];
         data.extend_from_slice("ğson".as_bytes());
         fs::write(&file, &data).unwrap();
-        let first = preview(&root, &file, 0).unwrap();
+        let first = preview(&root, &file, 0, false).unwrap();
         assert_eq!(first.len(), 524287);
-        let next = preview(&root, &file, first.len() as u64).unwrap();
+        let next = preview(&root, &file, first.len() as u64, false).unwrap();
         assert_eq!(next, "ğson".as_bytes());
-        assert!(preview(&root, &file, u64::MAX).is_err());
+        assert!(preview(&root, &file, u64::MAX, false).is_err());
         let image = p.join("large.jpg");
         fs::File::create(&image)
             .unwrap()
             .set_len(9 * 1024 * 1024)
             .unwrap();
-        assert!(preview(&root, &image, 0).is_err());
+        assert!(preview(&root, &image, 0, false).is_err());
+        let large = p.join("large.png");
+        image::RgbaImage::new(160, 100).save(&large).unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&large)
+            .unwrap()
+            .set_len(12 * 1024 * 1024)
+            .unwrap();
+        for (thumb, width) in [(true, 80), (false, 160)] {
+            let bytes = preview(&root, &large, 0, thumb).unwrap();
+            assert_eq!(image::load_from_memory(&bytes).unwrap().width(), width);
+        }
+        assert!(preview(&root, &large, 1, true).is_err());
         for x in [root.join("secret.txt"), p.join("a.exe")] {
             fs::write(&x, b"hidden").unwrap();
-            assert!(preview(&root, &x, 0).is_err());
+            assert!(preview(&root, &x, 0, false).is_err());
         }
     }
 }

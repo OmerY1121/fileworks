@@ -72,7 +72,9 @@ check("Frontend JavaScript syntax", [
 ])
 
 javascript_tests = sorted(
-    (ROOT / "desktop/tests").glob("*.test.cjs")
+    path
+    for folder in ("desktop/tests", "desktop/gui-tests/unit")
+    for path in (ROOT / folder).glob("*.test.cjs")
 )
 
 def record_tests(report):
@@ -143,7 +145,8 @@ check("Staged Git validation", [
 record_tests(run_rust())
 record_tests(run_rust(desktop=True))
 if args.gui:
-    # Use local Playwright to avoid implicit downloads.
+    # Call the installed Playwright CLI via Node on both Windows and Linux.
+    # Never download dependencies implicitly or use an external shell.
     record_tests(run_gui(args.gui_workers))
 else:
     test_reports.append(Report("Playwright GUI", attempted=False))
@@ -152,7 +155,7 @@ passed = sum(success for _, success in results)
 failed = len(results) - passed
 
 print("\n" + "=" * 60)
-print("             FILEWORKS VALIDATION SUMMARY")
+print("             FILEONAUT VALIDATION SUMMARY")
 print("=" * 60)
 
 for name, success in results:
@@ -178,7 +181,7 @@ if summary_path:
             encoding="utf-8",
         ) as summary:
             summary.write(
-                "## FileWorks Validation Summary\n\n"
+                "## Fileonaut Validation Summary\n\n"
             )
 
             summary.write(

@@ -1,6 +1,6 @@
 # Architecture
 
-FileWorks separates file processing from user-facing interfaces.
+Fileonaut separates file processing from user-facing interfaces.
 
 ## Core
 
@@ -32,7 +32,7 @@ recoverable disk space.
 
 ## Filesystem handling
 
-FileWorks supports read-only analysis and controlled
+Fileonaut supports read-only analysis and controlled
 filesystem operations, including archive processing.
 
 Symbolic links and Windows reparse points are rejected or

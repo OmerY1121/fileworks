@@ -1,7 +1,7 @@
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::journal::{Journal, OperationOutcome};
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::{
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::journal::{Journal, OperationOutcome};
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::{
     AdvancedDuplicateReport, CleanupExecutionStatus, CleanupPreview, ScanCancellation, ScanLimits,
     execute_duplicate_cleanup, find_advanced_duplicates, restore_cleanup_move,
     simulate_duplicate_cleanup,
@@ -529,7 +529,7 @@ fn generic_undo_cannot_bypass_cleanup_restore() {
     .unwrap();
     let item = &result.items[0];
     let id = item.operation_id.as_deref().unwrap();
-    assert!(fileworks::core::undo::plan_undo_move(&fixture.journal, id).is_err());
+    assert!(fileonaut::core::undo::plan_undo_move(&fixture.journal, id).is_err());
     assert!(!item.source.exists());
     assert!(item.destination.is_file());
     assert!(

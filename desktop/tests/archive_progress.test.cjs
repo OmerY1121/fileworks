@@ -15,7 +15,7 @@ const context = vm.createContext({});
 
 vm.runInContext(source, context);
 
-const api = context.FileWorksArchiveProgress;
+const api = context.FileonautArchiveProgress;
 
 function harness(call) {
     const timers = new Map();

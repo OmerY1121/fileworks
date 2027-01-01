@@ -1,5 +1,5 @@
 use super::{PhotoBackend, ScanCancellation, SimilarPhotoReport, backend, current_report};
-use fileworks::core::storage::{
+use fileonaut::core::storage::{
     PhotoComparison, PhotoComparisonSide, PhotoSideChoice, compare_photo_match,
 };
 use serde_json::{Value, json};

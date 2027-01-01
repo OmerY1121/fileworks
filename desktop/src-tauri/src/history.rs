@@ -1,5 +1,5 @@
-use fileworks::core::storage::CLEANUP_MESSAGE;
-use fileworks::core::{
+use fileonaut::core::storage::CLEANUP_MESSAGE;
+use fileonaut::core::{
     journal::{Journal, JournalEntry, OperationKind, OperationOutcome},
     move_finalize, overwrite_undo, recovery,
     tracked::TrackedOperation,
@@ -348,7 +348,7 @@ pub async fn run_history_action(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fileworks::core::{
+    use fileonaut::core::{
         moving::{MoveDecision, plan_move},
         operations::{ConflictPolicy, plan_copy},
         tracked::{tracked_copy, tracked_move},
@@ -627,7 +627,7 @@ mod archive_recovery_tests {
 #[cfg(test)]
 mod cleanup_history_tests {
     use super::*;
-    use fileworks::core::{
+    use fileonaut::core::{
         moving::{MoveDecision, plan_move},
         operations::ConflictPolicy,
         tracked::tracked_move,
@@ -684,7 +684,7 @@ mod cleanup_history_tests {
 #[cfg(test)]
 mod protected_data_tests {
     use super::*;
-    use fileworks::core::{operations::plan_copy, tracked::tracked_copy};
+    use fileonaut::core::{operations::plan_copy, tracked::tracked_copy};
 
     #[test]
     fn generic_history_cannot_move_copy_into_vault() {

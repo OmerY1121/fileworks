@@ -1,11 +1,11 @@
-use fileworks::core::compare_merge::{CompareRequest, TextDetail, TextWhitespace, run_comparison};
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::compare_merge::{CompareRequest, TextDetail, TextWhitespace, run_comparison};
+use fileonaut::core::storage::ScanCancellation;
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const HELP: &str = "Usage: fileworks compare-studio <file|binary|folder|rename|text|json|csv|image> <LEFT> <RIGHT>\n       fileworks compare-studio inspect-volumes <CENTRAL_CHECKPOINT>\n       fileworks compare-studio sync-volumes <SOURCE> <DESTINATION> <CENTRAL_BACKUP_FOLDER> <ADDITIONAL_BACKUP_FOLDER>...\n       fileworks compare-studio <retain-output|restore-volume-original> <CENTRAL_CHECKPOINT> <RETENTION_CHECKPOINT> <INDEX> <DESTINATION>\nMulti-volume sync requires review and explicit confirmation. Comparison and inspection are read-only; outputs JSON. Exit 0: completed, 1: processing error, 2: invalid usage. Differences are not errors.\n";
+const HELP: &str = "Usage: fileonaut compare-studio <file|binary|folder|rename|text|json|csv|image> <LEFT> <RIGHT>\n       fileonaut compare-studio inspect-volumes <CENTRAL_CHECKPOINT>\n       fileonaut compare-studio sync-volumes <SOURCE> <DESTINATION> <CENTRAL_BACKUP_FOLDER> <ADDITIONAL_BACKUP_FOLDER>...\n       fileonaut compare-studio <retain-output|restore-volume-original> <CENTRAL_CHECKPOINT> <RETENTION_CHECKPOINT> <INDEX> <DESTINATION>\nMulti-volume sync requires review and explicit confirmation. Comparison and inspection are read-only; outputs JSON. Exit 0: completed, 1: processing error, 2: invalid usage. Differences are not errors.\n";
 
 pub fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
     let mut args = args;
@@ -26,7 +26,7 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
     };
     let left = absolute(args.next())?;
     if kind == "inspect-volumes" {
-        use fileworks::core::compare_merge::{CompareContext, CompareOptions, MergeCheckpoint};
+        use fileonaut::core::compare_merge::{CompareContext, CompareOptions, MergeCheckpoint};
         if args.next().is_some() {
             return Err(HELP.into());
         }
@@ -49,7 +49,7 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
     }
     let right = absolute(args.next())?;
     if kind == "retain-output" || kind == "restore-volume-original" {
-        use fileworks::core::compare_merge::{CompareContext, CompareOptions, MergeCheckpoint};
+        use fileonaut::core::compare_merge::{CompareContext, CompareOptions, MergeCheckpoint};
         let index = args
             .next()
             .and_then(|value| value.into_string().ok())
@@ -103,10 +103,6 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
         if volumes.is_empty() || volumes.len() > 31 {
             return Err(HELP.into());
         }
-        if let Err(error) = fileworks::license::Feature::Studio.require() {
-            eprintln!("{error}");
-            return Ok(ExitCode::FAILURE);
-        }
         if let Err(error) = sync_volumes(left, right, central, volumes) {
             eprintln!("Multi-volume sync: {}", error.escape_debug());
             return Ok(ExitCode::FAILURE);
@@ -150,12 +146,6 @@ pub fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
         _ => return Err(HELP.into()),
     };
     request.validate()?;
-    if !matches!(request, CompareRequest::File { .. })
-        && let Err(error) = fileworks::license::Feature::Studio.require()
-    {
-        eprintln!("{error}");
-        return Ok(ExitCode::FAILURE);
-    }
     match run_comparison(request, ScanCancellation::new()) {
         Ok(output) => {
             let mut stdout = std::io::stdout().lock();
@@ -180,7 +170,7 @@ fn sync_volumes(
     central: PathBuf,
     volumes: Vec<PathBuf>,
 ) -> Result<(), String> {
-    use fileworks::core::compare_merge::*;
+    use fileonaut::core::compare_merge::*;
     let mut ctx = CompareContext::new(CompareOptions::default(), ScanCancellation::new());
     let preview = preview_folder_sync(
         &source,

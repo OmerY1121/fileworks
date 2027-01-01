@@ -1,4 +1,4 @@
-name: FileWorks Desktop CI
+name: Fileonaut Desktop CI
 
 on:
   push:
@@ -64,7 +64,7 @@ jobs:
           cache-on-failure: "false"
           save-if: >-
             ${{ github.ref == 'refs/heads/main' ||
-                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/fileworks-0.10.4') }}
+                (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/1.0.0') }}
 
       - name: Report validation cache status
         run: echo "Exact cache hit = ${{ steps.validation_cache.outputs.cache-hit }}"
@@ -102,7 +102,7 @@ jobs:
 
       - name: Verify CLI version and scanner
         if: runner.os != 'Windows' || github.event_name == 'pull_request'
-        run: python scripts/verify_release_cli.py target/release/fileworks${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: python scripts/verify_release_cli.py target/release/fileonaut${{ runner.os == 'Windows' && '.exe' || '' }}
 
       - name: Validate Explorer PowerShell syntax
         if: runner.os == 'Windows'
@@ -220,8 +220,9 @@ jobs:
       - name: Build Windows application and installer
         working-directory: desktop
         env:
-          FILEWORKS_UPDATE_PUBLIC_KEYS: ${{ vars.FILEWORKS_UPDATE_PUBLIC_KEYS }}
-          FILEWORKS_UPDATE_CHANNEL: beta
+          FILEWORKS_UPDATE_REPO: OmerY1121/fileworks-releases
+          FILEWORKS_UPDATE_PUBLIC_KEYS: ${{ vars.FILEWORKS_UPDATE_PUBLIC_KEYS || '533ea172f68b7409c6f5b31c2602b1e2ba8df9d6f9909da41f4d776c3fa30535' }}
+          FILEWORKS_UPDATE_CHANNEL: stable
         run: >
           npm exec --yes --package=@tauri-apps/cli@2.12.6 --
           tauri build
@@ -233,17 +234,17 @@ jobs:
         run: cargo build --locked --release --target x86_64-pc-windows-msvc --target-dir desktop/src-tauri/target
 
       - name: Verify Windows CLI version and scanner
-        run: python scripts/verify_release_cli.py desktop/src-tauri/target/x86_64-pc-windows-msvc/release/fileworks.exe
+        run: python scripts/verify_release_cli.py desktop/src-tauri/target/x86_64-pc-windows-msvc/release/fileonaut.exe
 
       - name: Collect distribution files
         shell: pwsh
         run: |
           $release = "desktop/src-tauri/target/x86_64-pc-windows-msvc/release"
 
-          $app = Join-Path $release "fileworks-desktop.exe"
+          $app = Join-Path $release "fileonaut-desktop.exe"
 
           if (-not (Test-Path $app)) {
-            $app = Join-Path $release "FileWorks.exe"
+            $app = Join-Path $release "Fileonaut.exe"
           }
 
           if (-not (Test-Path $app)) {
@@ -260,7 +261,7 @@ jobs:
 
           New-Item -ItemType Directory -Force dist | Out-Null
 
-          Copy-Item $app "dist/fileworks-desktop.exe"
+          Copy-Item $app "dist/fileonaut-desktop.exe"
 
           foreach ($installer in $installers) {
             Copy-Item $installer.FullName dist/
@@ -279,11 +280,32 @@ jobs:
       - name: Verify staged Windows distribution
         run: python scripts/verify_windows_artifacts.py dist
 
+      - name: Test installed Fileonaut on a disposable Windows runner
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 8
+        working-directory: desktop/gui-tests
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node windows-install.cjs
+        env:
+          FILEONAUT_CAPTURE: ${{ github.event.repository.private && '1' || '0' }}
+
+      - name: Save installed application screenshots for review
+        if: github.event_name == 'workflow_dispatch' && github.event.repository.private
+        uses: actions/upload-artifact@v6
+        with:
+          name: Fileonaut-Windows-screens
+          path: windows-screens/*.png
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
+
       - name: Stage unvalidated distribution (not for release)
         id: staging
         uses: actions/upload-artifact@v6
         with:
-          name: FileWorks-UNVALIDATED-${{ github.run_attempt }}
+          name: Fileonaut-UNVALIDATED-${{ github.run_attempt }}
           path: dist/
           if-no-files-found: error
           retention-days: 1
@@ -319,7 +341,7 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: FileWorks-Windows-x64
+          name: Fileonaut-Windows-x64
           path: dist/
           if-no-files-found: error
           retention-days: 30
@@ -329,12 +351,12 @@ jobs:
       - name: Prepare standalone executable from verified distribution
         run: |
           mkdir portable
-          cp dist/fileworks-desktop.exe portable/
+          cp dist/fileonaut-desktop.exe portable/
           cd portable
-          sha256sum fileworks-desktop.exe > SHA256SUMS.txt
+          sha256sum fileonaut-desktop.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v6
         with:
-          name: FileWorks-Portable-Windows-x64
+          name: Fileonaut-Portable-Windows-x64
           path: portable/
           if-no-files-found: error
           retention-days: 30

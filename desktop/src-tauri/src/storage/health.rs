@@ -2,7 +2,7 @@ pub(crate) mod advice;
 
 use super::work::Slot;
 use super::{duplicates::current_report, select_volume, session};
-use fileworks::core::storage::{
+use fileonaut::core::storage::{
     AdvancedDuplicateReport, AssessmentUnavailable, CapacityAssessment, DirectoryReport,
     DuplicateAssessment, StorageAdvice, assess_capacity_health, assess_duplicate_health,
     build_storage_advice, list_volumes, probe_volume,
@@ -154,7 +154,7 @@ pub async fn storage_duplicate_health(
 mod tests {
     use super::*;
     use crate::storage::{ScanCancellation, duplicates::run_duplicate_scan, run_directory_scan};
-    use fileworks::core::storage::{SpaceScope, VolumeSpace};
+    use fileonaut::core::storage::{SpaceScope, VolumeSpace};
     use std::fs;
     use std::path::Path;
 

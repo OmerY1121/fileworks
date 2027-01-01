@@ -12,9 +12,9 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             "failed"
         ]);
 
-        let excess = queue.filter(
-            job => terminal.has(job.state)
-        ).length - limit;
+        if(queue.length<=limit)return;
+        let excess=-limit;
+        for(const job of queue)if(terminal.has(job.state))excess++;
 
         for (let index = 0;
             index < queue.length && excess > 0;) {
@@ -37,12 +37,12 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         inspect: fwText("Inspect Archive"),
         verify: fwText("Verify Archive"),
         hash: fwText("Archive SHA-256"),
-        diff: fwText("Archive Diff"),
-        xray: fwText("Archive X-Ray"),
+        diff: fwText("Compare archives"),
+        xray: fwText("Archive risks"),
         manifest_create: fwText("Create Manifest"),
         manifest_verify: fwText("Verify Manifest"),
-        simulate: fwText("Extraction Simulator"),
-        advise: fwText("Compression Advisor")
+        simulate: fwText("Extraction preview"),
+        advise: fwText("Compression suggestions")
     };
 
     const writingOperations = new Set([
@@ -155,7 +155,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         const lines = [job.message];
 
         if (running && job.progress) {
-            const bytes = globalThis.FileWorksArchiveForms.bytes;
+            const bytes = globalThis.FileonautArchiveForms.bytes;
 
             if (Number.isFinite(percentage)) {
                 lines.push(fwText("{}% processed", (percentage.toFixed(1))));
@@ -198,8 +198,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             );
         }
 
-        if (window.fileworksTrashRunning
-            || window.fileworksRecoveryRunning) {
+        if (window.fileonautTrashRunning
+            || window.fileonautRecoveryRunning) {
             return Promise.reject(new Error(
                 fwText("Finish the current recovery or recycle operation first.")
             ));
@@ -465,7 +465,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         throw new Error(fwText("Unknown archive queue command."));
     }
 
-    globalThis.FileWorksArchiveQueue = Object.freeze({
+    globalThis.FileonautArchiveQueue = Object.freeze({
         enqueue,
         execute,
         cancel,

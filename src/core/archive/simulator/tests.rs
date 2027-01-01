@@ -16,7 +16,7 @@ fn fixture(format: ArchiveFormat) -> (tempfile::TempDir, PathBuf) {
         .path()
         .join(format!("source.txt.{}", format.extension()));
 
-    fs::write(&source, b"FileWorks").unwrap();
+    fs::write(&source, b"Fileonaut").unwrap();
 
     let limits = ArchiveLimits::default();
     let level = CompressionLevel::Store;

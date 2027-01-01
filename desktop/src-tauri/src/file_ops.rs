@@ -1,8 +1,8 @@
 mod resume;
-use fileworks::core::conflicts::{CopyConflictPolicy, CopyOperationPlan, plan_copy_operation};
-use fileworks::core::journal::Journal;
-use fileworks::core::overwrite::execute_overwrite;
-use fileworks::core::{batch, directory_move, moving, operations, tracked};
+use fileonaut::core::conflicts::{CopyConflictPolicy, CopyOperationPlan, plan_copy_operation};
+use fileonaut::core::journal::Journal;
+use fileonaut::core::overwrite::execute_overwrite;
+use fileonaut::core::{batch, directory_move, moving, operations, tracked};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -327,7 +327,7 @@ fn source_identity(path: &Path) -> io::Result<String> {
     }
 
     let identity = if metadata.is_file() {
-        fileworks::core::identity::file_identity(path)?
+        fileonaut::core::identity::file_identity(path)?
     } else if metadata.is_dir() {
         directory_move::directory_identity(path)?
     } else {

@@ -1,8 +1,8 @@
 {
-  "name": "fileworks-gui-tests",
+  "name": "fileonaut-gui-tests",
   "version": "1.0.0",
   "private": true,
-  "description": "FileWorks browser-based GUI regression tests",
+  "description": "Fileonaut browser-based GUI regression tests",
   "scripts": {
     "test": "playwright test",
     "test:list": "playwright test --list",

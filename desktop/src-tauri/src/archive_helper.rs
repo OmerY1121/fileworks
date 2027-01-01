@@ -45,8 +45,8 @@ pub async fn archive_helper(
         .into());
     }
     let prompt = crate::localize(
-        "Open in 7-Zip? FileWorks safeguards and history do not apply there.",
-        "7-Zip ile açılsın mı? FileWorks korumaları ve işlem geçmişi orada geçerli değildir.",
+        "Open in 7-Zip? Fileonaut safeguards and history do not apply there.",
+        "7-Zip ile açılsın mı? Fileonaut korumaları ve işlem geçmişi orada geçerli değildir.",
     );
     if !app
         .dialog()

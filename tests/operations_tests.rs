@@ -1,4 +1,4 @@
-use fileworks::core::operations::plan_copy;
+use fileonaut::core::operations::plan_copy;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -143,7 +143,7 @@ fn rejects_dangling_destination_link() {
 
 #[test]
 fn copies_and_verifies_file() {
-    use fileworks::core::operations::execute_copy;
+    use fileonaut::core::operations::execute_copy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -166,7 +166,7 @@ fn copies_and_verifies_file() {
 
 #[test]
 fn copies_empty_file() {
-    use fileworks::core::operations::execute_copy;
+    use fileonaut::core::operations::execute_copy;
 
     let fixture = Fixture::new();
     let source = fixture.write("empty.txt", b"");
@@ -182,7 +182,7 @@ fn copies_empty_file() {
 
 #[test]
 fn copies_large_file() {
-    use fileworks::core::operations::execute_copy;
+    use fileonaut::core::operations::execute_copy;
 
     let fixture = Fixture::new();
     let data = vec![42u8; 8 * 1024 * 1024 + 17];
@@ -200,7 +200,7 @@ fn copies_large_file() {
 
 #[test]
 fn rejects_source_size_change_after_planning() {
-    use fileworks::core::operations::execute_copy;
+    use fileonaut::core::operations::execute_copy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -218,7 +218,7 @@ fn rejects_source_size_change_after_planning() {
 
 #[test]
 fn preserves_destination_created_after_planning() {
-    use fileworks::core::operations::execute_copy;
+    use fileonaut::core::operations::execute_copy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -239,7 +239,7 @@ fn preserves_destination_created_after_planning() {
 
 #[test]
 fn handles_source_removed_after_planning() {
-    use fileworks::core::operations::execute_copy;
+    use fileonaut::core::operations::execute_copy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -257,7 +257,7 @@ fn handles_source_removed_after_planning() {
 
 #[test]
 fn handles_destination_parent_removed_after_planning() {
-    use fileworks::core::operations::execute_copy;
+    use fileonaut::core::operations::execute_copy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -278,14 +278,14 @@ fn handles_destination_parent_removed_after_planning() {
 
 #[test]
 fn conflict_policy_defaults_to_reject() {
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::operations::ConflictPolicy;
 
     assert_eq!(ConflictPolicy::default(), ConflictPolicy::Reject);
 }
 
 #[test]
 fn rejects_conflict_with_explicit_policy() {
-    use fileworks::core::operations::{ConflictPolicy, plan_copy_with_policy};
+    use fileonaut::core::operations::{ConflictPolicy, plan_copy_with_policy};
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -300,7 +300,7 @@ fn rejects_conflict_with_explicit_policy() {
 
 #[test]
 fn skips_existing_destination() {
-    use fileworks::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
+    use fileonaut::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -322,7 +322,7 @@ fn skips_existing_destination() {
 
 #[test]
 fn renames_conflicting_destination() {
-    use fileworks::core::operations::{
+    use fileonaut::core::operations::{
         ConflictPolicy, CopyDecision, execute_copy, plan_copy_with_policy,
     };
 
@@ -348,7 +348,7 @@ fn renames_conflicting_destination() {
 
 #[test]
 fn finds_next_available_number() {
-    use fileworks::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
+    use fileonaut::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
 
     let fixture = Fixture::new();
 
@@ -369,7 +369,7 @@ fn finds_next_available_number() {
 
 #[test]
 fn renames_file_without_extension() {
-    use fileworks::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
+    use fileonaut::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
 
     let fixture = Fixture::new();
 
@@ -387,7 +387,7 @@ fn renames_file_without_extension() {
 
 #[test]
 fn preserves_unicode_destination_name() {
-    use fileworks::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
+    use fileonaut::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
 
     let fixture = Fixture::new();
 
@@ -405,7 +405,7 @@ fn preserves_unicode_destination_name() {
 
 #[test]
 fn keeps_original_name_without_conflict() {
-    use fileworks::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
+    use fileonaut::core::operations::{ConflictPolicy, CopyDecision, plan_copy_with_policy};
 
     let fixture = Fixture::new();
 
@@ -431,7 +431,7 @@ fn keeps_original_name_without_conflict() {
 
 #[test]
 fn skip_policy_does_not_hide_missing_source() {
-    use fileworks::core::operations::{ConflictPolicy, plan_copy_with_policy};
+    use fileonaut::core::operations::{ConflictPolicy, plan_copy_with_policy};
 
     let fixture = Fixture::new();
     let destination = fixture.write("copy.txt", b"xyz");
@@ -449,7 +449,7 @@ fn skip_policy_does_not_hide_missing_source() {
 
 #[test]
 fn renamed_destination_is_not_overwritten_if_created_later() {
-    use fileworks::core::operations::{
+    use fileonaut::core::operations::{
         ConflictPolicy, CopyDecision, execute_copy, plan_copy_with_policy,
     };
 
@@ -476,8 +476,8 @@ fn renamed_destination_is_not_overwritten_if_created_later() {
 
 #[test]
 fn move_planning_is_read_only() {
-    use fileworks::core::moving::{MoveDecision, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -496,8 +496,8 @@ fn move_planning_is_read_only() {
 
 #[test]
 fn moves_file_without_changing_content() {
-    use fileworks::core::moving::{MoveDecision, execute_move, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, execute_move, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -518,8 +518,8 @@ fn moves_file_without_changing_content() {
 
 #[test]
 fn moves_file_between_directories() {
-    use fileworks::core::moving::{MoveDecision, execute_move, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, execute_move, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -543,8 +543,8 @@ fn moves_file_between_directories() {
 
 #[test]
 fn move_preserves_existing_destination() {
-    use fileworks::core::moving::plan_move;
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::plan_move;
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -559,8 +559,8 @@ fn move_preserves_existing_destination() {
 
 #[test]
 fn move_supports_skip_policy() {
-    use fileworks::core::moving::{MoveDecision, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -576,8 +576,8 @@ fn move_supports_skip_policy() {
 
 #[test]
 fn move_supports_rename_policy() {
-    use fileworks::core::moving::{MoveDecision, execute_move, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, execute_move, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -600,8 +600,8 @@ fn move_supports_rename_policy() {
 
 #[test]
 fn move_rejects_destination_created_after_planning() {
-    use fileworks::core::moving::{MoveDecision, execute_move, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, execute_move, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -622,8 +622,8 @@ fn move_rejects_destination_created_after_planning() {
 
 #[test]
 fn move_rejects_changed_source_size() {
-    use fileworks::core::moving::{MoveDecision, execute_move, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, execute_move, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -644,8 +644,8 @@ fn move_rejects_changed_source_size() {
 
 #[test]
 fn move_supports_unicode_names() {
-    use fileworks::core::moving::{MoveDecision, execute_move, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, execute_move, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("Ölçüm.txt", b"abc");
@@ -665,8 +665,8 @@ fn move_supports_unicode_names() {
 
 #[test]
 fn move_preserves_modified_timestamp() {
-    use fileworks::core::moving::{MoveDecision, execute_move, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, execute_move, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -690,8 +690,8 @@ fn move_preserves_modified_timestamp() {
 
 #[test]
 fn staged_move_preserves_original_file() {
-    use fileworks::core::moving::{MoveDecision, plan_move, stage_cross_volume_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, plan_move, stage_cross_volume_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -718,8 +718,8 @@ fn staged_move_preserves_original_file() {
 
 #[test]
 fn staged_move_supports_empty_files() {
-    use fileworks::core::moving::{MoveDecision, plan_move, stage_cross_volume_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, plan_move, stage_cross_volume_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("empty.txt", b"");
@@ -740,8 +740,8 @@ fn staged_move_supports_empty_files() {
 
 #[test]
 fn staged_move_preserves_conflicting_destination() {
-    use fileworks::core::moving::{MoveDecision, plan_move, stage_cross_volume_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, plan_move, stage_cross_volume_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -763,8 +763,8 @@ fn staged_move_preserves_conflicting_destination() {
 
 #[test]
 fn staged_move_rejects_changed_source_size() {
-    use fileworks::core::moving::{MoveDecision, plan_move, stage_cross_volume_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, plan_move, stage_cross_volume_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -786,10 +786,10 @@ fn staged_move_rejects_changed_source_size() {
 
 #[test]
 fn move_fallback_prefers_native_move() {
-    use fileworks::core::moving::{
+    use fileonaut::core::moving::{
         MoveDecision, MoveOutcome, execute_move_with_fallback, plan_move,
     };
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -810,8 +810,8 @@ fn move_fallback_prefers_native_move() {
 
 #[test]
 fn move_fallback_does_not_ignore_conflicts() {
-    use fileworks::core::moving::{MoveDecision, execute_move_with_fallback, plan_move};
-    use fileworks::core::operations::ConflictPolicy;
+    use fileonaut::core::moving::{MoveDecision, execute_move_with_fallback, plan_move};
+    use fileonaut::core::operations::ConflictPolicy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");
@@ -834,7 +834,7 @@ fn move_fallback_does_not_ignore_conflicts() {
 
 #[test]
 fn batch_planning_is_read_only() {
-    use fileworks::core::batch::plan_batch_copy;
+    use fileonaut::core::batch::plan_batch_copy;
 
     let fixture = Fixture::new();
 
@@ -853,7 +853,7 @@ fn batch_planning_is_read_only() {
 
 #[test]
 fn copies_multiple_files() {
-    use fileworks::core::batch::{execute_batch, plan_batch_copy};
+    use fileonaut::core::batch::{execute_batch, plan_batch_copy};
 
     let fixture = Fixture::new();
 
@@ -881,7 +881,7 @@ fn copies_multiple_files() {
 
 #[test]
 fn copies_nested_directory_tree() {
-    use fileworks::core::batch::{execute_batch, plan_directory_copy};
+    use fileonaut::core::batch::{execute_batch, plan_directory_copy};
 
     let fixture = Fixture::new();
 
@@ -918,7 +918,7 @@ fn copies_nested_directory_tree() {
 
 #[test]
 fn preserves_empty_directories() {
-    use fileworks::core::batch::{execute_batch, plan_directory_copy};
+    use fileonaut::core::batch::{execute_batch, plan_directory_copy};
 
     let fixture = Fixture::new();
 
@@ -940,7 +940,7 @@ fn preserves_empty_directories() {
 
 #[test]
 fn rejects_directory_copy_into_itself() {
-    use fileworks::core::batch::plan_directory_copy;
+    use fileonaut::core::batch::plan_directory_copy;
 
     let fixture = Fixture::new();
 
@@ -958,7 +958,7 @@ fn rejects_directory_copy_into_itself() {
 
 #[test]
 fn rejects_existing_directory_destination() {
-    use fileworks::core::batch::plan_directory_copy;
+    use fileonaut::core::batch::plan_directory_copy;
 
     let fixture = Fixture::new();
 
@@ -975,7 +975,7 @@ fn rejects_existing_directory_destination() {
 
 #[test]
 fn rejects_empty_batch() {
-    use fileworks::core::batch::plan_batch_copy;
+    use fileonaut::core::batch::plan_batch_copy;
 
     let fixture = Fixture::new();
 
@@ -986,7 +986,7 @@ fn rejects_empty_batch() {
 
 #[test]
 fn rejects_duplicate_batch_destinations() {
-    use fileworks::core::batch::plan_batch_copy;
+    use fileonaut::core::batch::plan_batch_copy;
 
     let fixture = Fixture::new();
 
@@ -1004,7 +1004,7 @@ fn rejects_duplicate_batch_destinations() {
 
 #[test]
 fn reports_partial_batch_without_data_loss() {
-    use fileworks::core::batch::{execute_batch, plan_batch_copy};
+    use fileonaut::core::batch::{execute_batch, plan_batch_copy};
 
     let fixture = Fixture::new();
 
@@ -1043,7 +1043,7 @@ fn reports_partial_batch_without_data_loss() {
 #[cfg(unix)]
 #[test]
 fn rejects_symbolic_links_in_directory_tree() {
-    use fileworks::core::batch::plan_directory_copy;
+    use fileonaut::core::batch::plan_directory_copy;
     use std::os::unix::fs::symlink;
 
     let fixture = Fixture::new();
@@ -1064,7 +1064,7 @@ fn rejects_symbolic_links_in_directory_tree() {
 
 #[test]
 fn reports_copy_progress_in_order() {
-    use fileworks::core::operations::{CopyPhase, execute_copy_with_progress};
+    use fileonaut::core::operations::{CopyPhase, execute_copy_with_progress};
     use std::sync::atomic::AtomicBool;
 
     let fixture = Fixture::new();
@@ -1108,7 +1108,7 @@ fn reports_copy_progress_in_order() {
 
 #[test]
 fn reports_valid_progress_for_empty_file() {
-    use fileworks::core::operations::{CopyPhase, execute_copy_with_progress};
+    use fileonaut::core::operations::{CopyPhase, execute_copy_with_progress};
     use std::sync::atomic::AtomicBool;
 
     let fixture = Fixture::new();
@@ -1130,7 +1130,7 @@ fn reports_valid_progress_for_empty_file() {
 
 #[test]
 fn cancels_before_copy_begins() {
-    use fileworks::core::operations::{CopyCancelled, execute_copy_with_progress};
+    use fileonaut::core::operations::{CopyCancelled, execute_copy_with_progress};
     use std::sync::atomic::AtomicBool;
 
     let fixture = Fixture::new();
@@ -1153,7 +1153,7 @@ fn cancels_before_copy_begins() {
 
 #[test]
 fn cancellation_removes_partial_copy() {
-    use fileworks::core::operations::{CopyPhase, execute_copy_with_progress};
+    use fileonaut::core::operations::{CopyPhase, execute_copy_with_progress};
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let fixture = Fixture::new();
@@ -1180,7 +1180,7 @@ fn cancellation_removes_partial_copy() {
 
 #[test]
 fn cancels_before_verification() {
-    use fileworks::core::operations::{CopyPhase, execute_copy_with_progress};
+    use fileonaut::core::operations::{CopyPhase, execute_copy_with_progress};
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let fixture = Fixture::new();
@@ -1206,7 +1206,7 @@ fn cancels_before_verification() {
 
 #[test]
 fn cancels_before_destination_publication() {
-    use fileworks::core::operations::{CopyPhase, execute_copy_with_progress};
+    use fileonaut::core::operations::{CopyPhase, execute_copy_with_progress};
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let fixture = Fixture::new();
@@ -1232,7 +1232,7 @@ fn cancels_before_destination_publication() {
 
 #[test]
 fn completed_copy_is_not_deleted_by_late_cancellation() {
-    use fileworks::core::operations::{CopyPhase, execute_copy_with_progress};
+    use fileonaut::core::operations::{CopyPhase, execute_copy_with_progress};
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let fixture = Fixture::new();
@@ -1257,7 +1257,7 @@ fn completed_copy_is_not_deleted_by_late_cancellation() {
 
 #[test]
 fn reports_aggregate_batch_progress() {
-    use fileworks::core::batch::{BatchPhase, execute_batch_with_progress, plan_batch_copy};
+    use fileonaut::core::batch::{BatchPhase, execute_batch_with_progress, plan_batch_copy};
     use std::sync::atomic::AtomicBool;
 
     let fixture = Fixture::new();
@@ -1302,7 +1302,7 @@ fn reports_aggregate_batch_progress() {
 
 #[test]
 fn cancels_batch_before_first_file() {
-    use fileworks::core::batch::{execute_batch_with_progress, plan_batch_copy};
+    use fileonaut::core::batch::{execute_batch_with_progress, plan_batch_copy};
     use std::sync::atomic::AtomicBool;
 
     let fixture = Fixture::new();
@@ -1328,8 +1328,8 @@ fn cancels_batch_before_first_file() {
 
 #[test]
 fn cancels_batch_between_files() {
-    use fileworks::core::batch::{BatchPhase, execute_batch_with_progress, plan_batch_copy};
-    use fileworks::core::operations::CopyPhase;
+    use fileonaut::core::batch::{BatchPhase, execute_batch_with_progress, plan_batch_copy};
+    use fileonaut::core::operations::CopyPhase;
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let fixture = Fixture::new();
@@ -1364,8 +1364,8 @@ fn cancels_batch_between_files() {
 
 #[test]
 fn cancels_during_batch_file_copy() {
-    use fileworks::core::batch::{BatchPhase, execute_batch_with_progress, plan_batch_copy};
-    use fileworks::core::operations::CopyPhase;
+    use fileonaut::core::batch::{BatchPhase, execute_batch_with_progress, plan_batch_copy};
+    use fileonaut::core::operations::CopyPhase;
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let fixture = Fixture::new();
@@ -1395,7 +1395,7 @@ fn cancels_during_batch_file_copy() {
 
 #[test]
 fn cancels_before_directory_creation() {
-    use fileworks::core::batch::{execute_batch_with_progress, plan_directory_copy};
+    use fileonaut::core::batch::{execute_batch_with_progress, plan_directory_copy};
     use std::sync::atomic::AtomicBool;
 
     let fixture = Fixture::new();
@@ -1419,7 +1419,7 @@ fn cancels_before_directory_creation() {
 
 #[test]
 fn reports_completion_for_empty_directory_tree() {
-    use fileworks::core::batch::{BatchPhase, execute_batch_with_progress, plan_directory_copy};
+    use fileonaut::core::batch::{BatchPhase, execute_batch_with_progress, plan_directory_copy};
     use std::sync::atomic::AtomicBool;
 
     let fixture = Fixture::new();
@@ -1450,7 +1450,7 @@ fn reports_completion_for_empty_directory_tree() {
 
 #[test]
 fn rejects_same_size_replacement_after_copy_planning() {
-    use fileworks::core::operations::execute_copy;
+    use fileonaut::core::operations::execute_copy;
 
     let fixture = Fixture::new();
     let source = fixture.write("source.txt", b"abc");

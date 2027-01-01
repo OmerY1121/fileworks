@@ -1,4 +1,4 @@
-name: FileWorks CI
+name: Fileonaut CI
 
 on:
   workflow_dispatch:
@@ -63,10 +63,10 @@ jobs:
       - name: Verify CLI version
         shell: pwsh
         run: |
-          $binary = if ($IsWindows) { "target/release/fileworks.exe" } else { "target/release/fileworks" }
+          $binary = if ($IsWindows) { "target/release/fileonaut.exe" } else { "target/release/fileonaut" }
           $actual = & "./$binary" --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $expected = "FileWorks " + (Get-Content VERSION -Raw).Trim()
+          $expected = "Fileonaut " + (Get-Content VERSION -Raw).Trim()
           if (($actual -join "`n") -cne $expected) {
             throw "CLI version mismatch: expected $expected, got $actual"
           }
@@ -75,6 +75,6 @@ jobs:
       - name: Verify CLI scanner
         shell: pwsh
         run: |
-          $binary = if ($IsWindows) { "target/release/fileworks.exe" } else { "target/release/fileworks" }
+          $binary = if ($IsWindows) { "target/release/fileonaut.exe" } else { "target/release/fileonaut" }
           & "./$binary" scan src --ext rs --list
           exit $LASTEXITCODE

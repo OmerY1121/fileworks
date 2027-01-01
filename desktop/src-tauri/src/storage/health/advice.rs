@@ -1,6 +1,6 @@
 use super::{DuplicateInputs, HEALTH_GATE, advice_json, error_text, probe_capacity};
 use crate::storage::validate_job_id;
-use fileworks::core::storage::{
+use fileonaut::core::storage::{
     AssessmentUnavailable, CapacityAssessment, DuplicateAssessment, RecommendationKind,
     StorageAdvice, build_storage_advice,
 };
@@ -170,7 +170,7 @@ pub async fn storage_health_export(request: AdviceRequest) -> Result<String, Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fileworks::core::storage::{
+    use fileonaut::core::storage::{
         ScoreLevel, SpaceScope, StorageScore, VolumeSpace, assess_capacity_health,
     };
     use std::path::PathBuf;

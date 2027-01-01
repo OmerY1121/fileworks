@@ -176,7 +176,7 @@
 
                 if (id === "recovery-target") {
                     return !byId("recovery-target-area").hidden &&
-                        !window.fileworksRecoveryRunning;
+                        !window.fileonautRecoveryRunning;
                 }
 
                 return true;

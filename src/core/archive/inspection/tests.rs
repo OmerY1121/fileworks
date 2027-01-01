@@ -35,7 +35,7 @@ fn reports_zip_metadata() {
 
     make_zip(
         &archive,
-        &[("document.txt", b"FileWorks"), ("nested/data.txt", b"123")],
+        &[("document.txt", b"Fileonaut"), ("nested/data.txt", b"123")],
     );
 
     let report = inspect_zip(&archive, ArchiveLimits::default()).unwrap();
@@ -56,7 +56,7 @@ fn verifies_zip_without_creating_files() {
     let fixture = tempfile::tempdir().unwrap();
     let archive = fixture.path().join("test.zip");
 
-    make_zip(&archive, &[("nested/file.txt", b"FileWorks")]);
+    make_zip(&archive, &[("nested/file.txt", b"Fileonaut")]);
 
     let before = fs::read(&archive).unwrap();
 

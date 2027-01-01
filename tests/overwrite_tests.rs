@@ -1,5 +1,5 @@
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
-use fileworks::core::overwrite::{
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::overwrite::{
     OverwriteOutcome, OverwritePlan, execute_overwrite, plan_overwrite,
 };
 use std::fs;
@@ -177,7 +177,7 @@ fn refuses_overwrite_without_journal() {
 
 #[test]
 fn pause_after_backup_restores_original_without_clobbering_competitors() {
-    use fileworks::core::{identity::file_identity, overwrite::publish_overwrite};
+    use fileonaut::core::{identity::file_identity, overwrite::publish_overwrite};
     for competing in [false, true] {
         let f = Fixture::new();
         let plan = plan_overwrite(&f.source, &f.destination, &f.backup).unwrap();

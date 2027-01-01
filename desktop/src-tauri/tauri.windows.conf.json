@@ -5,8 +5,9 @@
       "nsis"
     ],
     "category": "Utility",
+    "publisher": "OmerY1121",
     "shortDescription": "Local-first file management",
-    "longDescription": "FileWorks is a local-first file management and automation suite.",
+    "longDescription": "Fileonaut is a local-first file management and automation suite.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -16,8 +17,10 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
+        "template": "windows/installer.nsi",
         "installerHooks": "windows/delivery-hooks.nsh",
         "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
         "displayLanguageSelector": true,
         "languages": [
           "English",

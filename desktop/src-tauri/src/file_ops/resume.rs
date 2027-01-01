@@ -1,7 +1,7 @@
 // Restart only on a fresh user request. State is private, staged bytes stay on the target volume.
 use super::*;
 use crate::{progress::Control, workspace_actions::checked};
-use fileworks::core::{
+use fileonaut::core::{
     directory_move::directory_identity,
     hashing::{HashAlgorithm, hash_reader},
     identity::{FileIdentity, file_identity, fingerprint_file, identity_from_handle},
@@ -166,7 +166,7 @@ pub(super) fn transfer(
             return Err(invalid("Invalid overwrite paths"));
         }
         crate::protected_data::protect(root, path)?;
-        Some(fileworks::core::overwrite::plan_overwrite(src, dst, path)?)
+        Some(fileonaut::core::overwrite::plan_overwrite(src, dst, path)?)
     } else {
         None
     };
@@ -278,6 +278,7 @@ pub(super) fn transfer(
             save(&record, &session)?;
             id
         };
+        let mut first_sample = true;
         file(
             root,
             &source,
@@ -286,6 +287,12 @@ pub(super) fn transfer(
             &id,
             control,
             |n| {
+                if first_sample {
+                    first_sample = false;
+                    if let Ok(mut pace) = control.pace.lock() {
+                        pace.resume_at(offset + u128::from(n));
+                    }
+                }
                 control.copy_progress(
                     CopyProgress {
                         phase: CopyPhase::Copying,
@@ -330,7 +337,7 @@ pub(super) fn transfer(
     interrupted(control)?;
     let journal = Journal::open(root.join("journal"))?;
     if let Some(plan) = replacement {
-        use fileworks::core::overwrite::{OverwriteOutcome, publish_overwrite};
+        use fileonaut::core::overwrite::{OverwriteOutcome, publish_overwrite};
         let report = publish_overwrite(&journal, &plan, &session.stage, &session.id, || {
             interrupted(control)
         })?;

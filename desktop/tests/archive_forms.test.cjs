@@ -12,7 +12,7 @@ function setup(invoke, includeAdvanced = false) {
     const panels = new Map();
 
     const context = vm.createContext({
-        FileWorksArchiveStudio: {
+        FileonautArchiveStudio: {
             registerPanel: (id, renderer) => {
                 panels.set(id, renderer);
             }
@@ -41,7 +41,7 @@ function setup(invoke, includeAdvanced = false) {
     return {
         panels,
         context,
-        ui: context.FileWorksArchiveForms
+        ui: context.FileonautArchiveForms
     };
 }
 

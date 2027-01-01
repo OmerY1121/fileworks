@@ -28,7 +28,7 @@ class SummaryReporter {
             : "";
 
         console.log("\n================================");
-        console.log("FileWorks GUI Test Summary");
+        console.log("Fileonaut GUI Test Summary");
         console.log("================================");
         console.log(`Total:   ${tests.length}`);
         console.log(`${blue}Passed:  ${counts.expected}${reset}`);

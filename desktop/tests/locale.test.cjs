@@ -9,7 +9,7 @@ const ui = path.join(__dirname, "../ui");
 const read = file => fs.readFileSync(path.join(ui, file), "utf8");
 const context = {};
 vm.runInNewContext(read("tr.js"), context);
-const tr = context.fileWorksTurkish;
+const tr = context.fileonautTurkish;
 
 test("Turkish messages preserve every interpolation slot and cover literal keys", () => {
     for (const [key, value] of Object.entries(tr)) {
@@ -31,5 +31,5 @@ test("both Windows setup languages are selectable and Explorer verbs use the sel
     const hooks = read("../src-tauri/" + nsis.installerHooks);
     assert.match(hooks,/LANG_TURKISH/);
     assert.match(hooks,/LANG_ENGLISH/);
-    assert.equal(hooks.match(/\$\(FileWorksReview\)/g).length,2);
+    assert.equal(hooks.match(/\$\(FileonautReview\)/g).length,2);
 });

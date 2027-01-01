@@ -96,7 +96,7 @@ fn fetch(url: &str, output: impl Write, limit: u64, progress: impl FnMut(u64)) -
             "--max-time",
             if limit > 4 * 1024 * 1024 { "600" } else { "45" },
             "--user-agent",
-            "FileWorks-Updater",
+            "Fileonaut-Updater",
             "--url",
             url,
         ])
@@ -165,7 +165,7 @@ fn select(
                 || !r
                     .assets
                     .iter()
-                    .any(|a| a.name == "FileWorks-update.json" && a.size <= MAX_MANIFEST)
+                    .any(|a| a.name == "Fileonaut-update.json" && a.size <= MAX_MANIFEST)
             {
                 return None;
             }
@@ -195,7 +195,7 @@ pub fn check(channel: &str) -> io::Result<Option<Candidate>> {
         return Ok(None);
     };
     let base = format!("https://github.com/{repo}/releases/download/v{version}");
-    let document = metadata(&format!("{base}/FileWorks-update.json"), MAX_MANIFEST)?;
+    let document = metadata(&format!("{base}/Fileonaut-update.json"), MAX_MANIFEST)?;
     let verified = VerifiedUpdate::parse(
         &document,
         &keys,
@@ -207,7 +207,7 @@ pub fn check(channel: &str) -> io::Result<Option<Candidate>> {
         || !release
             .assets
             .iter()
-            .any(|a| a.name == "FileWorks-setup.exe" && a.size == verified.manifest().bytes)
+            .any(|a| a.name == "Fileonaut-setup.exe" && a.size == verified.manifest().bytes)
     {
         return Err(invalid("Release and signed manifest disagree"));
     }
@@ -219,7 +219,7 @@ pub fn check(channel: &str) -> io::Result<Option<Candidate>> {
             .chars()
             .take(4000)
             .collect(),
-        url: format!("{base}/FileWorks-setup.exe"),
+        url: format!("{base}/Fileonaut-setup.exe"),
     }))
 }
 
@@ -234,7 +234,7 @@ impl Candidate {
         }
         temp.rewind()?;
         self.verified.verify_stream(&mut temp)?;
-        let file = directory.join("FileWorks-update.exe");
+        let file = directory.join("Fileonaut-update.exe");
         temp.persist_noclobber(&file).map_err(|e| e.error)?;
         Ok(file)
     }
@@ -250,7 +250,7 @@ mod tests {
             draft: false,
             body: None,
             assets: vec![Asset {
-                name: "FileWorks-update.json".into(),
+                name: "Fileonaut-update.json".into(),
                 size: 200,
             }],
         }
@@ -284,6 +284,14 @@ mod tests {
                 .is_some()
         );
         assert!(select(vec![], "other", "1.0.0").is_err());
+    }
+    #[test]
+    fn direct_upgrade_from_last_public_beta_to_first_stable() {
+        let releases = || vec![release("v1.0.0", false), release("v0.10.4", true)];
+        let (version, _) = select(releases(), "stable", "0.10.4").unwrap().unwrap();
+        assert_eq!(version.to_string(), "1.0.0");
+        assert!(select(releases(), "beta", "0.10.4").unwrap().is_none());
+        assert!(select(releases(), "stable", "1.0.0").unwrap().is_none());
     }
     #[test]
     fn no_arbitrary_url_or_tag() {

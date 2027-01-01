@@ -196,6 +196,22 @@ mod tests {
     }
 
     #[test]
+    fn first_stable_manifest_requires_stable_channel_and_older_client() {
+        let stable = UpdateManifest {
+            version: "1.0.0".into(),
+            channel: "stable".into(),
+            ..manifest()
+        };
+        let (document, key) = sign(&stable, 1);
+        let parse = |current, channel| {
+            VerifiedUpdate::parse(&document, &[&key], current, channel, "windows-x86_64-nsis")
+        };
+        assert!(parse("0.10.4", "stable").is_ok());
+        assert!(parse("0.10.4", "beta").is_err());
+        assert!(parse("1.0.0", "stable").is_err());
+    }
+
+    #[test]
     fn rejects_downgrades_wrong_channels_and_targets() {
         let (document, key) = sign(&manifest(), 1);
         for (current, channel, target) in [

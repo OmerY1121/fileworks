@@ -1,4 +1,4 @@
-use fileworks::core::storage::{
+use fileonaut::core::storage::{
     PhotoSearchLimits, PhotoSearchStop, ScanCancellation, ScanLimits, SimilarPhotoReport,
     find_similar_photos,
 };

@@ -1,7 +1,7 @@
 use super::error_text;
 use crate::storage::validate_directory;
-use fileworks::core::journal::{Journal, JournalEntry, OperationKind, OperationOutcome};
-use fileworks::core::storage::{CLEANUP_MESSAGE, restore_cleanup_move};
+use fileonaut::core::journal::{Journal, JournalEntry, OperationKind, OperationOutcome};
+use fileonaut::core::storage::{CLEANUP_MESSAGE, restore_cleanup_move};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -23,31 +23,31 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         },
         {
             id: "xray",
-            title: fwText("Archive X-Ray"),
+            title: fwText("Archive risks"),
             description: fwText("Analyze potential archive risks."),
             symbol: "recovery"
         },
         {
             id: "diff",
-            title: fwText("Archive Diff"),
+            title: fwText("Compare archives"),
             description: fwText("Compare archives and file contents."),
             symbol: "files"
         },
         {
             id: "verified",
-            title: fwText("Verified Archive"),
+            title: fwText("Archive checksums"),
             description: fwText("Create and verify SHA-256 manifests."),
             symbol: "hash"
         },
         {
             id: "simulate",
-            title: fwText("Extraction Simulator"),
+            title: fwText("Extraction preview"),
             description: fwText("Preview extraction without writing files."),
             symbol: "flow"
         },
         {
             id: "advise",
-            title: fwText("Compression Advisor"),
+            title: fwText("Compression suggestions"),
             description: fwText("Find suitable compression settings."),
             symbol: "storage"
         }
@@ -290,7 +290,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         return mountedController;
     }
 
-    globalThis.FileWorksArchiveStudio = Object.freeze({
+    globalThis.FileonautArchiveStudio = Object.freeze({
         mount,
         registerPanel,
         controller: () => mountedController,
@@ -309,6 +309,6 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     const root = document.getElementById("archive-studio-view");
 
     if (root) {
-        globalThis.FileWorksArchiveStudio.mount(root);
+        globalThis.FileonautArchiveStudio.mount(root);
     }
 })();

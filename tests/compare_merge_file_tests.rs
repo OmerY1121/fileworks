@@ -1,9 +1,9 @@
-use fileworks::core::compare_merge::{
+use fileonaut::core::compare_merge::{
     CompareContext, CompareError, CompareLimits, CompareMode, CompareOptions, CompareOutcome,
     DifferenceRange, compare_binary_files, compare_files,
 };
-use fileworks::core::hashing::BUFFER_SIZE;
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::hashing::BUFFER_SIZE;
+use fileonaut::core::storage::ScanCancellation;
 use std::fs;
 use std::path::PathBuf;
 

@@ -1,7 +1,7 @@
 # Compare Studio adapter (development)
 
-Read-only CLI: `fileworks compare-studio <file|binary|folder|rename|text|json|csv|image> <LEFT> <RIGHT>`.
-Exit 0 means successful comparison, even with differences; 1 means processing error; 2 means invalid usage. Existing `fileworks compare` is unchanged.
+Read-only CLI: `fileonaut compare-studio <file|binary|folder|rename|text|json|csv|image> <LEFT> <RIGHT>`.
+Exit 0 means successful comparison, even with differences; 1 means processing error; 2 means invalid usage. Existing `fileonaut compare` is unchanged.
 
 Desktop commands (Tauri):
 

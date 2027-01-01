@@ -1,20 +1,20 @@
 use super::{StudioGoal, report_json, with_json_fields};
 
-use fileworks::core::archive::ArchiveLimits;
+use fileonaut::core::archive::ArchiveLimits;
 
-use fileworks::core::archive::advisor::{CompressionGoal, advise_compression};
+use fileonaut::core::archive::advisor::{CompressionGoal, advise_compression};
 
-use fileworks::core::archive::diff::{
+use fileonaut::core::archive::diff::{
     DiffKind, EntrySummary, compare_archives, compare_archives_deep,
 };
 
-use fileworks::core::archive::manifest::{create_manifest, default_manifest_path};
+use fileonaut::core::archive::manifest::{create_manifest, default_manifest_path};
 
-use fileworks::core::archive::simulator::simulate_extraction;
+use fileonaut::core::archive::simulator::simulate_extraction;
 
-use fileworks::core::archive::verification::{VerificationKind, verify_manifest};
+use fileonaut::core::archive::verification::{VerificationKind, verify_manifest};
 
-use fileworks::core::archive::xray::analyze_archive;
+use fileonaut::core::archive::xray::analyze_archive;
 
 use serde_json::{Value, json};
 

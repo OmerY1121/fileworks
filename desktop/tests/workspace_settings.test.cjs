@@ -2,7 +2,7 @@
 const test = require("node:test"), assert = require("node:assert/strict");
 require("../ui/workspace_settings.js");
 require("../ui/storage_disk.js");
-const settings = globalThis.FileWorksWorkspaceSettings;
+const settings = globalThis.FileonautWorkspaceSettings;
 function store() { const map = new Map(); return { getItem: k => map.get(k) ?? null, setItem: (k,v) => map.set(k,v) }; }
 test("default policy preserves legacy full scan IPC", () => {
     assert.deepEqual(settings.read(store()), settings.defaults());
@@ -14,18 +14,20 @@ test("local preferences persist and reset without backend changes", () => {
     settings.save(db,settings.defaults()); assert.equal(settings.scanPreferences(db),null);
 });
 test("invalid directory names and resource limits are rejected", () => {
-    for(const name of ["..",".","a/b","a\\b","C:","x\0y"," x","a\t","é".repeat(128)]) assert.throws(()=>settings.validate({includeHidden:true,excludedDirectoryNames:[name]}));
+    for(const name of ["..",".","a/b","a\\b","C:","cache*","tmp?","x\0y"," x","a\t","é".repeat(128)]) assert.throws(()=>settings.validate({includeHidden:true,excludedDirectoryNames:[name]}));
     assert.throws(()=>settings.validate({includeHidden:true,excludedDirectoryNames:Array(65).fill("a")}));
     assert.throws(()=>settings.parseNames("x".repeat(16385)));
     assert.deepEqual(settings.parseNames(" cache\r\n\n node_modules "),["cache","node_modules"]);
 });
 test("corrupt preferences are not silently replaced by a wider scan", () => {
+    const legacy = {includeHidden:false,excludedDirectoryNames:["private","cache*"]};
+    assert.throws(()=>settings.scanPreferences({getItem:()=>JSON.stringify(legacy)}), /Remove/);
     assert.throws(()=>settings.scanPreferences({getItem:()=>"{"}));
     assert.throws(()=>settings.scanPreferences({getItem(){throw Error("unavailable");}}));
 });
 test("scan sends a snapshot of nondefault preferences and reports filtering", async () => {
     const policy={includeHidden:false,excludedDirectoryNames:["cache"]};
-    const session=globalThis.FileWorksStorageDisk.createSession(async(cmd,args)=>{
+    const session=globalThis.FileonautStorageDisk.createSession(async(cmd,args)=>{
         assert.equal(cmd,"storage_scan_directory"); assert.deepEqual(args.preferences,policy);
         return {jobId:args.jobId,complete:false,completion:"Finished",filteredEntries:2};
     },()=>"id",()=>policy);
@@ -33,7 +35,7 @@ test("scan sends a snapshot of nondefault preferences and reports filtering", as
     assert.match(session.snapshot().message,/2 entries filtered/);
 });
 test("unavailable policy prevents IPC and retains existing state", async () => {
-    const session=globalThis.FileWorksStorageDisk.createSession(()=>assert.fail("unexpected IPC"),()=>"id",()=>{throw Error("bad policy");});
+    const session=globalThis.FileonautStorageDisk.createSession(()=>assert.fail("unexpected IPC"),()=>"id",()=>{throw Error("bad policy");});
     assert.equal(await session.scan("/data"),false); assert.equal(session.snapshot().phase,"idle");
     assert.match(session.snapshot().message,/Review Settings/);
 });

@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.0.0
+
+FileWorks is now Fileonaut. Version 1.0.0 combines the changes from the 0.10.5 and 0.11.0 development branches. Users can upgrade directly from 0.10.4 once the stable release is available.
+
+### Access and updates
+
+- The GitHub edition is free. A one-time purchase on Microsoft Store supports development. The US list price is $1.99. Local pricing may vary. Both editions include all file tools without a subscription. Microsoft Store manages updates for its edition. The Store edition has separate settings and history.
+
+- All desktop and command-line tools work offline without an account, activation or time limit. The upgrade removes device checks, plan selection and renewal reminders. Local settings, history and recovery records stay in the Windows profile.
+- New installations of the standalone Windows edition check GitHub for signed updates at startup. Existing installations keep the saved channel and startup preference. The toolbar shows available updates. Downloading and installing each require confirmation.
+
+### Files and navigation
+
+- Both themes have curved folder tabs, shaded icons and a dual-pane switch. The Windows app, shortcuts, installer and uninstaller share the gold folder icon.
+- Tabs can be pinned or dragged between panes. Fileonaut can reopen saved folders at startup and skips disconnected drives when switching away from a closed tab.
+- Dock icons grow as the pointer approaches. Keyboard focus also magnifies icons. Settings control magnification, animation speed and reduced motion. Dropping files on an action opens a review before anything changes.
+- Drive meters turn amber at 80% and red at 90%. The copy preview estimates remaining space for one or more files and can include folder sizes on request.
+- Alt+Enter opens properties. Fileonaut can list the processes Windows reports as using a file without closing them.
+
+### Transfers and automation
+
+- The basket collects files from different folders for a single copy, move or archive job. Conflicting files can be reviewed side by side and compared on demand.
+- Transfers show current and average speed, progress and time remaining. Copy speed is unlimited by default. The queue offers an optional cap and retains the last 50 local measurements without file paths.
+- Automation has presets for copies, ZIP archives, checksums and folder monitoring. A watched file keeps its original name and an existing destination remains untouched. Custom rules still support conditions and timers.
+- The help button opens the topic for the active tool. Turkish and English labels now match across tools, settings and dialogs.
+
+### Large folders and previews
+
+- Search results continue past the first 500 matches. Batch review supports more than 4,096 jobs. Explorer archive tools accept up to 250,000 entries.
+- Large folders render only the visible range of rows. Filtering reuses sorted lists and normalized names. Windows folder notifications reduce repeated scans, with periodic checks for missed changes.
+- The thumbnail cache holds up to 128 entries within 4 MiB. Large JPEG, PNG and WebP previews scale within a memory budget. Short transfers share directory refreshes, and hidden graphs skip redraws.
+
+### Fixes
+
+- Late file checks no longer overwrite a newer cut or copy command or a changed basket. Changing the destination or copy options invalidates the old preview and requires fresh confirmation.
+- Sorting and automatic refresh preserve valid selections. Filtering updates the file count. Failed navigation restores the folder address, and recent tools appear in the order used.
+- Folder analysis opens with the selected folder. Exclusion fields reject unsupported wildcards.
+- Stalled transfers clear stale speed readings. Sampling stops when the job finishes.
+
 ## 0.10.4
 
 Development. Windows validation and licensing safeguards.
@@ -60,7 +99,7 @@ Development. Add offline license verification, activation and plan checks for de
 - Add English and Turkish desktop navigation, tools, feedback, accessibility labels, FileFlow approvals and installation language selection. Settings → Language takes effect throughout the workspace on next launch.
 - Prepare manual signed Windows beta distribution and the first 30 days of Early Supporter pricing in the sandbox. Public distribution and live sales remain closed.
 - Add Paddle Sandbox checkout, signed billing notifications, encrypted mail retries and upgrade/refund handling.
-- Add opt-in signed GitHub updates, channel selection, release notes, progress and retry.
+- Add opt-in signed GitHub updates, channel selection, release notes, progress and retry. See [downloads and verification](docs/release.md).
 
 - Add paid licence refresh, email recovery, transfer limits, refund and abuse controls, and detached executable signatures.
 - Add plan and activation settings, Turkish and English evaluation agreements and separate privacy notices.

@@ -1,8 +1,8 @@
-use fileworks::core::compare_merge::{
+use fileonaut::core::compare_merge::{
     CompareContext, CompareError, CompareLimits, CompareMode, CompareOptions, ImageCompareOptions,
     ImageComparison, compare_images,
 };
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::storage::ScanCancellation;
 use image::{ImageBuffer, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 use std::fs;
 use std::path::Path;

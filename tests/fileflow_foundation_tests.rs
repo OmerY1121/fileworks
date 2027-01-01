@@ -1,4 +1,4 @@
-use fileworks::modules::fileflow::{
+use fileonaut::modules::fileflow::{
     Action, Condition, FORMAT_VERSION, FileActionPlan, MAX_ACTIONS, MAX_CONDITIONS,
     MAX_DOCUMENT_BYTES, Trigger, Workflow, WorkflowError,
 };

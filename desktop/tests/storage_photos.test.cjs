@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 require("../ui/storage_disk.js");require("../ui/storage_photos.js");
-const {createSession,validateSummary,validatePage,validateComparison,previewBytes}=globalThis.FileWorksStoragePhotos;
+const {createSession,validateSummary,validatePage,validateComparison,previewBytes}=globalThis.FileonautStoragePhotos;
 const report=(id="photo1",complete=true)=>({jobId:id,complete,scanComplete:complete,photoLimitReached:false,scanCompletion:"Finished",searchStop:"Finished",photoCount:2,matchCount:1,exactDuplicatesGuaranteed:false,automaticDeletionAllowed:false});
 const photo=(i)=>({photoIndex:i,path:`/data/${i}.png`,displayPath:`/data/${i}.png`,width:2,height:1,logicalBytes:"9007199254740993",format:"Png"});
 const match={matchIndex:0,firstPhotoIndex:0,secondPhotoIndex:1,distance:0,hashSimilarityPercent:100};

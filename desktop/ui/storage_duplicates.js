@@ -2,7 +2,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 (() => {
     "use strict";
     const PAGE_SIZE = 50, MAX_PATHS = 4096;
-    const disk = globalThis.FileWorksStorageDisk;
+    const disk = globalThis.FileonautStorageDisk;
     const index = n => Number.isSafeInteger(n) && n >= 0;
     const bytes = n => typeof n === "string" && /^\d{1,39}$/.test(n);
     const positive = n => index(n) && n > 0;
@@ -108,7 +108,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         return Object.freeze({snapshot:()=>state,selection,scan,cancel,clear,page,toggle,clearSelection(){if(state.phase!=="ready")return false;selected.clear();publish({...state});return true;},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}});
     }
     const session = createSession((cmd,args)=>window.__TAURI__.core.invoke(cmd,args),disk.session);
-    globalThis.FileWorksStorageDuplicates=Object.freeze({createSession,validateSummary,validatePage,session,PAGE_SIZE,MAX_PATHS});
+    globalThis.FileonautStorageDuplicates=Object.freeze({createSession,validateSummary,validatePage,session,PAGE_SIZE,MAX_PATHS});
     if(typeof document === "undefined") return;
     function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
     function button(text,fn){const node=el("button","",text);node.type="button";node.addEventListener("click",fn);return node;}
@@ -118,7 +118,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         const section=el("section","fw-disk-block");
         const actions=el("div","fw-disk-actions");
         const start=button(fwText("Find exact duplicates"),()=>session.scan()), cancel=button(fwText("Cancel duplicate scan"),()=>session.cancel()), clear=button(fwText("Clear duplicate report"),()=>session.clear());
-        actions.append(button(fwText("Show folder sizes"),()=>globalThis.FileWorksStorageStudio.controller().open("disk")),start,cancel,clear);
+        actions.append(button(fwText("Show folder sizes"),()=>globalThis.FileonautStorageStudio.controller().open("disk")),start,cancel,clear);
         const status=el("p","fw-disk-status");status.setAttribute("role","status");
         const summary=el("div","fw-disk-list"), selection=el("p","fw-disk-note");selection.setAttribute("role","status");
         const reset=button(fwText("Clear selection"),()=>session.clearSelection());
@@ -126,7 +126,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         const title=el("h4"), navigation=el("div","fw-disk-actions"), pageStatus=el("p","fw-disk-status"), list=el("div","fw-disk-list");pageStatus.setAttribute("role","status");
         const back=button(fwText("Back to groups"),()=>load("group",0)), copies=button(fwText("Back to copies"),()=>load("copy",0,group)), previous=button(fwText("Previous duplicate page"),()=>load(kind,offset-PAGE_SIZE,group,copy)), next=button(fwText("Next duplicate page"),()=>load(kind,offset+PAGE_SIZE,group,copy)), refresh=button(fwText("Refresh duplicate page"),()=>load(kind,offset,group,copy));
         navigation.append(back,copies,previous,next,refresh);browser.append(title,navigation,pageStatus,list);
-        section.append(el("h3","",fwText("Exact duplicate files")),actions,status,summary,selection,reset,el("p","fw-disk-note",fwText("Selections are advisory only. All paths belonging to a selected independent copy are included. At least one independent copy must remain; Guardian must verify it again before cleanup. Logical redundancy is not guaranteed physical savings. No files are moved or deleted here.")),browser);body.append(section);
+        section.append(el("h3","",fwText("Exact duplicate files")),actions,status,summary,selection,reset,el("p","fw-disk-note",fwText("Selecting a copy includes all paths to it. Fileonaut checks again before cleanup that at least one separate copy will remain. Actual space freed may vary. Nothing is moved or deleted here.")),browser);body.append(section);
         function paint(){
             if(disposed)return;const s=session.snapshot(), chosen=session.selection();
             start.disabled=!s.directoryJobId||["scanning","cancelling","clearing"].includes(s.phase);cancel.disabled=s.phase!=="scanning";clear.disabled=s.phase!=="ready";
@@ -162,5 +162,5 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         function sync(s){if(s.report!==activeReport){token++;loading=false;activeReport=s.report;kind="group";offset=0;group=null;copy=null;rows=[];pageMessage="";if(s.phase==="ready"&&activeReport){void load("group",0);return;}}paint();}
         const unsubscribe=session.subscribe(sync);sync(session.snapshot());return()=>{disposed=true;token++;unsubscribe();};
     }
-    globalThis.FileWorksStorageStudio.registerPanel("duplicates",render);
+    globalThis.FileonautStorageStudio.registerPanel("duplicates",render);
 })();

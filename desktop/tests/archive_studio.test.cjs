@@ -63,6 +63,15 @@ class MockElement {
 
 function setup(autoMount = false) {
     const root = new MockElement("section");
+    const symbols = new Set();
+    const palette = {
+        insertAdjacentHTML(position, markup) {
+            assert.equal(position, "beforeend");
+            const id = markup.match(/<symbol id="([^"]+)"/)?.[1];
+            assert.ok(id && !symbols.has(id));
+            symbols.add(id);
+        }
+    };
 
     root.hidden = true;
 
@@ -71,6 +80,7 @@ function setup(autoMount = false) {
 
         document: {
             createElement: tag => new MockElement(tag),
+            querySelector: selector => selector === ".icon-palette defs" ? palette : null,
 
             getElementById: id => {
                 return autoMount && id === "archive-studio-view"
@@ -81,11 +91,13 @@ function setup(autoMount = false) {
     });
 
     vm.runInContext(fs.readFileSync(path.join(ui, "icons.js"), "utf8"), context);
+    assert.ok(symbols.has("fw-icon-archive"));
+    assert.ok(symbols.has("fw-icon-brand"));
     vm.runInContext(source, context);
 
     return {
         root,
-        studio: context.FileWorksArchiveStudio
+        studio: context.FileonautArchiveStudio
     };
 }
 

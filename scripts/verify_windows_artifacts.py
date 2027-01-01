@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 
 MANIFEST = 'SHA256SUMS.txt'
-APP = 'fileworks-desktop.exe'
+APP = 'fileonaut-desktop.exe'
 EXPLORER = 'explorer-integration.ps1'
 
 

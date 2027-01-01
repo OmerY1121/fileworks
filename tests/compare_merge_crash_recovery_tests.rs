@@ -1,6 +1,6 @@
-use fileworks::core::compare_merge::*;
-use fileworks::core::identity::FileFingerprint;
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::compare_merge::*;
+use fileonaut::core::identity::FileFingerprint;
+use fileonaut::core::storage::ScanCancellation;
 use std::{fs, path::PathBuf};
 fn context() -> CompareContext {
     CompareContext::new(CompareOptions::default(), ScanCancellation::new())

@@ -1,5 +1,5 @@
-use fileworks::core::compare_merge::{CompareRequest, MAX_REQUEST_BYTES, run_comparison};
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::compare_merge::{CompareRequest, MAX_REQUEST_BYTES, run_comparison};
+use fileonaut::core::storage::ScanCancellation;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
@@ -118,7 +118,7 @@ fn cancellation_and_invalid_paths() {
     assert!(run(json!({"kind":"file","left":"relative","right":"relative"})).is_err());
 }
 fn cli(args: &[&str], cwd: &Path) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_fileworks"))
+    Command::new(env!("CARGO_BIN_EXE_fileonaut"))
         .current_dir(cwd)
         .arg("compare-studio")
         .args(args)

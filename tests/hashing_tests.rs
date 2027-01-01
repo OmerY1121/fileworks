@@ -1,4 +1,4 @@
-use fileworks::core::hashing::{BUFFER_SIZE, HashAlgorithm, hash_reader};
+use fileonaut::core::hashing::{BUFFER_SIZE, HashAlgorithm, hash_reader};
 use sha2::{Digest, Sha256};
 use std::io::{self, Read};
 

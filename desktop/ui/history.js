@@ -174,7 +174,7 @@ function renderHistory(offset = 0) {
                 : [historyDisplayPath(entry.source)]),
             entry.destination ? `→ ${historyDisplayPath(entry.destination)}` : "",
             entry.backup ? fwText("Backup: {}", historyDisplayPath(entry.backup)) : "",
-            new Date(entry.started_at * 1000).toLocaleString(globalThis.fileWorksLocale),
+            new Date(entry.started_at * 1000).toLocaleString(globalThis.fileonautLocale),
             entry.id,
             fwText.status(entry.message || "")
         ]) {
@@ -226,7 +226,7 @@ byId("recovery-form").addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!explorerInvoke || recoveryRunning ||
-        window.fileworksTrashRunning) return;
+        window.fileonautTrashRunning) return;
 
     const action = byId("recovery-action").value;
     const result = byId("recovery-result");
@@ -251,7 +251,7 @@ byId("recovery-form").addEventListener("submit", async event => {
     }
 
     recoveryRunning = true;
-    window.fileworksRecoveryRunning = true;
+    window.fileonautRecoveryRunning = true;
     updateOperationButtons();
     updateRecoveryForm();
 
@@ -294,7 +294,7 @@ byId("recovery-form").addEventListener("submit", async event => {
         controls.forEach(control => control.disabled = false);
 
         recoveryRunning = false;
-        window.fileworksRecoveryRunning = false;
+        window.fileonautRecoveryRunning = false;
         updateOperationButtons();
         byId("recovery-confirm").checked = false;
 

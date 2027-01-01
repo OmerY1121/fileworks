@@ -2,24 +2,24 @@ mod history;
 
 mod advanced;
 
-use fileworks::core::archive::{ArchiveFormat, ArchiveLimits};
+use fileonaut::core::archive::{ArchiveFormat, ArchiveLimits};
 
-use fileworks::core::archive::content::hash_archive;
-use fileworks::core::archive::detection::detect_archive;
+use fileonaut::core::archive::content::hash_archive;
+use fileonaut::core::archive::detection::detect_archive;
 
-use fileworks::core::archive::gzip_io::{create_gzip, extract_gzip, inspect_gzip, verify_gzip};
+use fileonaut::core::archive::gzip_io::{create_gzip, extract_gzip, inspect_gzip, verify_gzip};
 
-use fileworks::core::archive::inspection::ArchiveReport;
+use fileonaut::core::archive::inspection::ArchiveReport;
 
-use fileworks::core::archive::progress::{OperationControl, ProgressSnapshot};
+use fileonaut::core::archive::progress::{OperationControl, ProgressSnapshot};
 
-use fileworks::core::archive::tar_extract::{extract_tar, inspect_tar, verify_tar};
+use fileonaut::core::archive::tar_extract::{extract_tar, inspect_tar, verify_tar};
 
-use fileworks::core::archive::tar_io::create_tar;
+use fileonaut::core::archive::tar_io::create_tar;
 
-use fileworks::core::archive::zip_extract::{extract_zip, inspect_zip, verify_zip};
+use fileonaut::core::archive::zip_extract::{extract_zip, inspect_zip, verify_zip};
 
-use fileworks::core::archive::zip_io::{CompressionLevel, create_zip};
+use fileonaut::core::archive::zip_io::{CompressionLevel, create_zip};
 
 use serde::Deserialize;
 use serde_json::{Value, json};

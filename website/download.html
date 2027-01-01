@@ -1,44 +1,29 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; connect-src 'none'">
-  <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Development and public beta availability for FileWorks.">
-  <title>Download | FileWorks</title>
-  <link rel="icon" href="assets/icon.png" type="image/png">
-  <link rel="stylesheet" href="assets/site.css">
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Download · Fileonaut 1.0.0</title>
+<meta name="description" content="Open two folders side by side, check the destination before copying and rename photos in batches. Free on GitHub. A one-time Microsoft Store purchase supports development.">
+<link rel="alternate" hreflang="tr" href="tr/download.html">
+<link rel="icon" href="assets/icon.png" type="image/png">
+<link rel="stylesheet" href="assets/site.css">
 </head>
-<body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="shell header">
-    <a class="brand" href="index.html"><img src="assets/icon.png" width="32" height="32" alt="">FileWorks</a>
-    <nav aria-label="Main navigation"><a href="index.html">Home</a><a href="features.html">Features</a><a href="download.html" aria-current="page">Download</a><a href="changelog.html">Changelog</a><a href="docs.html">Documentation</a></nav>
-  </header>
-  <main id="main" class="shell" tabindex="-1">
-    <section class="intro"><p class="eyebrow">RELEASE CHANNEL</p><h1>Download FileWorks.</h1><p class="lead">Verified release assets will appear here once publication is approved.</p></section>
-    <section class="release-note" id="pre-download" aria-labelledby="pre-download-title">
-      <h2 id="pre-download-title">Review before downloading</h2>
-      <p>The free beta is for evaluating FileWorks. Read the software terms and the privacy information for the website and desktop app.</p>
-      <ul>
-        <li><a href="beta-terms.html">Beta terms and software licence (English and Turkish)</a></li>
-        <li><a href="privacy.html">Privacy notice (English)</a> · <a href="privacy.html#kvkk" lang="tr">KVKK aydınlatma metni (Türkçe)</a></li>
-      </ul>
-      <p lang="tr">İndirmeden önce beta kullanım koşullarını ve KVKK aydınlatma metnini inceleyin.</p>
-      <form id="beta-download-form" method="get" aria-describedby="availability">
-        <p><label><input id="accept-beta-terms" type="checkbox" required> I have read and accept the FileWorks 0.9.0 free beta terms and software licence. <span lang="tr">FileWorks 0.9.0 ücretsiz beta kullanım koşullarını ve yazılım lisansını okudum ve kabul ediyorum.</span></label></p>
-        <button class="button" id="beta-download" type="submit" disabled>Download Windows x64 installer</button>
-      </form>
-      <p id="availability"><strong>Public beta not available.</strong> No installer or checksum is offered while the beta is being prepared.</p>
-    </section>
-    <section class="release" id="release-status">
-      <div><h2>FileWorks 0.9.0</h2><p>Windows x64 · Free beta planned</p></div>
-      <div><strong>Development preview</strong><p>The legal drafts are available for review. Final terms and verified release assets will appear here after approval.</p></div>
-    </section>
-    <section><h2>Before installation</h2><div class="cards"><article><h3>Platform</h3><p>Windows x64 is the intended desktop target. Final supported Windows versions and system requirements will be confirmed by runtime validation.</p></article><article><h3>Integrity</h3><p>Use the verified release checksum. A SHA-256 checksum verifies integrity, not publisher identity. Signing status will be stated at publication.</p></article><article><h3>Beta precautions</h3><p>Keep independent backups and test file operations on disposable files first. Review the known limitations.</p></article></div></section>
-    <p><a href="changelog.html">View development changes →</a></p>
-  </main>
-  <footer class="shell footer"><span>FileWorks · Local-first file tools for Windows</span><span>Development preview · <a href="download.html">Release status</a></span> <span><a href="beta-terms.html">Beta terms</a> · <a href="privacy.html">Privacy</a></span></footer>
-</body>
-</html>
+<body class="inner">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar"><a class="brand" href="index.html"><img src="assets/icon.png" width="44" height="44" alt="">Fileonaut</a><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="features.html">Features</a><a href="docs.html">Guide</a><a href="changelog.html">What’s new</a><a href="download.html" aria-current="page">Download</a></nav><a class="lang" href="tr/download.html" lang="tr" hreflang="tr">Türkçe</a></div></header>
+<main id="main" tabindex="-1"><div class="wrap narrow"><div class="intro"><span class="over">FILEONAUT &nbsp; / &nbsp; 1.0.0</span><h1>Fileonaut for Windows</h1><p>Free on GitHub  ·  One-time purchase on Microsoft Store  ·  Works offline</p></div><section class="article"><h2>Before you install</h2><p>Install under the same Windows account. Back up important files. Setup may require internet access to install WebView2.</p></section><section class="article"><h2>Verify your installer</h2><p>Open PowerShell in your downloads folder.<code>Get-FileHash .\Fileonaut-setup.exe -Algorithm SHA256</code>Compare the hash with SHA256SUMS.txt. Check the signature in Properties → Digital Signatures. Stop if it is invalid or the hash differs.</p></section></div><section id="pre-download" class="download"><div class="wrap box">
+<div><span class="over">WINDOWS 10 / 11 &nbsp; · &nbsp; x64</span><h2>Fileonaut 1.0.0</h2>
+<p>Free GitHub edition · English and Turkish</p>
+<p><a href="terms.html">Terms of use</a> · <a href="privacy.html">Privacy notice</a> · <a href="privacy.html#kvkk" lang="tr">KVKK</a></p>
+<p><a href="docs.html#upgrade">Upgrading from 0.10.4?</a></p></div>
+<div class="setup"><p><a href="https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip">Download the 1.0.0 source code</a></p><p>After Microsoft Store approval, a one-time purchase will support development. US price $1.99. Local prices may vary.</p><strong>Fileonaut-setup.exe</strong>
+<p id="availability">Version 1.0.0 is pending release. Downloads open after the Windows publisher signature and checksum are verified.</p>
+<form id="release-download-form" method="get" aria-describedby="availability">
+<label><input id="accept-terms" type="checkbox" required> I have read and accept the 1.0.0 terms of use.</label>
+<button class="btn" id="release-download" type="submit" disabled>Download for Windows ↓</button></form>
+<div class="checks" id="verification">SHA256SUMS.txt &nbsp; · &nbsp; Fileonaut-update.json</div>
+</div></div></section></main>
+<footer><div class="wrap bar"><a class="brand" href="index.html"><img src="assets/icon.png" width="44" height="44" alt="">Fileonaut</a><div class="links"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="docs.html">Guide</a><a href="download.html">Download</a></div><span>Windows x64 · 1.0.0</span></div></footer>
+</body></html>

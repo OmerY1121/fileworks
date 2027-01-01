@@ -15,24 +15,18 @@ fn app_version(locale: Option<String>) -> &'static str {
     if let Some(language) = locale {
         TURKISH.store(language == "tr", std::sync::atomic::Ordering::Relaxed);
     }
-    fileworks::CORE_VERSION
-}
-
-#[tauri::command]
-fn license_status() -> &'static str {
-    fileworks::license::status()
+    fileonaut::CORE_VERSION
 }
 
 fn main() {
-    if fileworks::license::integrity::check().is_err() {
-        eprintln!("FileWorks integrity check failed. Reinstall from a verified release.");
+    if fileonaut::integrity::check().is_err() {
+        eprintln!("Fileonaut integrity check failed. Reinstall from a verified release.");
         std::process::exit(1);
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            license_status,
-            membership::license_portal,
+            terms::terms_record,
             delivery_guard::delivery_prepare,
             delivery_guard::delivery_publish,
             delivery_guard::delivery_cancel,
@@ -48,6 +42,7 @@ fn main() {
             fileflow::fileflow_save_definition,
             fileflow::fileflow_load_definition,
             fileflow::fileflow_validate_definition,
+            fileflow::fileflow_pick,
             fileflow::fileflow_preview,
             fileflow::fileflow_cancel_preview,
             fileflow::fileflow_queue_copy,
@@ -77,9 +72,12 @@ fn main() {
             compare_studio::session::compare_studio_restore_preserving_replacement,
             explorer::home_directory,
             explorer::list_directory,
+            folder_watch::folder_changed,
             file_ops::capture_source_identity,
             file_ops::execute_file_operation,
             progress::get_operation_progress,
+            workspace_tools::fw_copy_limit,
+            workspace_tools::fw_last_copy,
             progress::cancel_file_operation,
             history::list_operation_history,
             history::run_history_action,
@@ -89,6 +87,7 @@ fn main() {
             startup::startup_location,
             archive_helper::archive_helper,
             workspace_actions::workspace_action,
+            file_users::fw_file_users,
             workspace_actions::preview_bytes,
             native_archive::native_archive,
             native_archive::archive_estimate,
@@ -148,13 +147,14 @@ fn main() {
             storage::passport::storage_guardian_assess,
         ])
         .run(tauri::generate_context!())
-        .expect("FileWorks desktop failed to start");
+        .expect("Fileonaut desktop failed to start");
 }
 
 mod archive_studio;
 mod delivery_guard;
 mod explorer;
-mod membership;
+mod folder_watch;
+mod terms;
 
 mod file_ops;
 
@@ -168,10 +168,12 @@ mod history;
 mod recycle;
 
 mod archive_helper;
+mod file_users;
 mod native_archive;
 mod signed_update;
 mod startup;
 mod workspace_actions;
+mod workspace_tools;
 
 mod process_lock;
 

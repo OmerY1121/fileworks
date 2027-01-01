@@ -23,7 +23,7 @@ SCRIPT_ORDER = [
     "archive_advanced.js",
     "app.js",
     "legal.js",
-    "membership.js",
+    "help.js",
     "storage_studio.js",
     "workspace_settings.js",
     "storage_disk.js",
@@ -43,6 +43,8 @@ SCRIPT_ORDER = [
     "history.js",
     "recycle.js",
     "path_pickers.js",
+    "workspace_tools.js",
+    "transfers.js",
     "workspace_actions.js",
 ]
 
@@ -182,6 +184,17 @@ class FrontendTests(unittest.TestCase):
             path.name: path.read_text(encoding="utf-8")
             for path in UI.glob("*.js")
         }
+
+    def test_offline_access_and_tool_labels(self):
+        ui = UI
+        old_labels = r"\b(?:FileFlow|Delivery ?Guard|Recovery Vault|Last Copy Guardian|File Passport|(?:Compare|Archive|Storage) Studio)\b|Kurtarma Kasası"
+        for page in [ui / "index.html", *ui.glob("*.js")]:
+            source = page.read_text(encoding="utf-8")
+            self.assertNotRegex(source, r"license_portal|license_status|plan-link|beta-notice|beta-countdown|requires? Pro")
+            self.assertNotRegex(source, old_labels)
+        for name in ("app.js", "help.js", "legal.js", "index.html", "tr.js"):
+            self.assertNotRegex((ui / name).read_text(encoding="utf-8"),
+                                r"Compare plans|Paketleri karşılaştır|Activation code|Lisans kodu|Cloudflare")
 
     def test_current_frontend(self):
         errors = validate(self.html, self.scripts)

@@ -29,7 +29,7 @@ pub async fn signed_update_check(
         return Err("Signed updates are unavailable in this build".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let found = fileworks::core::update::github::check(&channel).map_err(|e| e.to_string())?;
+        let found = fileonaut::core::update::github::check(&channel).map_err(|e| e.to_string())?;
         Ok(found.map_or(Value::Null, |candidate| {
             serde_json::json!({
                 "manifest":candidate.verified.manifest(), "notes":candidate.notes
@@ -75,7 +75,7 @@ pub async fn signed_update_install(
 
 mod updater {
     use super::Value;
-    use fileworks::core::update::VerifiedUpdate;
+    use fileonaut::core::update::VerifiedUpdate;
     use serde_json::json;
     use std::fs::{self, OpenOptions};
     #[cfg(windows)]
@@ -106,16 +106,16 @@ mod updater {
         let manifest = pick(
             app,
             crate::localize(
-                "Select a signed FileWorks update manifest",
-                "İmzalı FileWorks güncelleme bildirimini seçin",
+                "Select a signed Fileonaut update manifest",
+                "İmzalı Fileonaut güncelleme bildirimini seçin",
             ),
             "json",
         )?;
         let source = pick(
             app,
             crate::localize(
-                "Select the matching FileWorks installer",
-                "Eşleşen FileWorks yükleyicisini seçin",
+                "Select the matching Fileonaut installer",
+                "Eşleşen Fileonaut yükleyicisini seçin",
             ),
             "exe",
         )?;
@@ -128,11 +128,11 @@ mod updater {
             .map(str::trim)
             .filter(|key| !key.is_empty())
             .collect();
-        let channel = option_env!("FILEWORKS_UPDATE_CHANNEL").unwrap_or("beta");
+        let channel = option_env!("FILEWORKS_UPDATE_CHANNEL").unwrap_or("stable");
         let verified = VerifiedUpdate::read(
             &manifest,
             &keys,
-            fileworks::VERSION,
+            fileonaut::VERSION,
             channel,
             "windows-x86_64-nsis",
         )
@@ -144,7 +144,7 @@ mod updater {
             .tempdir_in(&cache)
             .map_err(message)?;
         let file = verified
-            .stage(&source, &staging.path().join("FileWorks-update.exe"))
+            .stage(&source, &staging.path().join("Fileonaut-update.exe"))
             .map_err(message)?;
         remember(verified, file, staging)
     }
@@ -160,7 +160,7 @@ mod updater {
             .try_lock()
             .map_err(|_| "An update request is already active")?;
         PENDING.lock().map_err(message)?.1 = None;
-        let candidate = fileworks::core::update::github::check(channel)
+        let candidate = fileonaut::core::update::github::check(channel)
             .map_err(message)?
             .ok_or("Release is no longer available")?;
         let manifest = candidate.verified.manifest();
@@ -195,7 +195,7 @@ mod updater {
         let id = pending
             .0
             .checked_add(1)
-            .ok_or("Restart FileWorks to review another update")?;
+            .ok_or("Restart Fileonaut to review another update")?;
         *pending = (
             id,
             Some(Update {

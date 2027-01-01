@@ -26,8 +26,8 @@ function setup(invoke) {
         operationQueue: queue,
 
         window: {
-            fileworksTrashRunning: false,
-            fileworksRecoveryRunning: false
+            fileonautTrashRunning: false,
+            fileonautRecoveryRunning: false
         },
 
         explorerInvoke: invoke || (async (_, args) => ({
@@ -39,7 +39,7 @@ function setup(invoke) {
 
         byId: () => empty,
 
-        FileWorksArchiveForms: {
+        FileonautArchiveForms: {
             bytes: value => `${value ?? "—"} B`
         },
 
@@ -56,7 +56,7 @@ function setup(invoke) {
         },
 
         updateJob(job) {
-            context.FileWorksArchiveQueue.update(job);
+            context.FileonautArchiveQueue.update(job);
         },
 
         async runQueue() {
@@ -84,7 +84,7 @@ function setup(invoke) {
     vm.runInContext(source, context);
 
     return {
-        api: context.FileWorksArchiveQueue,
+        api: context.FileonautArchiveQueue,
         context,
         queue,
         timers,
@@ -252,8 +252,8 @@ test("blocks archive jobs during recovery and recycle operations", async () => {
     const h = setup();
 
     for (const flag of [
-        "fileworksTrashRunning",
-        "fileworksRecoveryRunning"
+        "fileonautTrashRunning",
+        "fileonautRecoveryRunning"
     ]) {
         h.context.window[flag] = true;
 
@@ -365,7 +365,7 @@ test("registers archive jobs in the existing operation dispatcher", () => {
     for (const method of ["execute", "update", "cancel"]) {
         assert.ok(
             ops.includes(
-                `FileWorksArchiveQueue.${method}(job)`
+                `FileonautArchiveQueue.${method}(job)`
             )
         );
     }
@@ -433,7 +433,7 @@ function setupStudioQueue(invoke) {
 
     let nextJob = 0;
 
-    h.context.FileWorksArchiveStudio = {
+    h.context.FileonautArchiveStudio = {
         registerPanel() {}
     };
 
@@ -451,7 +451,7 @@ function setupStudioQueue(invoke) {
 
     return {
         ...h,
-        forms: h.context.FileWorksArchiveForms
+        forms: h.context.FileonautArchiveForms
     };
 }
 

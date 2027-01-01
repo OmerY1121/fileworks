@@ -2,7 +2,7 @@ pub mod tools;
 mod volumes;
 // Native, bounded archive reader. Never use archive names as absolute paths.
 use crate::workspace_actions::checked;
-use fileworks::core::{
+use fileonaut::core::{
     archive::{ArchiveBudget, ArchiveLimits, validate_entry_path},
     directory_move,
     journal::Journal,
@@ -27,8 +27,14 @@ fn space(folder: &Path, bytes: u64) -> io::Result<()> {
     }
     Ok(())
 }
+fn explorer_limits() -> ArchiveLimits {
+    ArchiveLimits {
+        max_entries: fileonaut::core::archive::MAX_INDEX_ENTRIES,
+        ..ArchiveLimits::default()
+    }
+}
 fn budget() -> ArchiveBudget {
-    ArchiveBudget::new(ArchiveLimits::default())
+    ArchiveBudget::new(explorer_limits())
 }
 fn ext(p: &Path) -> String {
     p.extension()
@@ -104,7 +110,7 @@ fn unpack_selected(
     match ext(src).as_str() {
         "zip" => {
             let mut zip = zip::ZipArchive::new(file)?;
-            if zip.len() > ArchiveLimits::default().max_entries as usize {
+            if zip.len() > explorer_limits().max_entries as usize {
                 return Err("Too many entries".into());
             }
             for i in 0..zip.len() {
@@ -142,7 +148,7 @@ fn unpack_selected(
             })?;
         }
         "rar" => {
-            let limits = ArchiveLimits::default();
+            let limits = explorer_limits();
             let options = rars::ArchiveReadOptions::with_password(password.as_bytes())
                 .with_max_header_count(limits.max_entries)
                 .with_max_header_bytes(64 * 1024 * 1024)
@@ -246,7 +252,7 @@ fn stream_source(
     if !checked(root, path)?.is_file() {
         return Err("Source changed".into());
     }
-    let id = fileworks::core::identity::file_identity(path)?;
+    let id = fileonaut::core::identity::file_identity(path)?;
     let file = fs::File::open(path)?;
     let before = file.metadata()?;
     if before.len() != size {
@@ -258,7 +264,7 @@ fn stream_source(
     if reader.limit() != 1
         || after.len() != size
         || before.modified()? != after.modified()?
-        || fileworks::core::identity::file_identity(path)? != id
+        || fileonaut::core::identity::file_identity(path)? != id
     {
         return Err("Source changed".into());
     }
@@ -269,6 +275,7 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, fast: bool)
     let mut entries = Vec::new();
     let mut budget = budget();
     let mut names = std::collections::HashSet::new();
+    let mut name_bytes = 0usize;
     let mut pending = Vec::new();
     for path in paths {
         pending.push((path.clone(), String::new()));
@@ -284,13 +291,19 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, fast: bool)
                 .and_then(|n| n.to_str())
                 .ok_or("Invalid name")?;
         validate_entry_path(&name, meta.is_dir())?;
+        name_bytes = name_bytes.saturating_add(name.len() + usize::from(meta.is_dir()));
+        // Larger indexes must also fit the directory reader’s name budget.
+        if budget.entries() >= ArchiveLimits::default().max_entries && name_bytes > 16 * 1024 * 1024
+        {
+            return Err("Archive directory too large".into());
+        }
         if !names.insert(name.to_lowercase()) {
             return Err("Duplicate file name".into());
         }
         budget.reserve_entry(if meta.is_dir() { 0 } else { meta.len() })?;
         if meta.is_dir() {
             for child in fs::read_dir(&path)? {
-                if pending.len() + entries.len() >= ArchiveLimits::default().max_entries as usize {
+                if pending.len() + entries.len() >= explorer_limits().max_entries as usize {
                     return Err("Too many entries".into());
                 }
                 pending.push((child?.path(), format!("{name}/")));
@@ -361,6 +374,22 @@ fn pack(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, fast: bool)
 }
 
 #[cfg(test)]
+#[test]
+fn large_index_obeys_explicit_and_default_limits() {
+    let mut extended = budget();
+    let mut standard = ArchiveBudget::new(ArchiveLimits::default());
+    for i in 0..explorer_limits().max_entries {
+        if i < 100_000 {
+            standard.reserve_entry(1).unwrap();
+        }
+        extended.reserve_entry(1).unwrap();
+    }
+    assert!(standard.reserve_entry(1).is_err());
+    assert!(extended.reserve_entry(1).is_err());
+    assert_eq!(extended.entries(), 250_000);
+}
+
+#[cfg(test)]
 fn run(root: &Path, paths: &[PathBuf], dest: &Path, password: &str, create: bool) -> Result<()> {
     run_profile(root, paths, dest, password, create, false, false)
 }
@@ -374,7 +403,7 @@ fn run_profile(
     here: bool,
 ) -> Result<()> {
     if paths.is_empty()
-        || paths.len() > ArchiveLimits::default().max_entries as usize
+        || paths.len() > explorer_limits().max_entries as usize
         || password.len() > 1024
     {
         return Err("Invalid selection".into());
@@ -398,7 +427,7 @@ fn run_profile(
     if paths.len() != 1 || !checked(root, src)?.is_file() {
         return Err("Invalid archive".into());
     }
-    let identity = fileworks::core::identity::file_identity(src)?;
+    let identity = fileonaut::core::identity::file_identity(src)?;
     let tmp = tempfile::tempdir_in(parent)?;
     if ext(src) == "rar"
         && src.file_stem().and_then(|s| s.to_str()).is_some_and(|s| {
@@ -411,7 +440,7 @@ fn run_profile(
     } else {
         unpack(src, tmp.path(), password)?;
     }
-    if identity != fileworks::core::identity::file_identity(src)? {
+    if identity != fileonaut::core::identity::file_identity(src)? {
         return Err("Source changed".into());
     }
     if here {
@@ -447,7 +476,7 @@ pub async fn archive_estimate(
     paths: Vec<PathBuf>,
     fast: bool,
 ) -> std::result::Result<u64, String> {
-    use fileworks::core::archive::advisor::{CompressionGoal, advise_compression};
+    use fileonaut::core::archive::advisor::{CompressionGoal, advise_compression};
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         for p in &paths {
@@ -460,7 +489,7 @@ pub async fn archive_estimate(
             } else {
                 CompressionGoal::Compatibility
             },
-            ArchiveLimits::default(),
+            explorer_limits(),
         )
         .map(|a| a.estimated_payload_bytes)
         .map_err(|e| e.to_string())
@@ -566,10 +595,10 @@ mod tests {
         let copy = dest.join("large.bin");
         assert_eq!(fs::metadata(&copy).unwrap().len(), size);
         assert_eq!(
-            fileworks::core::identity::fingerprint_file(path)
+            fileonaut::core::identity::fingerprint_file(path)
                 .unwrap()
                 .hash,
-            fileworks::core::identity::fingerprint_file(copy)
+            fileonaut::core::identity::fingerprint_file(copy)
                 .unwrap()
                 .hash
         );
@@ -648,7 +677,9 @@ mod tests {
     }
     #[test]
     fn reads_stored_rar_without_external_software() {
-        // A single stored RAR 2 member named test.txt.
+        // This legacy RAR 2 fixture stores the literal bytes below in test.txt.
+        // An application rename must not change the extracted payload.
+        let original = b"FileWorks";
         let rar = [
             82, 97, 114, 33, 26, 7, 0, 207, 144, 115, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0, 54, 167, 116,
             0, 128, 40, 0, 9, 0, 0, 0, 9, 0, 0, 0, 2, 145, 183, 12, 97, 0, 0, 0, 0, 20, 48, 8, 0,
@@ -664,9 +695,9 @@ mod tests {
         let root = state.path().join("private");
         let out = temp.path().join("chosen");
         tools::browse(&root, &source, Some((&out, 0, "test.txt", ""))).unwrap();
-        assert_eq!(fs::read(out.join("test.txt")).unwrap(), b"FileWorks");
+        assert_eq!(fs::read(out.join("test.txt")).unwrap(), original);
         unpack(&source, &dest, "").unwrap();
-        assert_eq!(fs::read(dest.join("test.txt")).unwrap(), b"FileWorks");
+        assert_eq!(fs::read(dest.join("test.txt")).unwrap(), original);
     }
     #[test]
     fn unsafe_names_and_bad_rar_do_not_publish() {

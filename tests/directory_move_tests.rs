@@ -1,5 +1,5 @@
-use fileworks::core::directory_move::{execute_directory_move, plan_directory_move};
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::directory_move::{execute_directory_move, plan_directory_move};
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
 use std::fs;
 use std::path::PathBuf;
 

@@ -2,8 +2,8 @@ use super::{
     DirectoryReport, MAX_PAGE_SIZE, MAX_SCAN_ENTRIES, ScanCancellation, ScanLimits, session,
     validate_directory, validate_job_id,
 };
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::storage::{AdvancedDuplicateReport, find_advanced_duplicates};
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::storage::{AdvancedDuplicateReport, find_advanced_duplicates};
 use serde_json::{Value, json};
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, OnceLock, Weak};

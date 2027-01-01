@@ -1,5 +1,5 @@
 use super::*;
-use fileworks::core::identity::{file_identity, fingerprint_file};
+use fileonaut::core::identity::{file_identity, fingerprint_file};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize)]
@@ -96,7 +96,7 @@ fn browse_with_password(
             }
         } else {
             let options = rars::ArchiveReadOptions::with_password(password.as_bytes())
-                .with_max_header_count(100_000)
+                .with_max_header_count(explorer_limits().max_entries)
                 .with_max_header_bytes(64 * 1024 * 1024)
                 .with_max_reader_workspace_bytes(CODEC_MEMORY);
             let archive = rars::ArchiveReader::read_reader_with_options(file, options)?;
@@ -137,7 +137,7 @@ fn browse_with_password(
     }
     let id = file_identity(path)?;
     let mut zip = zip::ZipArchive::new(fs::File::open(path)?)?;
-    if zip.len() > 100_000 {
+    if zip.len() > explorer_limits().max_entries as usize {
         return Err("Too many entries".into());
     }
     if let Some((dest, index, expected, password)) = selection {
@@ -188,7 +188,7 @@ fn browse_with_password(
 }
 
 fn split(root: &Path, source: &Path, dest: &Path, chunk: u64) -> Result<()> {
-    use fileworks::core::hashing::{HashAlgorithm, hash_reader};
+    use fileonaut::core::hashing::{HashAlgorithm, hash_reader};
     let parent = destination(root, dest)?;
     let size = checked(root, source)?;
     if !size.is_file() || chunk == 0 || size.len().div_ceil(chunk) > 100_000 {
@@ -408,9 +408,9 @@ fn repair_rar(root: &Path, path: &Path, dest: &Path, password: &str) -> Result<(
     let repaired = tmp.path().join("verified.rar");
     let opts = rars::ArchiveReadOptions::with_password(password.as_bytes())
         .with_max_reader_workspace_bytes(CODEC_MEMORY)
-        .with_max_header_count(100_000)
+        .with_max_header_count(explorer_limits().max_entries)
         .with_max_header_bytes(64 * 1024 * 1024)
-        .with_max_total_output_bytes(ArchiveLimits::default().max_total_bytes);
+        .with_max_total_output_bytes(explorer_limits().max_total_bytes);
     let report = rars::ArchiveReader::repair_path_to_path_with_options(path, &repaired, opts)?;
     if !report.changed {
         return Err("No repair needed".into());
@@ -477,7 +477,7 @@ fn salvage(root: &Path, path: &Path, dest: &Path, password: &str) -> Result<Vec<
     // The index lets us skip a broken local header. If the index itself is
     // gone, consume only consecutive local records with supported headers.
     if let Ok(mut archive) = zip::ZipArchive::new(BufReader::new(fs::File::open(path)?)) {
-        if archive.len() > ArchiveLimits::default().max_entries as usize {
+        if archive.len() > explorer_limits().max_entries as usize {
             return Err("Too many entries".into());
         }
         for i in 0..archive.len() {
@@ -541,9 +541,9 @@ fn verify_archive(root: &Path, path: &Path, password: &str) -> Result<()> {
         "rar" => {
             let opts = rars::ArchiveReadOptions::with_password(password.as_bytes())
                 .with_max_reader_workspace_bytes(CODEC_MEMORY)
-                .with_max_header_count(100_000)
+                .with_max_header_count(explorer_limits().max_entries)
                 .with_max_header_bytes(64 * 1024 * 1024)
-                .with_max_total_output_bytes(ArchiveLimits::default().max_total_bytes);
+                .with_max_total_output_bytes(explorer_limits().max_total_bytes);
             rars::ArchiveReader::read_reader_with_options(file, opts)?.test_with_options(opts)?;
         }
         _ => return Err("Unsupported archive".into()),

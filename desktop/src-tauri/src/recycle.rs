@@ -1,6 +1,6 @@
 #[cfg(any(windows, test))]
 mod engine {
-    use fileworks::core::{
+    use fileonaut::core::{
         identity::fingerprint_file,
         journal::{Journal, OperationKind, OperationOutcome},
     };
@@ -501,7 +501,7 @@ fn folder_rechecks_content_and_destination() {
 #[cfg(test)]
 mod tests {
     use super::engine::perform;
-    use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
+    use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
     use std::fs;
 
     #[test]

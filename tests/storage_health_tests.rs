@@ -1,6 +1,6 @@
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::{
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::{
     AdvancedDuplicateReport, AssessmentUnavailable, DirectoryReport, ScanCancellation, ScanLimits,
     ScoreLevel, SpaceScope, VolumeSpace, analyze_directory, assess_capacity_health,
     assess_duplicate_health, find_advanced_duplicates,

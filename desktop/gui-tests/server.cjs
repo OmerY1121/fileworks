@@ -86,7 +86,7 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(PORT, HOST, () => {
-    console.log(`FileWorks GUI test server: http://${HOST}:${PORT}`);
+    console.log(`Fileonaut GUI test server: http://${HOST}:${PORT}`);
 });
 
 function shutdown() {

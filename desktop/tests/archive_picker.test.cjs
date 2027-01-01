@@ -54,7 +54,7 @@ function setup(dialog) {
             createElement: tag => new MockElement(tag)
         },
 
-        FileWorksArchiveStudio: {
+        FileonautArchiveStudio: {
             registerPanel() {}
         },
 
@@ -63,7 +63,7 @@ function setup(dialog) {
 
     vm.runInContext(source, context);
 
-    return context.FileWorksArchiveForms;
+    return context.FileonautArchiveForms;
 }
 
 function find(node, predicate) {

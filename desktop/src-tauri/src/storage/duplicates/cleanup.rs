@@ -2,11 +2,11 @@ pub(crate) mod review;
 mod simulation;
 
 use super::{AdvancedDuplicateReport, ScanCancellation, current_report};
-use fileworks::core::storage::{CleanupPlanStatus, CleanupPreview, simulate_duplicate_cleanup};
+use fileonaut::core::storage::{CleanupPlanStatus, CleanupPreview, simulate_duplicate_cleanup};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-const MAX_SELECTIONS: usize = fileworks::core::storage::MAX_CLEANUP_PATHS;
+const MAX_SELECTIONS: usize = fileonaut::core::storage::MAX_CLEANUP_PATHS;
 
 fn simulations() -> &'static simulation::SimulationStore {
     static STORE: std::sync::OnceLock<simulation::SimulationStore> = std::sync::OnceLock::new();

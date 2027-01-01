@@ -13,7 +13,7 @@ impl UsedIds {
             return Err("Storage job ID already used".into());
         }
         if self.0.len() >= MAX_JOB_IDS {
-            return Err("Storage job limit reached; restart FileWorks".into());
+            return Err("Storage job limit reached; restart Fileonaut".into());
         }
         self.0.insert(id.to_owned());
         Ok(())

@@ -50,7 +50,7 @@ impl Drop for Fixture {
 }
 
 fn binary() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_fileworks"))
+    Command::new(env!("CARGO_BIN_EXE_fileonaut"))
 }
 
 fn stdout(output: &Output) -> String {
@@ -64,7 +64,7 @@ fn displays_version() {
     assert!(output.status.success());
     assert_eq!(
         stdout(&output).trim(),
-        format!("FileWorks {}", fileworks::VERSION)
+        format!("Fileonaut {}", fileonaut::VERSION)
     );
 }
 

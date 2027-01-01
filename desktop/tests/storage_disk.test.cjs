@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../ui/storage_disk.js");
-const { formatBytes, createSession, scopeRequest, PAGE_SIZE } = globalThis.FileWorksStorageDisk;
+const { formatBytes, createSession, scopeRequest, PAGE_SIZE } = globalThis.FileonautStorageDisk;
 const deferred = () => {
     let resolve, reject;
     const promise = new Promise((a, b) => { resolve = a; reject = b; });
@@ -114,7 +114,7 @@ test("byte formatting bounds oversized IPC values before BigInt conversion",()=>
 });
 
 test("directory handoff preserves literal paths and accepts only idle or ready sessions", () => {
-    const { canPrefill } = globalThis.FileWorksStorageDisk;
+    const { canPrefill } = globalThis.FileonautStorageDisk;
     for (const phase of ["idle", "ready"]) {
         assert.equal(canPrefill("C:\\Data ", { phase }), true);
     }
@@ -126,5 +126,5 @@ test("directory handoff preserves literal paths and accepts only idle or ready s
     }
 });
 test("unmounted disk panel cannot accept a directory handoff", () => {
-    assert.equal(globalThis.FileWorksStorageDisk.prefill("/data"), false);
+    assert.equal(globalThis.FileonautStorageDisk.prefill("/data"), false);
 });

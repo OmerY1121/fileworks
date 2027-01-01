@@ -121,7 +121,7 @@ impl LocalStore {
                 .components()
                 .any(|part| part == std::path::Component::ParentDir)
         {
-            return Err(WorkflowError::Invalid("Invalid FileFlow storage root"));
+            return Err(WorkflowError::Invalid("Invalid workflow storage root"));
         }
         for ancestor in root.ancestors() {
             match std::fs::symlink_metadata(ancestor) {
@@ -178,7 +178,7 @@ impl LocalStore {
                 .map_err(WorkflowError::Io)?;
             if data.len() as u64 > MAX_HISTORY_BYTES {
                 return Err(WorkflowError::LimitExceeded(
-                    "FileFlow history entry is too large",
+                    "Workflow history entry is too large",
                 ));
             }
             let document: HistoryDocument =
@@ -194,7 +194,7 @@ impl LocalStore {
     fn verify_root(&self) -> Result<(), WorkflowError> {
         check_directory(&self.root)?;
         if directory_identity(&self.root).map_err(WorkflowError::Io)? != self.identity {
-            return Err(WorkflowError::Invalid("FileFlow storage directory changed"));
+            return Err(WorkflowError::Invalid("Workflow storage directory changed"));
         }
         Ok(())
     }
@@ -206,7 +206,7 @@ impl LocalStore {
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         {
-            return Err(WorkflowError::Invalid("Invalid FileFlow record identifier"));
+            return Err(WorkflowError::Invalid("Invalid workflow record identifier"));
         }
         Ok(self.root.join(format!("{prefix}-{id}.json")))
     }
@@ -252,7 +252,7 @@ impl LocalStore {
 fn check_history(entry: HistoryEntry) -> Result<(), WorkflowError> {
     if entry.actions > MAX_ACTIONS {
         return Err(WorkflowError::LimitExceeded(
-            "Too many FileFlow history actions",
+            "Too many workflow history actions",
         ));
     }
     Ok(())

@@ -14,7 +14,7 @@ fn invalid(message: &str) -> io::Error {
 
 fn check_cancel(cancellation: &ScanCancellation) -> io::Result<()> {
     if cancellation.is_cancelled() {
-        return Err(io::Error::other("Guardian assessment cancelled"));
+        return Err(io::Error::other("Last copy check cancelled"));
     }
 
     Ok(())
@@ -138,7 +138,7 @@ pub fn assess_last_copy(
         || candidates.len() > MAX_GUARDIAN_CANDIDATES
         || planned_removals.len() > MAX_GUARDIAN_CANDIDATES
     {
-        return Err(invalid("Invalid Guardian candidate count"));
+        return Err(invalid("Invalid number of files for the last copy check"));
     }
 
     let mut known: BTreeMap<PathBuf, FileIdentity> = BTreeMap::new();
@@ -147,7 +147,7 @@ pub fn assess_last_copy(
         check_cancel(cancellation)?;
 
         if !candidate.path.is_absolute() {
-            return Err(invalid("Guardian requires absolute paths"));
+            return Err(invalid("The last copy check requires absolute paths"));
         }
 
         if known

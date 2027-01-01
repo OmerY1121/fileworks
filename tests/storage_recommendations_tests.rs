@@ -1,6 +1,6 @@
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::{
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::{
     AssessmentUnavailable, CapacityAssessment, DuplicateAssessment, RecommendationKind,
     ScanCancellation, ScanLimits, SpaceScope, StorageAdvice, VolumeSpace, analyze_directory,
     assess_capacity_health, assess_duplicate_health, build_storage_advice,
@@ -243,7 +243,7 @@ fn export_is_deterministic_and_preserves_report() {
 
 #[test]
 fn unrequested_assessments_have_explicit_export_reason() {
-    use fileworks::core::storage::{AssessmentUnavailable, build_storage_advice};
+    use fileonaut::core::storage::{AssessmentUnavailable, build_storage_advice};
 
     let advice = build_storage_advice(
         Err(AssessmentUnavailable::NotRequested),
@@ -263,7 +263,7 @@ fn unrequested_assessments_have_explicit_export_reason() {
 
 #[test]
 fn unrequested_assessments_generate_no_recommendations() {
-    use fileworks::core::storage::{AssessmentUnavailable, build_storage_advice};
+    use fileonaut::core::storage::{AssessmentUnavailable, build_storage_advice};
 
     let advice = build_storage_advice(
         Err(AssessmentUnavailable::NotRequested),
@@ -279,7 +279,7 @@ fn unrequested_assessments_generate_no_recommendations() {
 
 #[test]
 fn requested_unavailable_assessments_preserve_recommendations() {
-    use fileworks::core::storage::{
+    use fileonaut::core::storage::{
         AssessmentUnavailable, RecommendationKind, build_storage_advice,
     };
 

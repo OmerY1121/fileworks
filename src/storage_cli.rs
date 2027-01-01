@@ -1,7 +1,7 @@
 //! Read-only storage commands; never grant cleanup authority.
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::*;
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::*;
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::num::NonZeroUsize;
@@ -10,16 +10,16 @@ use std::process::ExitCode;
 
 const MAX_ENTRIES: usize = 100_000;
 const HELP: &str = "\
-FileWorks Storage Studio (read-only JSON reports)
+Fileonaut Storage Studio (read-only JSON reports)
 
 USAGE:
-    fileworks storage volumes
-    fileworks storage capacity <VOLUME_ROOT>
-    fileworks storage analyze <PATH> [--max-entries N]
-    fileworks storage treemap <PATH> [--max-entries N]
-    fileworks storage duplicates <PATH> [--max-entries N]
-    fileworks storage photos <PATH> [--max-entries N]
-    fileworks storage health <PATH> [--max-entries N]
+    fileonaut storage volumes
+    fileonaut storage capacity <VOLUME_ROOT>
+    fileonaut storage analyze <PATH> [--max-entries N]
+    fileonaut storage treemap <PATH> [--max-entries N]
+    fileonaut storage duplicates <PATH> [--max-entries N]
+    fileonaut storage photos <PATH> [--max-entries N]
+    fileonaut storage health <PATH> [--max-entries N]
 
 --max-entries: 1 to 100000 (default 100000).
 Treemap: at most 64 tiles. Duplicate/photo commands report counts and logical sizes.

@@ -1,5 +1,5 @@
-use fileworks::core::journal::{Journal, OperationKind};
-use fileworks::core::operations::{CopyPhase, execute_copy_with_progress, plan_copy};
+use fileonaut::core::journal::{Journal, OperationKind};
+use fileonaut::core::operations::{CopyPhase, execute_copy_with_progress, plan_copy};
 use std::{fs, io, path::Path, sync::atomic::AtomicBool};
 
 fn interrupt(phase: CopyPhase, change: impl FnOnce(&Path)) {

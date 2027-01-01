@@ -1,4 +1,4 @@
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
 use std::fs;
 use std::io;
 use std::path::Path;

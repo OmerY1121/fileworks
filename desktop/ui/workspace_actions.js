@@ -67,11 +67,12 @@ globalThis.fwWorkspace = (() => {
     const valid = name => name && !/[\\/:*?"<>|\x00-\x1f]|[ .]$/.test(name) &&
         !/^(con|aux|prn|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name);
     function ensureReady() {
-        if (queueRunning || recoveryRunning || window.fileworksTrashRunning || preparingOperation)
+        if (queueRunning || recoveryRunning || window.fileonautTrashRunning || preparingOperation)
             throw Error(fwText("Finish the current operation first."));
     }
     const recent = [];
     let clipboard = null;
+    let clipboardRevision = 0;
     function createFolder(panel) {
         const path = panel.current;
         const d = dialog(fwText("New folder"));
@@ -90,7 +91,7 @@ globalThis.fwWorkspace = (() => {
         const d = dialog(name);
         const type = name.split(".").pop().toLowerCase();
         const image = ["jpg","jpeg","png","gif","webp"].includes(type);
-        if (image && size > 8 * 1024 * 1024) {
+        if (type==="gif" && size > 8 * 1024 * 1024) {
             d.append(node("p", fwText("This image is large. Open it in the default viewer.")),
                 button(fwText("Open"), async () => { d.close(); await api("open", path); }));
             return;
@@ -107,13 +108,18 @@ globalThis.fwWorkspace = (() => {
         async function load(offset, direction) {
             back.disabled = next.disabled = true;
             const buffer = await explorerInvoke("preview_bytes", {path, offset}).catch(error => {
+                if(image){
+                    d.append(node("p",fwText("This image is large. Open it in the default viewer.")),
+                        button(fwText("Open"),async()=>{d.close();await api("open",path);}));
+                    return null;
+                }
                 d.close();
                 throw error;
             });
-            if (!d.open) return;
+            if (!d.open || !buffer) return;
             const bytes = new Uint8Array(buffer);
             if (image) {
-                const url = URL.createObjectURL(new Blob([bytes], {type:"image/" + (type === "jpg" ? "jpeg" : type)}));
+                const url = URL.createObjectURL(new Blob([bytes]));
                 const img = node("img");
                 img.alt = name;
                 img.src = url;
@@ -160,17 +166,44 @@ globalThis.fwWorkspace = (() => {
         for(const el of [query,extension,min,max,from,to])labelInput(d,el.placeholder,el);
         const result=node("div"),status=node("p");
         result.className="fw-members";
+        const pages=node("div");
         let generation=0;
         d.append(button(fwText("Search"),async()=>{
             const token=++generation;
             const pending=[panel.current],seen=new Set();
             const suffixes=extension.value.toLowerCase().split(/[,; ]+/).map(v=>v.replace(/^[.]/,"")).filter(Boolean);
-            const phrase=query.value.toLocaleLowerCase(fileWorksLocale);
+            const phrase=query.value.toLocaleLowerCase(fileonautLocale);
             const low=Number(min.value)*1048576,high=max.value?Number(max.value)*1048576:Infinity;
             const since=from.value?new Date(from.value+"T00:00:00").getTime():-Infinity;
             const until=to.value?new Date(to.value+"T23:59:59.999").getTime():Infinity;
-            let matches=0,skipped=0;
-            result.replaceChildren();
+            const hits=[];
+            let page=0,skipped=0,visited=0;
+            const previous=button(fwText("Previous results"),()=>{page--;draw();});
+            const next=button(fwText("More results"),()=>{page++;draw();});
+            const counter=node("span");
+            pages.replaceChildren(previous,counter,next);
+            function update(){
+                previous.disabled=page===0;
+                next.disabled=(page+1)*100>=hits.length;
+                pages.hidden=hits.length<=100;
+                counter.textContent=" "+(page+1)+" / "+Math.ceil(hits.length/100)+" ";
+            }
+            function draw(){
+                result.replaceChildren();
+                for(const {path,e} of hits.slice(page*100,page*100+100)){
+                    result.append(button(e.path+" · "+formatFileSize(e.bytes),async()=>{
+                        d.close();
+                        if(await panel.navigate(path)){
+                            const i=panel.entries.findIndex(x=>x.path===e.path);
+                            const row=panel.rowAt(i);
+                            if(row){panel.select(row.fwEntry,row);row.scrollIntoView({block:"nearest"});}
+                        }
+                    }));
+                }
+                result.scrollTop=0;
+                update();
+            }
+            draw();
             while(pending.length && d.open && token===generation){
                 const path=pending.pop();
                 if(seen.has(path))continue;
@@ -183,22 +216,26 @@ globalThis.fwWorkspace = (() => {
                 for(const e of data.entries){
                     if(!e.path)continue;
                     if(e.kind==="directory")pending.push(e.path);
-                    if(e.kind!=="file"||!e.name.toLocaleLowerCase(fileWorksLocale).includes(phrase) ||
+                    if(e.kind!=="file"||!e.name.toLocaleLowerCase(fileonautLocale).includes(phrase) ||
                         (suffixes.length&&!suffixes.some(s=>e.name.toLowerCase().endsWith("."+s))) ||
                         e.bytes<low||e.bytes>high||e.modified*1000<since||e.modified*1000>until)continue;
-                    matches++;
-                    result.append(button(e.path+" · "+formatFileSize(e.bytes),async()=>{
-                        d.close();
-                        if(await panel.navigate(path)){
-                            const i=panel.entries.findIndex(x=>x.path===e.path);
-                            if(i>=0){const row=panel.list.children[i];panel.select(panel.entries[i],row);row.scrollIntoView({block:"nearest"});}
-                        }
-                    }));
-                    if(matches===500){status.textContent=fwText("First 500 results. Narrow your search.");return;}
+                    hits.push({path,e});
+                    if(hits.length%1000===0){
+                        update();
+                        await new Promise(done=>setTimeout(done,0));
+                        if(!d.open||token!==generation)return;
+                    }
+                }
+                if(++visited%25===0||visited===1){
+                    draw();
+                    await new Promise(done=>setTimeout(done,0));
                 }
             }
-            if(token===generation)status.textContent=fwText("{} matches · {} skipped",matches,skipped);
-        }),status,result);
+            if(token===generation && d.open){
+                draw();
+                status.textContent=fwText("{} matches · {} skipped",hits.length,skipped);
+            }
+        }),status,pages,result);
     }
     function profiles(d,format,fast,entries){
         const group=node("details"),name=field(fwText("Profile name")),saved=node("div");
@@ -233,7 +270,7 @@ globalThis.fwWorkspace = (() => {
         const keys=["fw.folders","fw.tags","fw.profiles","fw.archive.fast","fw.archive.format","fileworks.theme","fw.thumbs","fw.targets",
             ...["Preview","Filter by name","New folder","Properties"].map(k=>"fw.key."+k)];
         const status=node("p");
-        d.append(node("p",fwText("Includes folder paths. Save beside the app or load on another PC. Licenses stay on this device.")),
+        d.append(node("p",fwText("Includes folder paths. Save beside the app or load on another PC.")),
             button(fwText("Save preferences"),async()=>{
                 const data=Object.fromEntries(keys.map(k=>[k,readPreference(k,"")]).filter(([,v])=>v));
                 try{await api("portable","",JSON.stringify(data));status.textContent=fwText("Saved");}
@@ -242,7 +279,7 @@ globalThis.fwWorkspace = (() => {
                 try{
                     const data=JSON.parse(await api("portable"));
                     for(const k of keys)if(typeof data[k]==="string")savePreference(k,data[k]);
-                    status.textContent=fwText("Restart FileWorks to apply changes.");
+                    status.textContent=fwText("Restart Fileonaut to apply changes.");
                 }catch(e){status.textContent=String(e);}
             }),status);
     }
@@ -251,7 +288,7 @@ globalThis.fwWorkspace = (() => {
         if (!entries.length || panel.busy) return;
         const paths = entries.map(item => item.path);
         const d = dialog(create ? fwText("Create ZIP or 7Z") : fwText("Extract archive"));
-        const dest = field(fwText("Destination"), FileWorksArchiveExplorer.propose(folder ? [joinedPath(folder,basename(paths[0]))] : paths, create ? "create" : "extract",
+        const dest = field(fwText("Destination"), FileonautArchiveExplorer.propose(folder ? [joinedPath(folder,basename(paths[0]))] : paths, create ? "create" : "extract",
             (panel.allEntries || []).map(e => e.path).filter(Boolean)));
         const format = node("select");
         const fast=field(fwText("Fast compression"),"","checkbox");
@@ -307,7 +344,7 @@ globalThis.fwWorkspace = (() => {
             d.append(privacy,hide);
             update();
         }
-        d.append(node("small", fwText("Up to 100,000 entries. Check available disk space. Existing destinations are never replaced.")));
+        d.append(node("small", fwText("Up to 250,000 entries. Check available disk space. Existing destinations are never replaced.")));
         d.addEventListener("close", () => {password.value = repeat.value = "";});
         submit(d,create ? fwText("Create archive") : fwText("Extract"), async () => {
             ensureReady();
@@ -337,17 +374,26 @@ globalThis.fwWorkspace = (() => {
             throw Error(fwText("Select files or folders first."));
         return items;
     }
-    async function capture(items) {
+    async function capture(items,valid=()=>true) {
         const snapshot = [];
         for (const item of items) {
+            if(!valid())break;
             const expectedIdentity = await explorerInvoke("capture_source_identity",{source:item.path});
             snapshot.push({...item,expectedIdentity});
         }
         return snapshot;
     }
     async function remember(panel, action) {
+        const revision = ++clipboardRevision;
         clipboard = null;
-        const items = await capture(selection(panel));
+        let items;
+        try {
+            items = await capture(selection(panel));
+        } catch (error) {
+            if (revision === clipboardRevision) throw error;
+            return;
+        }
+        if (revision !== clipboardRevision) return;
         clipboard = {action,items};
         showOperationMessage(fwText("Ready to paste: {}",items.length),true);
     }
@@ -357,13 +403,20 @@ globalThis.fwWorkspace = (() => {
         const existing = new Set();
         let skipped = 0;
         const conflicts=[];
-        async function visit(list, folder, depth) {
-            if (depth > 40 || jobs.length > 4096) throw Error(fwText("Too many entries"));
+        const pairs=[];
+        const copying=[];
+        const visited=new Set();
+        async function visit(list, folder) {
+            // A merge may descend arbitrarily deep, but cannot revisit a target.
+            const targetKey=key(folder);
+            if(visited.has(targetKey))throw Error(fwText("Choose a different folder."));
+            visited.add(targetKey);
             const listing = await explorerInvoke("list_directory",{path:folder});
             if (listing.skipped) throw Error(fwText("The destination cannot be fully inspected."));
-            const names = new Map(listing.entries.map(item => [key(item.name),item]));
+            const names=new Map();
+            for(const item of listing.entries)names.set(key(item.name),item);
             for (const [index,item] of list.entries()) {
-                if (jobs.length >= 4096) throw Error(fwText("Too many entries"));
+                if(index && index%500===0)await new Promise(done=>setTimeout(done,0));
                 let name = item.name;
                 if (action === "rename") {
                     const dot = name.lastIndexOf(".");
@@ -377,6 +430,8 @@ globalThis.fwWorkspace = (() => {
                     (action === "move" && key(destination) === from)) throw Error(fwText("Choose a different folder."));
                 const conflict = names.get(key(name));
                 if (conflict && conflict.kind!=="reserved") {
+                    if(action==="copy" && item.kind==="file" && conflict.kind==="file" &&
+                       item.path && conflict.path && from!==key(conflict.path))pairs.push([item,conflict]);
                     const detail=e=>[e.name,formatFileSize(e.bytes??null),formatFileDate(e.modified??null)].join(" · ");
                     conflicts.push(detail(item)+"  ⇄  "+detail(conflict));
                 }
@@ -385,7 +440,7 @@ globalThis.fwWorkspace = (() => {
                     const contents = await explorerInvoke("list_directory",{path:item.path});
                     if (contents.skipped || contents.entries.some(e=>!e.path || !["file","directory"].includes(e.kind)))
                         throw Error(fwText("Cannot merge links or unreadable items."));
-                    await visit(await capture(contents.entries),destination,depth+1);
+                    await visit(await capture(contents.entries),destination);
                     continue;
                 }
                 if (conflict) {
@@ -403,13 +458,14 @@ globalThis.fwWorkspace = (() => {
                 names.set(key(name),{kind:"reserved"});
                 existing.add(key(destination));
                 const finishFolder=crossVolume(action,item,destination);
+                if(action==="copy")copying.push(item);
                 jobs.push({kind:item.kind,source:item.path,destination,action:finishFolder?"copy":action,finishFolder,expectedIdentity:item.expectedIdentity,
                     policy:"reject",backup:null,allowPolicy:false});
             }
         }
-        await visit(items,target,0);
+        await visit(items,target);
         if (!jobs.length) throw Error(fwText("No changes to apply."));
-        return {jobs,skipped,conflicts};
+        return {jobs,skipped,conflicts,pairs,copying};
     }
     function transfer(items, folder, action, pasted = null) {
         const renaming = action === "rename";
@@ -433,21 +489,28 @@ globalThis.fwWorkspace = (() => {
             labelInput(d,fwText("If the destination already exists"),policy);
             d.append(node("small",fwText("Applies to all conflicts in this batch.")));
         }
-        const before = node("pre",items.map(item=>item.path).join("\n"));
+        const sources = items.map(item=>item.path).join("\n");
+        const before = node("pre",sources);
         const names = node("div");
-        function showNames(planned) {
+        function showNames(planned,offset=0) {
             const table = node("table");
             const header = table.createTHead().insertRow();
             header.append(node("th",fwText("Old name")),node("th",fwText("New name")));
             const body = table.createTBody();
-            items.forEach((item,index) => {
-                const destination = planned?.[index].destination;
+            items.slice(offset,offset+100).forEach((item,index) => {
+                const destination = planned?.[offset+index]?.destination;
                 const name = destination?.split(/[\\/]/).pop();
                 body.insertRow().append(node("td",item.name),node("td",name ?? "—"));
             });
             names.replaceChildren(table);
+            if(offset)names.append(button(fwText("Previous page"),()=>showNames(planned,offset-100)));
+            if(offset+100<items.length)names.append(button(fwText("Next page"),()=>showNames(planned,offset+100)));
+            names.scrollTop=0;
         }
         const status = node("p");
+        const space=node("div");
+        space.className="copy-space";
+        space.setAttribute("role","status");
         const review = button(fwText("Preview changes"),async () => {
             reset();
             const stamp = revision;
@@ -457,20 +520,26 @@ globalThis.fwWorkspace = (() => {
                 jobs = result.jobs;
                 if (renaming) showNames(jobs);
                 else before.textContent = [...result.conflicts,...jobs.map(j=>j.source+" → "+j.destination)].join("\n");
+                if(!renaming)fwDesk.conflicts(before,result.pairs);
+                if(action==="copy")fwDesk.copyPreview(space,target.value,result.copying);
                 status.textContent = fwText("{} planned · {} skipped",jobs.length,result.skipped);
                 apply.disabled=false;
-            } catch (e) {status.textContent=fwText(String(e.message||e));}
+            } catch (e) {
+                if (d.open && stamp === revision) status.textContent=fwText(String(e.message||e));
+            }
         });
         const apply = button(fwText("Add to queue"), () => {
             if (!jobs || apply.disabled || !d.open) return;
             ensureReady();
             for (const request of jobs) {
-                const job = {...request,id:"job-"+Date.now()+"-"+(++jobCounter),state:"queued",
-                    message:fwText("Waiting for execution"),progress:null,cancelRequested:false};
-                operationQueue.push(job);
-                createJobElement(job);
-                updateJob(job);
+                // Move the approved request into the queue without a second
+                // object per file. This review closes immediately afterwards.
+                operationQueue.push(Object.assign(request,{
+                    id:"job-"+Date.now()+"-"+(++jobCounter),state:"queued",
+                    message:fwText("Waiting for execution"),progress:null,cancelRequested:false
+                }));
             }
+            revealQueue();
             if (pasted && clipboard === pasted && action === "move") clipboard = null;
             byId("queue-empty").hidden = false;
             d.close();
@@ -481,9 +550,11 @@ globalThis.fwWorkspace = (() => {
         function reset() {
             revision++;
             jobs = null;
+            fwDesk.copyPreview(space);
             apply.disabled = true;
             status.textContent = "";
             if (renaming) showNames(null);
+            else before.textContent = sources;
         }
         d.addEventListener("input",reset);
         reset();
@@ -495,7 +566,7 @@ globalThis.fwWorkspace = (() => {
             d.append(node("small",folder),names,status,controls);
             prefix.focus();
         } else {
-            d.append(node("strong",fwText(action)),before,status,review,apply);
+            d.append(node("strong",fwText(action)),before,status,space,review,apply);
         }
     }
     const batch = guard(async (panel,action,target) => {
@@ -505,7 +576,7 @@ globalThis.fwWorkspace = (() => {
         transfer(items,folder,action);
     });
     function paste(panel) {
-        if (!clipboard) throw Error(fwText("Copy or cut a selection in FileWorks first."));
+        if (!clipboard) throw Error(fwText("Copy or cut a selection in Fileonaut first."));
         transfer(clipboard.items,panel.current,clipboard.action,clipboard);
     }
     function repairRar(path){
@@ -611,7 +682,7 @@ globalThis.fwWorkspace = (() => {
         function choose(item) {
             const details=dialog(fwText("Extract selected file"));
             details.append(node("pre",item.name));
-            const dest=field(fwText("Destination"),FileWorksArchiveExplorer.propose([path],"extract",
+            const dest=field(fwText("Destination"),FileonautArchiveExplorer.propose([path],"extract",
                 (panel.allEntries||[]).map(e=>e.path).filter(Boolean)));
             const password=field(fwText("Password (optional)"),"","password");
             password.autocomplete="off";password.value=secret;
@@ -649,7 +720,7 @@ globalThis.fwWorkspace = (() => {
             folder.textContent=current.path||"/";
             list.replaceChildren();
             if(current.parent) list.append(button("..",()=>show(current.parent)));
-            const match=s=>s.toLocaleLowerCase(fileWorksLocale).includes(search.value.toLocaleLowerCase(fileWorksLocale));
+            const match=s=>s.toLocaleLowerCase(fileonautLocale).includes(search.value.toLocaleLowerCase(fileonautLocale));
             const entries=[...current.folders].filter(([n])=>match(n)).map(([n,child])=>[n+"/",()=>show(child)]);
             for(const item of current.files) if(match(item.file))
                 entries.push([item.file+" · "+formatFileSize(item.size),()=>choose(item)]);
@@ -738,38 +809,91 @@ globalThis.fwWorkspace = (() => {
     function decorate(row,entry) {
         const tag=tags.get(entry.path);
         if(tag)row.querySelector(".file-name").append(node("small",tag.color+" "+tag.label));
-        if(!thumbs || entry.kind!=="file" || entry.bytes>2*1024*1024 || !/\.(png|jpe?g|webp)$/i.test(entry.name))return;
+        if(!thumbs || entry.kind!=="file" || !/\.(png|jpe?g|webp)$/i.test(entry.name))return;
         row.fwPath=entry.path;
         thumbnailObserver?.observe(row);
     }
     let thumbs=readPreference("fw.thumbs","off")==="on";
+    const waiting=new Set();
+    // Cache only the current listing's entry objects. A fresh listing never
+    // reuses an old preview, even for a same-size replacement in one second.
+    const previews=new Map();
+    let previewBytes=0,previewGeneration=0;
+    function clearPreviews(){
+        previews.clear();
+        previewBytes=0;
+        previewGeneration++;
+    }
+    async function thumbnail(row){
+        const entry=row.fwEntry;
+        let blob=previews.get(entry);
+        if(blob){
+            previews.delete(entry);
+            previews.set(entry,blob);
+            return blob;
+        }
+        const generation=previewGeneration;
+        const buffer=await explorerInvoke("preview_bytes",{path:row.fwPath,offset:0,thumbnail:true});
+        blob=new Blob([buffer]);
+        if(thumbs && generation===previewGeneration && row.isConnected && blob.size<=4*1024*1024){
+            previews.set(entry,blob);
+            previewBytes+=blob.size;
+            while(previews.size>128 || previewBytes>4*1024*1024){
+                const oldest=previews.keys().next().value;
+                previewBytes-=previews.get(oldest).size;
+                previews.delete(oldest);
+            }
+        }
+        return blob;
+    }
+    let decoding=false;
+    async function loadThumbnails(){
+        if(decoding)return;
+        decoding=true;
+        try{
+            for(const row of waiting){
+                waiting.delete(row);
+                if(!row.isConnected || !thumbs)continue;
+                thumbnailObserver.unobserve(row);
+                try{
+                    const blob=await thumbnail(row);
+                    if(!row.isConnected || !thumbs)continue;
+                    const img=node("img");
+                    img.alt="";
+                    img.width=img.height=24;
+                    const url=URL.createObjectURL(blob);
+                    try{img.src=url;await img.decode();}
+                    finally{URL.revokeObjectURL(url);}
+                    if(row.isConnected && thumbs)row.querySelector(".file-name").firstElementChild.replaceWith(img);
+                }catch{ /* Keep the file icon if decoding fails. */ }
+            }
+        }finally{decoding=false;}
+    }
     const thumbnailObserver=typeof IntersectionObserver==="undefined"?null:new IntersectionObserver(items=>{
         for(const {target:row,isIntersecting} of items){
-            if(!isIntersecting)continue;
-            thumbnailObserver.unobserve(row);
-            explorerInvoke("preview_bytes",{path:row.fwPath,offset:0}).then(buffer=>{
-                if(!row.isConnected || !thumbs)return;
-                const img=node("img");
-                img.alt="";
-                img.width=img.height=24;
-                const url=URL.createObjectURL(new Blob([buffer]));
-                img.onload=img.onerror=()=>URL.revokeObjectURL(url);
-                img.src=url;
-                row.querySelector(".file-name").firstElementChild.replaceWith(img);
-            }).catch(()=>{});
+            if(isIntersecting)waiting.add(row);
+            else waiting.delete(row);
         }
+        loadThumbnails();
     });
+    function forgetRows(list){
+        if(!thumbnailObserver)return;
+        for(const row of list.querySelectorAll(".file-row")){
+            thumbnailObserver.unobserve(row);
+            waiting.delete(row);
+        }
+    }
 
     async function recycleFolder(item,copy=null){
         ensureReady();
         if(!recycleSupported)return;
-        window.fileworksTrashRunning=true;
+        window.fileonautTrashRunning=true;
         updateOperationButtons();
         try{
             await explorerInvoke("recycle_folder",{source:item.path,copy});
             showOperationMessage(fwText("Operation completed."),true);
         }finally{
-            window.fileworksTrashRunning=false;
+            window.fileonautTrashRunning=false;
             await refreshExplorerPanels();
             updateOperationButtons();
         }
@@ -804,7 +928,7 @@ globalThis.fwWorkspace = (() => {
     }
     function completion(ok){
         if(readPreference("fw.notify","off")==="on" && window.Notification?.permission==="granted"){
-            try{new Notification("FileWorks",{body:fwText(ok?"Operation completed.":"Check the operation queue.")});}
+            try{new Notification("Fileonaut",{body:fwText(ok?"Operation completed.":"Check the operation queue.")});}
             catch{ /* The queue remains the authoritative record. */ }
         }
     }
@@ -833,11 +957,115 @@ globalThis.fwWorkspace = (() => {
         }));
     }
 
+    function fileUsers(){
+        const d=dialog(fwText("Apps using this file"));
+        const path=node("p");
+        const result=node("div");
+        result.setAttribute("role","status");
+        const browse=button(fwText("Choose file"),async()=>{
+            browse.disabled=true;
+            try {
+                const selected=await window.__TAURI__.dialog.open({multiple:false,directory:false});
+                if(d.open && typeof selected==="string")await inspect(selected);
+            } finally { browse.disabled=false; }
+        });
+        d.append(browse,path,result);
+        async function inspect(file){
+            path.textContent=file;
+            browse.disabled=true;
+            result.textContent=fwText("Checking file…");
+            try {
+                const apps=await explorerInvoke("fw_file_users",{path:file});
+                if(!d.open)return;
+                result.textContent=apps.length?"":fwText("No applications reported by Windows.");
+                for(const [name,pid] of apps)result.append(node("p",name+" · PID "+pid));
+            } catch {
+                result.textContent=fwText("Could not check this file. This feature requires Windows.");
+            } finally { browse.disabled=false; }
+        }
+        const selected=activeExplorerPanel?.selected;
+        if(!explorerInvoke || !window.__TAURI__?.dialog?.open) {
+            browse.disabled=true;
+            result.textContent=fwText("Available in the desktop application.");
+        } else if(!byId("explorer-view").hidden && selected?.kind==="file" && selected.path) {
+            inspect(selected.path);
+        }
+    }
+
+    const basket=new Map();
+    const basketButton=byId("basket-button");
+    let basketRevision=0;
+    function updateBasket(items){
+        for(const item of items)basket.set(key(item.path),item);
+        ++basketRevision;
+        basketButton.dataset.count=basket.size||"";
+        basketButton.title=fwText("Basket")+" · "+basket.size;
+    }
+    basketButton.onclick=()=>{
+        const d=dialog(fwText("Basket")), list=node("div"), alert=node("div");
+        list.className="fw-members";
+        alert.setAttribute("role","alert");
+        const clear=button(fwText("Clear basket"),()=>{basket.clear();redraw();});
+        const controls=["copy","move","archive"].map((action,i)=>
+            button(fwText(["Copy","Move","Create ZIP or 7Z"][i]),async()=>{
+                const revision=basketRevision;
+                const valid=()=>d.open && revision===basketRevision;
+                const panel=activeExplorerPanel;
+                if(!panel?.current || panel.busy || !basket.size)return;
+                const folder=panel.current;
+                const items=[...basket.values()];
+                if(action==="archive"){
+                    d.close();
+                    native(panel,true,items,false,folder);
+                    return;
+                }
+                controls.forEach(b=>b.disabled=true);
+                alert.textContent=fwText("Working…");
+                try{
+                    const snapshot=await capture(items,valid);
+                    if(!valid())return;
+                    d.close();
+                    transfer(snapshot,folder,action);
+                }catch(error){
+                    if(!valid())return;
+                    alert.textContent=fwText(String(error.message||error));
+                    controls.forEach(b=>b.disabled=false);
+                }
+            }));
+        let offset=0;
+        let rows=[];
+        const pages=node("div");
+        function redraw(){
+            updateBasket([]);
+            rows=Array.from(basket);
+            offset=Math.max(0,Math.min(offset,Math.floor((rows.length-1)/100)*100));
+            alert.textContent="";
+            clear.disabled=!basket.size;
+            controls.forEach(b=>b.disabled=!basket.size);
+            drawPage();
+        }
+        function drawPage(){
+            pages.replaceChildren();
+            if(offset)pages.append(button(fwText("Previous page"),()=>{offset-=100;drawPage();}));
+            if(offset+100<rows.length)pages.append(button(fwText("Next page"),()=>{offset+=100;drawPage();}));
+            list.replaceChildren();
+            list.scrollTop=0;
+            for(const [id,item] of rows.slice(offset,offset+100)){
+                const line=node("div",item.path);
+                line.append(button("×",()=>{basket.delete(id);redraw();},fwText("Remove")+" "+item.name));
+                list.append(line);
+            }
+        }
+        d.append(list,pages,...controls,clear,alert);
+        redraw();
+    };
+
     function commands(panel) {
         const items=[];
         const add=(label,fn)=>items.push({label,run:guard(fn)});
         if (panel.selected?.kind==="file") {
             add(fwText("Preview"),()=>preview(panel));
+
             if (/\.(zip|7z|rar)$/i.test(panel.selected.path))
                 add(fwText("Extract with password"),()=>native(panel,false));
         }
@@ -856,13 +1084,15 @@ globalThis.fwWorkspace = (() => {
             add(fwText("Recycle folder"),()=>recycleFolder(item));
         }
         if(panel.selected?.kind==="file" && /[.](001|z01)$/i.test(panel.selected.name))add(fwText("Join parts"),()=>parts(panel,true));
+        fwDesk.commands(panel,(_icon,label,run)=>add(label,run),dialog,fileUsers);
+        if(panel.marked.size)add(fwText("Add to basket"),()=>updateBasket(selection(panel)));
         add(fwText("Search subfolders"),()=>advancedSearch(panel));
         add(fwText("Portable preferences"),portable);
         add(fwText("Keyboard shortcuts"),shortcuts);
         add(fwText(readPreference("fw.notify","off")==="on"?"Disable notifications":"Enable notifications"),toggleNotifications);
         if (panel.selected) add(fwText("Properties"),()=>properties(panel));
         add(fwText(thumbs?"Hide thumbnails":"Show thumbnails"),()=>{
-            thumbs=!thumbs;savePreference("fw.thumbs",thumbs?"on":"off");return refreshExplorerPanels();
+            thumbs=!thumbs;if(!thumbs)clearPreviews();savePreference("fw.thumbs",thumbs?"on":"off");return refreshExplorerPanels();
         });
         if (panel.selected) add(fwText("Show in Explorer"),()=>open(panel,"reveal"));
         if (panel.marked.size) {
@@ -889,13 +1119,72 @@ globalThis.fwWorkspace = (() => {
         d.append(node("strong",fwText("Recent folders")));
         for (const path of recent) d.append(button(path,()=>{d.close();return panel.navigate(path);}));
     }
+    async function driveSpace(panel, meter) {
+        const root=fwDesk.volumeRoot(panel.current || "");
+        const request=Symbol();
+        meter.request=request;
+        const current=()=>meter.request===request && fwDesk.volumeRoot(panel.current || "")===root;
+        meter.hideDetails();
+        meter.hidden=true;
+        if(!root || !explorerInvoke)return;
+        try {
+            const space=await fwDesk.readSpace(root,current);
+            const percent=space?.usedPercent;
+            if(!current() || !Number.isFinite(percent) || percent<0 || percent>100)return;
+            const track=node("span");
+            track.className="space-track";
+            track.dataset.usage=FileonautStorageDisk.usageLevel(percent);
+            track.style.setProperty("--used",percent+"%");
+            meter.dataset.usage=track.dataset.usage;
+            meter.dataset.details=root.slice(0,2)+" · "+fwDesk.meterDetails(space);
+            meter.setAttribute("role","meter");
+            meter.setAttribute("aria-valuenow",String(percent));
+            meter.setAttribute("aria-valuetext",fwText("{}% used",percent.toFixed(1)));
+            meter.setAttribute("aria-label",meter.dataset.details);
+            meter.innerHTML=icon("storage");
+            meter.append(node("span",root.slice(0,2)),track);
+            meter.hidden=false;
+        } catch { /* The drive can be removed or inaccessible. */ }
+    }
+    const restore=byId("restore-tabs");
+    restore.checked=readPreference("fw.restore","off")==="on";
+    restore.onchange=()=>{
+        savePreference("fw.restore",restore.checked?"on":"off");
+        for(const p of panels)p.saveTabs();
+    };
     function install(panel) {
         const nav=panel.element.querySelector(".navigation-buttons");
         const search=field(fwText("Filter by name"),"","search");
+        const meter=node("div");
+        meter.className="drive-space";
+        meter.hideDetails=fwDesk.bindMeter(meter);
+        meter.hidden=true;
+        const foot=node("div");
+        foot.className="panel-foot";
+        panel.status.before(foot);
+        foot.append(panel.status,meter);
         const strip=node("div");
         strip.className="folder-tabs";
         panel.element.querySelector(".panel-navigation").before(strip);
         const tabs=[{path:panel.current,history:panel.history}];
+        const title=panel.element.querySelector(".panel-header");
+        const caption=node("span");
+        const fallback=title.textContent.trim();
+        const picker=panel.input.form.querySelector(".path-picker");
+        picker.title=picker.textContent;
+        picker.replaceChildren(title.querySelector("[data-icon]"));
+        title.replaceChildren(picker,caption);
+        const plus=button("＋",addTab,fwText("New tab"));
+        const shortcuts=node("div");
+        shortcuts.className="tab-actions";
+        title.append(shortcuts);
+        const pin=button("⚑",()=>{
+            if(panel.busy||!panel.current)return;
+            tabs[current].pinned=!tabs[current].pinned;
+            redraw();
+        },fwText("Pin tab"));
+        shortcuts.append(plus,pin);
+        caption.textContent=fallback;
         const closed=[];
         const crumbs=node("div");
         crumbs.className="fw-crumbs";
@@ -913,15 +1202,59 @@ globalThis.fwWorkspace = (() => {
             crumbs.hidden=crumbs.children.length<2;
         }
         let current=0;
+        const storage="fw.tabs."+panel.element.id;
+        panel.saveTabs=()=>{
+            if(!restore.checked){
+                try{localStorage.removeItem(storage);}catch{}
+            }else if(panel.current){
+                savePreference(storage,JSON.stringify(tabs.map((tab,i)=>({
+                    path:tab.path,pinned:!!tab.pinned,active:i===current
+                }))));
+            }
+        };
+        panel.restoreTabs=async(home,startup=null)=>{
+            const saved=restore.checked?storedList(storage).filter(t=>typeof t?.path==="string"&&t.path.trim()):[];
+            if(!saved.length)return panel.navigate(startup||home,false);
+            tabs.splice(0);
+            for(const t of saved)tabs.push({path:t.path,pinned:!!t.pinned,history:[]});
+            if(startup){
+                current=tabs.findIndex(t=>t.path===startup);
+                if(current<0)current=tabs.push({path:startup,history:[]})-1;
+                panel.history=tabs[current].history;
+                return panel.navigate(startup,false);
+            }
+            const first=Math.max(0,saved.findIndex(t=>t.active));
+            for(let offset=0;offset<tabs.length;offset++){
+                current=(first+offset)%tabs.length;
+                panel.history=tabs[current].history;
+                if(await panel.navigate(tabs[current].path,false))return true;
+            }
+            current=tabs.push({path:home,history:[]})-1;
+            panel.history=tabs[current].history;
+            return panel.navigate(home,false);
+        };
+        let shownTab=null;
         function redraw(){
+            const changed=shownTab && shownTab!==tabs[current];
+            shownTab=tabs[current];
+            panel.saveTabs();
+            pin.title=fwText(tabs[current].pinned?"Unpin tab":"Pin tab");
+            pin.setAttribute("aria-label",pin.title);
+            pin.setAttribute("aria-pressed",String(!!tabs[current].pinned));
+            caption.textContent=panel.current ? basename(panel.current) : fallback;
+            caption.title=panel.current || fallback;
             strip.hidden=tabs.length===1;
             strip.replaceChildren();
             tabs.forEach((tab,i)=>{
-                const el=button(basename(tab.path),()=>switchTo(i),tab.path);
+                const el=button((tab.pinned?"⚑ ":"")+basename(tab.path),()=>switchTo(i),tab.path);
                 el.setAttribute("aria-pressed",String(i===current));
+                fwDesk.draggable(el,panel,tab);
                 strip.append(el);
+                if(changed && i===current)animateEntrance(el);
             });
-            strip.append(button("×",closeTab,fwText("Close tab")));
+            const close=button("×",closeTab,fwText("Close tab"));
+            close.disabled=!!tabs[current].pinned;
+            strip.append(close);
         }
         async function switchTo(i) {
             if (i===current || panel.busy) return;
@@ -941,9 +1274,13 @@ globalThis.fwWorkspace = (() => {
             return switchTo(tabs.length-1);
         }
         async function closeTab(){
-            if (panel.busy || tabs.length===1) return;
+            if (panel.busy || tabs.length===1 || tabs[current].pinned) return;
             const old=current;
-            await switchTo(current===0?1:current-1);
+            // Skip disconnected neighbors without deleting their tabs.
+            for(let distance=1;old===current && distance<tabs.length;distance++){
+                if(old>=distance)await switchTo(old-distance);
+                if(old===current && old+distance<tabs.length)await switchTo(old+distance);
+            }
             if (old===current) return;
             closed.push(tabs[old]);
             if(closed.length>10)closed.shift();
@@ -954,21 +1291,98 @@ globalThis.fwWorkspace = (() => {
         const heads=[...panel.element.querySelectorAll(".file-heading span")];
         const columns=["name","bytes","modified"];
         let sort="",direction=1;
-        const collator = new Intl.Collator(fileWorksLocale,{numeric:true,sensitivity:"base"});
-        function filter(){
+        const collator = new Intl.Collator(fileonautLocale,{numeric:true,sensitivity:"base"});
+        panel.searchInput = search;
+        // A new directory snapshot invalidates both the order and normalized names.
+        let cachedSource=null, ordered=null, folded=null, orderKey="", foldedLocale;
+        function resetIndex(){
+            cachedSource=ordered=folded=null;
+            orderKey="";
+        }
+        function filter(keepSelection = false){
             if (panel.busy || !panel.allEntries) return;
-            const query=search.value.toLocaleLowerCase(fileWorksLocale);
-            panel.entries=panel.allEntries.filter(e=>e.name.toLocaleLowerCase(fileWorksLocale).includes(query));
-            if (sort) panel.entries.sort((a,b)=>direction*(sort==="name" ? collator.compare(a.name,b.name) :
-                (a[sort]??-1)-(b[sort]??-1)));
-            panel.marked.clear();
-            panel.selected=panel.anchor=null;
-            panel.render();
+            const query=search.value.toLocaleLowerCase(fileonautLocale);
+            const key=sort+direction;
+            if(cachedSource!==panel.allEntries || orderKey!==key || foldedLocale!==fileonautLocale){
+                cachedSource=panel.allEntries;
+                foldedLocale=fileonautLocale;
+                orderKey=key;
+                ordered=sort ? cachedSource.slice().sort((a,b)=>direction*(sort==="name" ?
+                    collator.compare(a.name,b.name) : (a[sort]??-1)-(b[sort]??-1))) : cachedSource;
+                folded=null;
+            }
+            let matches=ordered;
+            if(query){
+                // The UI supports en and tr. Only uppercase I needs Turkish
+                // locale rules for ASCII names. Keep full locale handling
+                // for Unicode (including combining dots).
+                folded??=ordered.map(({name})=>foldedLocale==="en" ||
+                    (foldedLocale==="tr" && !/[I\u0080-\uffff]/.test(name))
+                    ? name.toLowerCase() : name.toLocaleLowerCase(foldedLocale));
+                // Allocate a subset only after the first non-match.
+                let subset=null;
+                for(let i=0;i<ordered.length;i++){
+                    if(folded[i].includes(query)){
+                        if(subset)subset.push(ordered[i]);
+                    }else if(!subset)subset=ordered.slice(0,i);
+                }
+                if(subset)matches=subset;
+            }
+            const unchanged=panel.entries===matches && !keepSelection && !panel.marked.size &&
+                !panel.anchor && panel.list.scrollTop===0 && matches.length;
+            panel.entries=matches;
+            if(unchanged)return;
+            if (!keepSelection) {
+                panel.marked.clear();
+                panel.selected=panel.anchor=null;
+            }
+            panel.render(keepSelection);
             if (!panel.entries.length && query) panel.showMessage(fwText("No matches"));
             panel.status.textContent=fwText("{} items",panel.entries.length)+(panel.skipped ? fwText(" · {} inaccessible entries",panel.skipped):"");
+            if (panel.marked.size) panel.refreshSelection();
+            panel.refreshWorkspaceStatus();
             panel.updateControls();
         }
-        search.oninput=filter;
+        fwDesk.bind(panel,{
+            has:tab=>tabs.includes(tab),
+            reorder(tab,before){
+                const active=tabs[current];
+                tabs.splice(tabs.indexOf(tab),1);
+                tabs.splice(before&&tabs.includes(before)?tabs.indexOf(before):tabs.length,0,tab);
+                current=tabs.indexOf(active);
+                redraw();
+            },
+            async receive(tab,before){
+                const active=tabs[current];
+                const copy={path:tab.path,history:(tab.history||[]).slice(),pinned:false};
+                const i=before&&tabs.includes(before)?tabs.indexOf(before):tabs.length;
+                tabs.splice(i,0,copy);
+                current=tabs.indexOf(active);
+                try{
+                    await switchTo(i);
+                    if(tabs[current]===copy && key(panel.current)===key(copy.path))return true;
+                }catch(error){fail(error);}
+                const index=tabs.indexOf(copy);
+                if(index>=0)tabs.splice(index,1);
+                current=tabs.indexOf(active);
+                panel.history=active.history;
+                redraw();
+                return false;
+            },
+            async detach(tab){
+                if(tabs.length<2||tab.pinned||!tabs.includes(tab))return;
+                if(tabs[current]===tab){
+                    await closeTab();
+                }else{
+                    const active=tabs[current];
+                    tabs.splice(tabs.indexOf(tab),1);
+                    current=tabs.indexOf(active);
+                    redraw();
+                }
+            }
+        });
+        panel.fwRefresh=()=>{filter(true);driveSpace(panel,meter);};
+        search.oninput=()=>filter();
         search.addEventListener("keydown",event=>{
             if(event.key==="Escape" && !panel.busy) {
                 event.preventDefault();
@@ -979,20 +1393,25 @@ globalThis.fwWorkspace = (() => {
         });
         heads.forEach((head,i)=>{
             const control=button(head.textContent,()=>{
+                if (panel.busy) return;
                 direction=sort===columns[i]?-direction:1;
                 sort=columns[i];
                 heads.forEach(h=>h.removeAttribute("data-order"));
                 head.dataset.order=direction===1?"↑":"↓";
-                filter();
+                filter(true);
             });
             head.replaceChildren(control);
         });
         panel.onDirectory=()=>{
+            resetIndex();
+            if(thumbs)clearPreviews();
             search.value="";
             sort="";
             heads.forEach(h=>h.removeAttribute("data-order"));
             tabs[current].path=panel.current;
             rebuild();
+            panel.updateAddress?.();
+            driveSpace(panel,meter);
             const old=recent.indexOf(panel.current);
             if(old>=0) recent.splice(old,1);
             recent.unshift(panel.current);
@@ -1001,8 +1420,44 @@ globalThis.fwWorkspace = (() => {
         };
         if(panel.current)panel.onDirectory();
         else strip.hidden=true;
-        nav.append(button("＋",addTab,fwText("New tab")),button("☰",()=>places(panel),fwText("Quick access")),
-            button("…",()=>menu(panel),fwText("File actions")),search);
+        const quick=button("",()=>places(panel),fwText("Quick access"));
+        quick.textContent="☰";
+        const actions=button("",()=>menu(panel),fwText("File actions"));
+        actions.innerHTML=icon("more");
+        actions.className="more-actions";
+        const find=node("label");
+        find.className="find-field";
+        find.innerHTML=icon("search")+icon("searchDark");
+        find.append(search);
+        const favorite=nav.querySelector(".favorite-folder");
+        if(favorite){
+            const folders=nav.querySelector("select");
+            nav.append(favorite);
+            shortcuts.append(folders);
+        }
+        shortcuts.append(quick,panel.button("open"));
+        for(const control of nav.querySelectorAll(".quick-zip,.quick-extract,.fw-explorer-archive-action")){
+            if(!control.classList.contains("quick-zip")){
+                control.title=control.textContent;
+                control.setAttribute("aria-label",control.title);
+                control.innerHTML=icon(control.classList.contains("quick-extract")?"move":"archive");
+            }
+            shortcuts.append(control);
+        }
+        const bar=nav.parentElement;
+        bar.append(find,actions);
+
+        // The address field remains editable. Reveal its ancestor buttons on demand.
+        const form=panel.input.form;
+        const address=node("span");
+        address.className="pretty-address";
+        address.setAttribute("aria-hidden","true");
+        form.append(address);
+        panel.updateAddress=()=>{address.textContent=panel.current?.replace(/[\\/]+/g," › ") || "";};
+        panel.updateAddress();
+        form.addEventListener("keydown",event=>{
+            if(event.key==="Escape"){panel.input.value=panel.current||"";panel.input.blur();}
+        });
         panel.list.addEventListener("contextmenu",event=>{
             if(event.defaultPrevented || !panel.current || panel.busy) return;
             event.preventDefault();
@@ -1061,8 +1516,8 @@ globalThis.fwWorkspace = (() => {
         if(event.button!==0 || !event.target.closest(".file-row"))return;
         if(event.altKey && !event.ctrlKey && !event.shiftKey){
             const panel=panels.find(p=>p.list.contains(event.target));
-            const entry=panel?.entries[[...panel.list.children].indexOf(event.target.closest(".file-row"))];
-            if(entry?.path && !panel.busy && ["file","directory"].includes(entry.kind)){
+            const entry=event.target.closest(".file-row").fwEntry;
+            if(panel && entry?.path && !panel.busy && ["file","directory"].includes(entry.kind)){
                 event.preventDefault();
                 api("drag",entry.path).catch(fail);
             }
@@ -1072,38 +1527,111 @@ globalThis.fwWorkspace = (() => {
         const source=panels.find(p=>p.list.contains(event.target));
         if (!source || source.busy) return;
         const row=event.target.closest(".file-row");
-        const entry=source.entries[[...source.list.children].indexOf(row)];
+        const entry=row.fwEntry;
         if (!entry?.path || !["file","directory"].includes(entry.kind)) return;
-        drag={source,row,entry,x:event.clientX,y:event.clientY};
+        drag={source,row,entry,id:event.pointerId,x:event.clientX,y:event.clientY};
     });
+    let highlighted;
+    function highlight(target){
+        if(highlighted===target)return;
+        highlighted?.classList.remove("dock-target");
+        highlighted=target;
+        highlighted?.classList.add("dock-target");
+    }
+    function dockButton(e){
+        return document.elementFromPoint(e.clientX,e.clientY)?.closest(".toolbar.actions button");
+    }
+    function performDrop(source,control){
+        if(source.busy || byId("explorer-view").hidden || document.querySelector("dialog[open]"))return;
+        source.activate();
+        if(control.id==="analyze-current-directory"){
+            const item=source.selected;
+            if(!item || item.kind!=="directory"){
+                showOperationMessage(fwText("Select a single folder for disk analysis."),false);
+                return;
+            }
+            if(!control.disabled && openStorageDirectory(item.path))return;
+        }else if(!control.disabled){
+            // Reuse the click path, including identity capture, review and trash confirmation.
+            control.click();
+            return;
+        }
+        showOperationMessage(fwText("This selection cannot be dropped here."),false);
+    }
     function clear(){
         drag=null;
+        highlight(null);
         panels.forEach(p=>p.element.classList.remove("drop-target"));
     }
     function outbound(e){
-        if(!drag || !(e.buttons&1) || Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<8)return;
+        if(!drag || drag.id!==e.pointerId || !(e.buttons&1) || Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<8)return;
         const {entry}=drag;
         clear();
         api("drag",entry.path).catch(fail);
     }
     document.documentElement.addEventListener("pointerleave",outbound);
     document.addEventListener("pointermove",e=>{
+        if(!drag || e.pointerId!==drag.id)return;
+        if(!(e.buttons&1))return clear();
         if(e.clientX<=3 || e.clientY<=3 || e.clientX>=innerWidth-4 || e.clientY>=innerHeight-4)return outbound(e);
-        if (!drag) return;
+        if(Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<8)return;
+        drag.started=true;
+        highlight(dockButton(e));
         for (const p of panels) p.element.classList.toggle("drop-target",
             p!==drag.source && p.element.contains(e.target));
     });
     document.addEventListener("pointercancel",clear);
     window.addEventListener("blur",clear);
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")clear();});
     document.addEventListener("pointerup",e=>{
-        if (!drag) return;
-        const {source,row,entry}=drag;
+        if (!drag || drag.id!==e.pointerId) return;
+        const {source,row,entry,started}=drag;
         clear();
+        if(!started || source.busy || !row.isConnected || row.fwEntry!==entry ||
+            !source.list.contains(row) || document.querySelector("dialog[open]"))return;
+        const control=dockButton(e);
         const target=panels.find(p=>p!==source && p.element.contains(e.target));
-        if (!dualPane || !target?.current || target.busy || source.busy || !row.isConnected || document.querySelector("dialog[open]")) return;
+        if(!control && (!dualPane || !target?.current || target.busy))return;
         if (!source.marked.has(entry)) source.select(entry,row);
-        batch(source,e.shiftKey?"move":"copy",target.current);
+        if(control)performDrop(source,control);
+        else batch(source,e.shiftKey?"move":"copy",target.current);
     });
+
+    // Native drops can bring paths that have no row in a Fileonaut panel.
+    async function nativeDockDrop(paths,panel,control){
+        const folder=panel.current;
+        const rows=new Map(panel.entries.map(e=>[e.path,e]));
+        if(paths.every(path=>rows.has(path))){
+            const entries=paths.map(path=>rows.get(path));
+            if(entries.some(e=>!["file","directory"].includes(e.kind)))throw Error(fwText("This selection cannot be dropped here."));
+            panel.marked=new Set(entries);
+            panel.anchor=entries[0];
+            panel.selected=entries.length===1?entries[0]:null;
+            panel.refreshSelection();
+            performDrop(panel,control);
+            return;
+        }
+        const action=control.dataset.fileOperation;
+        if(control.id==="trash-button" || (action==="rename" && paths.length!==1))
+            throw Error(fwText("Open these items in a Fileonaut panel first."));
+        const items=[];
+        for(const path of paths){
+            const kind=await api("kind",path);
+            if(!["file","directory"].includes(kind))throw Error(fwText("This selection cannot be dropped here."));
+            items.push({path,kind,name:basename(path)});
+        }
+        const current=()=>panel===activeExplorerPanel && folder===panel.current && !panel.busy &&
+            !byId("explorer-view").hidden && !document.querySelector("dialog[open]");
+        if(!current())return;
+        if(control.id==="analyze-current-directory"){
+            if(items.length!==1 || items[0].kind!=="directory" || !openStorageDirectory(items[0].path))
+                throw Error(fwText("Select a single folder for disk analysis."));
+        }else if(action==="rename")beginFileOperation(action,items[0]);
+        else if(action==="copy" || action==="move"){
+            const captured=await capture(items,current);
+            if(current())transfer(captured,folder,action);
+        }
+    }
     panels.forEach(install);
     document.addEventListener("keydown",event=>{
         if (byId("explorer-view").hidden || !activeExplorerPanel || event.defaultPrevented ||
@@ -1114,5 +1642,5 @@ globalThis.fwWorkspace = (() => {
             key:event.key,ctrlKey:true,shiftKey:event.shiftKey,cancelable:true
         }));
     });
-    return {crossVolume,finishMove,drop:guard(drop),completion,commands,menu,open,native,batch,decorate,browseArchive:guard(browseArchive)};
+    return {fileUsers,crossVolume,finishMove,drop:guard(drop),nativeDockDrop:guard(nativeDockDrop),completion,commands,menu,open,native,batch,decorate,forgetRows,browseArchive:guard(browseArchive)};
 })();

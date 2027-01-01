@@ -1,18 +1,39 @@
-# FileWorks
+# Fileonaut
 
-[**Windows downloads**](https://github.com/OmerY1121/fileworks-releases) · [Türkçe](#türkçe) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/OmerY1121/fileworks-releases/issues/new/choose)
+**Two folders, one window.** Keep your project on the left and your backup on the right. Compare folders, collect files in a basket and see how much space will remain before you copy.
 
-FileWorks is a dual-pane file manager for Windows. I wanted to compare folders, unpack archives and find duplicate files without switching between programs. Some of the buttons and icons take their cues from Android Gingerbread and Jelly Bean.
+**Free on GitHub** · [Download the 1.0.0 source ZIP](https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip) · [Release notes](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0) · [Türkçe](#türkçe)
 
-![FileWorks 0.10.4 with the project folder on the left and the backup drive on the right](images/files.png)
+**Support development** · After Microsoft Store approval, you’ll be able to buy Fileonaut for a one-time **$1.99** in the US. The Store handles installation and updates. Both editions include the same file tools, with no subscription. Local prices may vary.
 
-Press **Space** to preview a selected file, **Ctrl+F** to filter the current folder or **Ctrl+Shift+T** to reopen a closed tab. To rename several files, select them and press **F2**. You can review each new name before applying it.
+![Two folders, one window.](images/windows-dark.png)
+
+<details>
+<summary>Browse the same folders in light mode</summary>
+
+![Browse the same folders in light mode](images/windows-light.png)
+
+</details>
+
+Press **Space** for a preview, **Ctrl+F** to filter a folder or **Ctrl+Shift+T** to reopen the last tab.
+
+<details>
+<summary>Rename a whole photo shoot</summary>
+
+Select the photos, press **F2** and type `Coast-`. Choose **Preview changes** to check each name.
+
+</details>
+
+<details>
+<summary>Check available space before copying</summary>
+
+Drag a file to **Copy** on the Dock. Check its destination and the estimated free space.
+
+</details>
 
 ## Current version
 
-0.10.4
-
-The Windows installer is a public beta. It needs an internet connection for activation and periodic checks. See the [beta terms and privacy notice](https://github.com/OmerY1121/fileworks-releases/blob/main/TERMS.md) before installing. Test file operations on copies. Some operations cannot be fully undone.
+1.0.0
 
 ## Building from source
 
@@ -37,15 +58,44 @@ Release signing keys are kept outside this repository. The [file operations guid
 
 Proprietary software. All rights reserved.
 
+### Coming from FileWorks 0.10.4?
+
+This release contains source code. It does not install over FileWorks. Finish queued work and back up recovery data before switching versions. The Store edition keeps its own settings and history.
+
+[Report a problem](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Privacy notice](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Previous Windows beta](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)
+
 ## Türkçe
 
-[**Windows sürümünü indir**](https://github.com/OmerY1121/fileworks-releases) · [Sürüm notları](CHANGELOG.md) · [Sorun bildir](https://github.com/OmerY1121/fileworks-releases/issues/new/choose)
+**İki klasör, tek pencere.** Solda projeniz, sağda yedeğiniz. İki klasörü karşılaştırın, farklı klasörlerden dosyaları sepette toplayın ve hedef diskte ne kadar yer kalacağını kopyalamadan önce görün.
 
-FileWorks, Windows için çift panelli bir dosya yöneticisi. Klasörleri karşılaştırırken, arşiv açarken ya da aynı dosyanın kopyalarını ararken sürekli program değiştiriyordum. FileWorks’ü bu işleri tek yerde yapabilmek için yazmaya başladım. Bazı düğme ve simgelerde Android’in Gingerbread ve Jelly Bean döneminden esinlendim.
+**GitHub’da ücretsiz** · [1.0.0 kaynak kodunu indir](https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip) · [Sürüm notları](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0)
 
-Seçtiğiniz dosyayı önizlemek için **Boşluk**, açık klasördeki listeyi filtrelemek için **Ctrl+F**, kapattığınız sekmeyi geri açmak için **Ctrl+Shift+T** tuşlarına basın. Birden fazla dosyayı seçip **F2** ile adlarını topluca değiştirebilirsiniz. Onaylamadan önce yeni adları tek tek görebilirsiniz.
+**Geliştirmeye destek** · Microsoft Store onayından sonra Fileonaut’u mağazadan tek seferlik **1,99 ABD dolarına** satın alabilirsiniz. Kurulumu ve güncellemeleri mağaza yönetir. İki sürümde de aynı dosya araçları bulunur. Abonelik yoktur. Yerel fiyatlar değişebilir.
 
-Windows için 0.10.4 sürümü açık betada. İlk etkinleştirme ve sonraki doğrulamalar için internet bağlantısı gerekir. Kurmadan önce [beta koşullarını ve gizlilik bildirimini](https://github.com/OmerY1121/fileworks-releases/blob/main/TERMS.md) okuyun. Bazı işlemler tamamen geri alınamadığı için ilk denemelerinizi kopyalar üzerinde yapın.
+![İki klasör, tek pencere.](images/windows-dark.png)
+
+<details>
+<summary>Aynı klasörleri açık temada inceleyin</summary>
+
+![Aynı klasörleri açık temada inceleyin](images/windows-light.png)
+
+</details>
+
+**Boşluk** ile dosyayı önizleyin. **Ctrl+F** ile klasörü filtreleyin. **Ctrl+Shift+T** ile son sekmeyi geri açın.
+
+<details>
+<summary>Bir çekimin tüm fotoğraflarını adlandırın</summary>
+
+Fotoğrafları seçip **F2** tuşuna basın. `Coast-` yazıp **Değişiklikleri önizle** seçeneğiyle yeni adları kontrol edin.
+
+</details>
+
+<details>
+<summary>Kopyalamadan önce diskteki alanı kontrol edin</summary>
+
+Bir dosyayı Dock’taki **Kopyala** simgesine sürükleyin. Hedefi ve tahmini boş alanı kontrol edin.
+
+</details>
 
 ### Kaynak koddan derleme
 
@@ -68,4 +118,10 @@ Yayımlanan sürümlerin imza anahtarları depoda yer almaz. [Dosya işlemleri k
 
 ### Lisans
 
-FileWorks’ün tüm hakları saklıdır.
+Fileonaut’un tüm hakları saklıdır.
+
+### FileWorks 0.10.4 kullanıyorsanız
+
+Bu sürüm kaynak kodu içerir. ZIP dosyası mevcut kurulumu güncellemez. Geçişten önce bekleyen işlemleri bitirin ve kurtarma kayıtlarınızı yedekleyin. Store sürümü ayarlarını ve geçmişini ayrı tutar.
+
+[Sorun bildir](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Gizlilik bildirimi](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Önceki Windows betası](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)

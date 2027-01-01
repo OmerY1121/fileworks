@@ -2,16 +2,44 @@ LangString FWfolder ${LANG_ENGLISH} "Extract to folder"
 LangString FWfolder ${LANG_TURKISH} "Klasöre çıkart"
 LangString FWhere ${LANG_ENGLISH} "Extract here"
 LangString FWhere ${LANG_TURKISH} "Buraya çıkart"
-LangString FWzip ${LANG_ENGLISH} "Create ZIP with FileWorks"
-LangString FWzip ${LANG_TURKISH} "FileWorks ile ZIP oluştur"
-LangString FWextract ${LANG_ENGLISH} "Extract with FileWorks"
-LangString FWextract ${LANG_TURKISH} "FileWorks ile çıkart"
-LangString FWinspect ${LANG_ENGLISH} "View in FileWorks"
-LangString FWinspect ${LANG_TURKISH} "FileWorks ile görüntüle"
-LangString FileWorksReview ${LANG_ENGLISH} "Review delivery in FileWorks"
-LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
+LangString FWzip ${LANG_ENGLISH} "Create ZIP with Fileonaut"
+LangString FWzip ${LANG_TURKISH} "Fileonaut ile ZIP oluştur"
+LangString FWextract ${LANG_ENGLISH} "Extract with Fileonaut"
+LangString FWextract ${LANG_TURKISH} "Fileonaut ile çıkart"
+LangString FWinspect ${LANG_ENGLISH} "View in Fileonaut"
+LangString FWinspect ${LANG_TURKISH} "Fileonaut ile görüntüle"
+LangString FileonautReview ${LANG_ENGLISH} "Review delivery in Fileonaut"
+LangString FileonautReview ${LANG_TURKISH} "Teslimi Fileonaut ile incele"
+
+!macro NSIS_HOOK_PREINSTALL
+  ReadRegStr $0 HKCU "${UNINSTKEY}" "MainBinaryName"
+  ${If} $0 == "fileworks-desktop.exe"
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\fileworks-desktop.exe" "FileWorks"
+  ${EndIf}
+!macroend
+
+; Only migrate default links that point to the old executable in this installation.
+!macro MigrateFileWorksShortcut folder
+  ${If} $OldMainBinaryName == "fileworks-desktop.exe"
+  ${AndIf} ${FileExists} "${folder}\FileWorks.lnk"
+  ${AndIfNot} ${FileExists} "${folder}\${PRODUCTNAME}.lnk"
+    !insertmacro IsShortcutTarget "${folder}\FileWorks.lnk" "$INSTDIR\fileworks-desktop.exe"
+    Pop $0
+    ${If} $0 = 1
+      !insertmacro SetShortcutTarget "${folder}\FileWorks.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+      Rename "${folder}\FileWorks.lnk" "${folder}\${PRODUCTNAME}.lnk"
+    ${EndIf}
+  ${EndIf}
+!macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  ; Refresh the executable and existing links after in-place upgrades.
+  ; SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT. Keep custom links intact.
+  System::Call 'shell32::SHChangeNotify(i 0x2000, i 0x2005, w "$INSTDIR\${MAINBINARYNAME}.exe", p 0)'
+  IfFileExists "$DESKTOP\${PRODUCTNAME}.lnk" 0 +2
+    System::Call 'shell32::SHChangeNotify(i 0x2000, i 0x2005, w "$DESKTOP\${PRODUCTNAME}.lnk", p 0)'
+  IfFileExists "$SMPROGRAMS\${PRODUCTNAME}.lnk" 0 +2
+    System::Call 'shell32::SHChangeNotify(i 0x2000, i 0x2005, w "$SMPROGRAMS\${PRODUCTNAME}.lnk", p 0)'
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorksfolder" "" "$(FWfolder)"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorksfolder" "MultiSelectModel" "Single"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.7z\shell\FileWorksfolder\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --folder "%1"'
@@ -30,7 +58,7 @@ LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorkshere" "" "$(FWhere)"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorkshere" "MultiSelectModel" "Single"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.zip\shell\FileWorkshere\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --here "%1"'
-  WriteRegStr HKCU "Software\Classes\FileWorks.Archive" "" "FileWorks Archive"
+  WriteRegStr HKCU "Software\Classes\FileWorks.Archive" "" "Fileonaut Archive"
   WriteRegStr HKCU "Software\Classes\FileWorks.Archive\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --browse "%1"'
   WriteRegStr HKCU "Software\Classes\.zip\OpenWithProgids" "FileWorks.Archive" ""
   WriteRegStr HKCU "Software\Classes\.7z\OpenWithProgids" "FileWorks.Archive" ""
@@ -71,10 +99,10 @@ LangString FileWorksReview ${LANG_TURKISH} "Teslimi FileWorks ile incele"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksinspect" "" "$(FWinspect)"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksinspect" "MultiSelectModel" "Single"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gzip\shell\FileWorksinspect\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --inspect "%1"'
-  WriteRegStr HKCU "Software\Classes\*\shell\FileWorksDelivery" "" "$(FileWorksReview)"
+  WriteRegStr HKCU "Software\Classes\*\shell\FileWorksDelivery" "" "$(FileonautReview)"
   WriteRegStr HKCU "Software\Classes\*\shell\FileWorksDelivery" "MultiSelectModel" "Single"
   WriteRegStr HKCU "Software\Classes\*\shell\FileWorksDelivery\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --delivery "%1"'
-  WriteRegStr HKCU "Software\Classes\Directory\shell\FileWorksDelivery" "" "$(FileWorksReview)"
+  WriteRegStr HKCU "Software\Classes\Directory\shell\FileWorksDelivery" "" "$(FileonautReview)"
   WriteRegStr HKCU "Software\Classes\Directory\shell\FileWorksDelivery" "MultiSelectModel" "Single"
   WriteRegStr HKCU "Software\Classes\Directory\shell\FileWorksDelivery\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" --delivery "%1"'
 !macroend

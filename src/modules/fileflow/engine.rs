@@ -60,11 +60,11 @@ impl<'a> ExecutionGraph<'a> {
     pub fn new(workflow: &'a Workflow, nodes: Vec<Node>) -> Result<Self, WorkflowError> {
         workflow.validate()?;
         if nodes.is_empty() {
-            return Err(WorkflowError::Invalid("FileFlow graph has no entry node"));
+            return Err(WorkflowError::Invalid("Workflow graph has no entry node"));
         }
         if nodes.len() > MAX_ACTIONS + MAX_CONDITIONS {
             return Err(WorkflowError::LimitExceeded(
-                "Too many FileFlow graph nodes",
+                "Too many workflow graph nodes",
             ));
         }
 
@@ -72,7 +72,7 @@ impl<'a> ExecutionGraph<'a> {
         reachable[0] = true;
         for (position, node) in nodes.iter().enumerate() {
             if !reachable[position] {
-                return Err(WorkflowError::Invalid("Unreachable FileFlow graph node"));
+                return Err(WorkflowError::Invalid("Unreachable workflow graph node"));
             }
             let targets = match *node {
                 Node::Condition {
@@ -85,7 +85,7 @@ impl<'a> ExecutionGraph<'a> {
                 }
                 _ => {
                     return Err(WorkflowError::Invalid(
-                        "FileFlow graph references a missing block",
+                        "Workflow graph references a missing block",
                     ));
                 }
             };
@@ -93,7 +93,7 @@ impl<'a> ExecutionGraph<'a> {
                 if let Next::Node(index) = target {
                     if index <= position || index >= nodes.len() {
                         return Err(WorkflowError::Invalid(
-                            "FileFlow graph requires a forward edge",
+                            "Workflow graph requires a forward edge",
                         ));
                     }
                     reachable[index] = true;

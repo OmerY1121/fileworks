@@ -1,4 +1,4 @@
-use fileworks::core::storage::{
+use fileonaut::core::storage::{
     DirectoryFilter, DirectoryReport, FileCategory, FileSort, ScanCancellation, ScanCompletion,
     ScanLimits, analyze_directory,
 };

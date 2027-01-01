@@ -1,4 +1,4 @@
-use fileworks::core::{
+use fileonaut::core::{
     comparison::{ComparisonResult, compare_files},
     duplicates::find_duplicates,
     hashing::{HashAlgorithm, hash_file},

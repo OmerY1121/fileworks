@@ -1,6 +1,6 @@
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::journal::Journal;
-use fileworks::core::storage::{
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::journal::Journal;
+use fileonaut::core::storage::{
     AdvancedDuplicateReport, CleanupPreview, ScanCancellation, ScanLimits,
     execute_duplicate_cleanup, find_advanced_duplicates, restore_cleanup_move,
     simulate_duplicate_cleanup,
@@ -133,7 +133,7 @@ fn overwrite_rejects_redirected_source_before_execution() {
             .success()
     );
     assert!(
-        fileworks::core::overwrite::plan_overwrite(
+        fileonaut::core::overwrite::plan_overwrite(
             root.join("alias/sub/source"),
             root.join("destination"),
             root.join("backup")

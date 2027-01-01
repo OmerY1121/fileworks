@@ -35,7 +35,7 @@ def main():
         print("Run on Linux or Windows.")
         return 1
     native = system == "Windows"
-    print(f"FileWorks | {system} | targeted Core merge validation", flush=True)
+    print(f"Fileonaut | {system} | targeted Core merge validation", flush=True)
     tests = [
         ("batch_recovery", "Batch recovery"),
         ("metadata", "Metadata staging"),

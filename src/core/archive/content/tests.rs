@@ -66,14 +66,14 @@ fn hashes_all_formats_without_extraction() {
     let fixture = tempfile::tempdir().unwrap();
 
     let mut expected = HashSink::default();
-    expected.write_all(b"FileWorks").unwrap();
+    expected.write_all(b"Fileonaut").unwrap();
 
     let expected = expected.finish();
 
     for (index, format) in FORMATS.into_iter().enumerate() {
         let root = fixture.path().join(index.to_string());
 
-        let archive = build(&root, format, b"FileWorks");
+        let archive = build(&root, format, b"Fileonaut");
 
         let original = fs::read(&archive).unwrap();
 
@@ -97,10 +97,10 @@ fn deep_comparison_matches_across_formats() {
         let left = build(
             &fixture.path().join("left"),
             ArchiveFormat::Zip,
-            b"FileWorks",
+            b"Fileonaut",
         );
 
-        let right = build(&fixture.path().join("right"), format, b"FileWorks");
+        let right = build(&fixture.path().join("right"), format, b"Fileonaut");
 
         let result = compare_archives_deep(&left, &right, ArchiveLimits::default()).unwrap();
 

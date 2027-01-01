@@ -1,6 +1,6 @@
-use fileworks::core::identity::fingerprint_file;
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
-use fileworks::core::move_finalize::{execute_move_finalization, plan_move_finalization};
+use fileonaut::core::identity::fingerprint_file;
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::move_finalize::{execute_move_finalization, plan_move_finalization};
 use std::fs;
 use std::path::PathBuf;
 

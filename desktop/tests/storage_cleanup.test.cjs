@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 require("../ui/storage_disk.js");require("../ui/storage_duplicates.js");require("../ui/storage_cleanup.js");
-const {createSession,validatePreview}=globalThis.FileWorksStorageCleanup;
+const {createSession,validatePreview}=globalThis.FileonautStorageCleanup;
 const selection={directoryJobId:"dir1",duplicateJobId:"dup1",selections:[[0,0]],pathCount:2,logicalBytes:"9007199254740993"};
 function response(prepared=false,blocked=false){return {status:blocked?"blocked-by-guardian":"ready-for-review",source_scan_complete:true,ready_for_review:!blocked,selected_groups:1,selected_copies:1,selected_paths:2,requested_logical_bytes:selection.logicalBytes,verified_logical_bytes:blocked?"0":selection.logicalBytes,blocked_groups:blocked?1:0,physical_space_reclaimed:false,advisory_only:true,groups:[{group_index:0,selected_copy_indices:[0],selected_paths:["/data/a","/data/alias"],selected_logical_bytes:selection.logicalBytes,retained_copy_verified:!blocked}],...(prepared?{plan_id:blocked?null:"cleanup-1"}:{})};}
 function normal(cmd){switch(cmd){case "storage_cleanup_preview":return response();case "storage_prepare_cleanup_plan":return response(true);case "storage_cancel_cleanup_simulation":return true;case "storage_discard_cleanup_plan":return null;default:throw Error(cmd);}}

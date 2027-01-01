@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 require("../ui/storage_disk.js");require("../ui/storage_passport.js");require("../ui/storage_family.js");
-const {createSession,validateFamily,validateGuardian}=globalThis.FileWorksStorageFamily;
+const {createSession,validateFamily,validateGuardian}=globalThis.FileonautStorageFamily;
 const record=(id="source",h="a",source=null)=>({id,associatedSource:source,historicalObservation:true,latest:{sequence:1,observedAt:"1796720000",initial:true,pathChanged:false,contentChanged:false,metadataChanged:false,observation:{displayPath:`/data/${id}`,blake3:h.repeat(64),logicalBytes:"9007199254740993",allocatedBytes:null,category:"Other",hidden:false,readonly:false}}});
 const family=(focusId="source")=>({focusId,offset:0,memberCount:3,associationCount:2,contentGroupCount:1,historyCount:1,contentVersionSequences:[1],members:[record(),record("copy","a","source"),record("changed","b","source")],associations:[{sourceId:"source",copyId:"copy",recordedContentMatches:true},{sourceId:"source",copyId:"changed",recordedContentMatches:false}],contentGroups:[{blake3:"a".repeat(64),logicalBytes:"9007199254740993",passportCount:2}],historicalObservation:true,ancestryGuaranteed:false});
 const guardian=()=>({focusId:"source",status:"RetainedCopyVerified",selectedPaths:1,verifiedSelectedIdentities:1,verifiedRemainingIdentities:1,unverifiedSelectedPaths:0,verifiedRetainedCopy:true,findings:[{displayPath:"/data/source",selected:false,state:"VerifiedRetained",detail:null},{displayPath:"/data/copy",selected:true,state:"VerifiedSelected",detail:null}],advisoryOnly:true,deletionAuthorized:false});

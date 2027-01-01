@@ -1,67 +1,81 @@
-# FileWorks
+# Fileonaut
 
-[**Download 0.10.4 beta for Windows x64**](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4) · [Türkçe](#türkçe) · [Source code](https://github.com/OmerY1121/fileworks)
+**Two folders, one window.** Keep your project on the left and your backup on the right. Compare folders, collect files in a basket and see how much space will remain before you copy.
 
-FileWorks is a dual-pane file manager for Windows 10 and 11. Open a project on the left and a backup drive on the right to compare the two folders before copying anything. You can also look inside archives, find duplicate files and rename a group of photos at once.
+**Free on GitHub** · [Download the 1.0.0 source ZIP](https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip) · [Release notes](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0) · [Türkçe](#türkçe)
 
-![FileWorks 0.10.4 showing a project folder and an archive drive side by side](https://raw.githubusercontent.com/OmerY1121/fileworks-releases/main/images/files.png)
+**Support development** · After Microsoft Store approval, you’ll be able to buy Fileonaut for a one-time **$1.99** in the US. The Store handles installation and updates. Both editions include the same file tools, with no subscription. Local prices may vary.
+
+![Two folders, one window.](images/windows-dark.png)
 
 <details>
-<summary>How to rename several photos at once</summary>
+<summary>Browse the same folders in light mode</summary>
 
-Select the photos, press **F2** and enter a prefix like `Coast-`. Choose **Preview changes** to see the new names before adding the job to the queue.
-
-![Preview of three photos renamed Coast-001.jpg through Coast-003.jpg](https://raw.githubusercontent.com/OmerY1121/fileworks-releases/main/images/rename.png)
+![Browse the same folders in light mode](images/windows-light.png)
 
 </details>
 
-## Before you install
+Press **Space** for a preview, **Ctrl+F** to filter a folder or **Ctrl+Shift+T** to reopen the last tab.
 
-The beta is free to try and requires an internet connection for activation and renewal. The 60-day beta period is the same for everyone. Reinstalling won’t restart it. You can work offline for up to 14 days after each check or until the beta ends, whichever comes first. After that, this build switches to the Free plan unless you have a paid licence.
+<details>
+<summary>Rename a whole photo shoot</summary>
 
-Cloudflare handles licence checks. Your IP address and a device identifier may be processed abroad. File names, paths and contents stay off the licence server.
+Select the photos, press **F2** and type `Coast-`. Choose **Preview changes** to check each name.
 
-Read the [terms and privacy notice](https://github.com/OmerY1121/fileworks-releases/blob/main/TERMS.md) and make a backup before trying file operations. Some Windows operations are still limited while testing continues.
+</details>
 
-1. On the [release page](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4), download `FileWorks-setup.exe` and `SHA256SUMS.txt` from **Assets**. FileWorks uses the JSON file to check for updates.
-2. Open PowerShell in the download folder and run `Get-FileHash .\FileWorks-setup.exe -Algorithm SHA256`. Compare the result with the installer entry in `SHA256SUMS.txt`. Stop if they differ.
-3. Run the installer for your Windows account. You can choose English or Turkish. Setup may need to download WebView2. Windows may show an unknown publisher warning. Leave your security settings on.
+<details>
+<summary>Check available space before copying</summary>
 
-For updates, open **Settings → Signed updates → Pre-release → Check for updates**. If verification fails, keep your current installation. Keep the `.fw.sig` file next to the app. Finish any pending jobs before uninstalling from **Windows Settings → Apps**.
+Drag a file to **Copy** on the Dock. Check its destination and the estimated free space.
 
-## Feedback
+</details>
 
-[Report a problem](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) with your FileWorks version, the steps you took and what happened. Issues are public. Leave out personal details, file paths, logs and licence codes. For security or privacy questions, email [fileworks.support@gmail.com](mailto:fileworks.support@gmail.com) without attachments.
+[Build Fileonaut from source](https://github.com/OmerY1121/fileworks#building-from-source)
+
+### Coming from FileWorks 0.10.4?
+
+This release contains source code. It does not install over FileWorks. Finish queued work and back up recovery data before switching versions. The Store edition keeps its own settings and history.
+
+[Report a problem](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Privacy notice](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Previous Windows beta](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)
 
 ## Türkçe
 
-[**Windows x64 için 0.10.4 beta sürümünü indir**](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4) · [Kaynak kodu](https://github.com/OmerY1121/fileworks) · [Koşullar ve gizlilik](https://github.com/OmerY1121/fileworks-releases/blob/main/TERMS.md)
+**İki klasör, tek pencere.** Solda projeniz, sağda yedeğiniz. İki klasörü karşılaştırın, farklı klasörlerden dosyaları sepette toplayın ve hedef diskte ne kadar yer kalacağını kopyalamadan önce görün.
 
-FileWorks, Windows 10 ve 11 için çift panelli bir dosya yöneticisidir. Solda proje klasörünüzü, sağda yedek diskinizi açıp kopyalamadan önce iki klasörü karşılaştırabilirsiniz. Arşivlerin içine bakabilir, aynı dosyanın diğer kopyalarını bulabilir ve birden fazla fotoğrafın adını tek seferde değiştirebilirsiniz.
+**GitHub’da ücretsiz** · [1.0.0 kaynak kodunu indir](https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip) · [Sürüm notları](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0)
+
+**Geliştirmeye destek** · Microsoft Store onayından sonra Fileonaut’u mağazadan tek seferlik **1,99 ABD dolarına** satın alabilirsiniz. Kurulumu ve güncellemeleri mağaza yönetir. İki sürümde de aynı dosya araçları bulunur. Abonelik yoktur. Yerel fiyatlar değişebilir.
+
+![İki klasör, tek pencere.](images/windows-dark.png)
 
 <details>
-<summary>Birden fazla fotoğrafın adı nasıl değiştirilir?</summary>
+<summary>Aynı klasörleri açık temada inceleyin</summary>
 
-Fotoğrafları seçip **F2** tuşuna basın. Ad ön eki olarak örneğin `Coast-` yazın. İşlemi sıraya eklemeden önce yeni adları görmek için **Değişiklikleri önizle** düğmesine basın.
-
-![Üç fotoğrafın yeni adlarını gösteren önizleme](https://raw.githubusercontent.com/OmerY1121/fileworks-releases/main/images/rename.png)
+![Aynı klasörleri açık temada inceleyin](images/windows-light.png)
 
 </details>
 
-### Kurulum
+**Boşluk** ile dosyayı önizleyin. **Ctrl+F** ile klasörü filtreleyin. **Ctrl+Shift+T** ile son sekmeyi geri açın.
 
-Beta ücretsizdir. İlk etkinleştirme ve sonraki doğrulamalar için internet gerekir. 60 günlük beta süresi herkes için ortaktır. Yeniden kurmak süreyi başa almaz. Her doğrulamadan sonra en fazla 14 gün çevrimdışı çalışabilirsiniz. Beta daha önce biterse bu süre de o gün sona erer. Beta sonunda ücretli lisansınız yoksa Free paketine geçersiniz.
+<details>
+<summary>Bir çekimin tüm fotoğraflarını adlandırın</summary>
 
-Lisans doğrulaması Cloudflare üzerinden yapılır. IP adresiniz ve cihazınıza ait bir tanımlayıcı yurt dışında işlenebilir. Dosya adları, yolları ve içerikleri lisans sunucusuna gönderilmez.
+Fotoğrafları seçip **F2** tuşuna basın. `Coast-` yazıp **Değişiklikleri önizle** seçeneğiyle yeni adları kontrol edin.
 
-Kurulumdan önce [koşulları ve gizlilik bildirimini](https://github.com/OmerY1121/fileworks-releases/blob/main/TERMS.md) okuyun. İlk denemelerinizi dosyalarınızın kopyalarıyla yapın. Testler sürdüğü için bazı Windows işlemleri sınırlıdır.
+</details>
 
-1. [Sürüm sayfasında](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4) **Assets** bölümünden `FileWorks-setup.exe` ve `SHA256SUMS.txt` dosyalarını indirin. JSON dosyasını uygulama güncelleme sırasında kullanır.
-2. İndirdiğiniz klasörde PowerShell’i açıp `Get-FileHash .\FileWorks-setup.exe -Algorithm SHA256` komutunu çalıştırın. Sonuç `SHA256SUMS.txt` içindeki kurulum dosyasının özetiyle eşleşmiyorsa kurulumu durdurun.
-3. Kurulum dosyasını çalıştırıp Türkçe veya İngilizceyi seçin. FileWorks yalnızca kendi Windows hesabınıza kurulur. WebView2 eksikse kurulum internet bağlantısı isteyebilir. Windows bilinmeyen yayıncı uyarısı verebilir. Güvenlik ayarlarını açık tutun.
+<details>
+<summary>Kopyalamadan önce diskteki alanı kontrol edin</summary>
 
-Güncellemek için **Ayarlar → İmzalı güncellemeler → Ön sürüm → Güncellemeleri denetle** yolunu izleyin. Doğrulama başarısız olursa mevcut sürümü kullanmaya devam edin. Uygulamanın yanındaki `.fw.sig` dosyasını silmeyin. FileWorks’ü kaldırmak için bekleyen işlemleri tamamlayıp **Windows Ayarları → Uygulamalar** bölümünü açın.
+Bir dosyayı Dock’taki **Kopyala** simgesine sürükleyin. Hedefi ve tahmini boş alanı kontrol edin.
 
-### Geri bildirim
+</details>
 
-[Sorun bildirirken](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) kullandığınız sürümü, hangi adımları izlediğinizi ve ne olduğunu yazmanız yeterli. Bildirimler herkese açıktır. Kişisel bilgilerinizi, dosya yollarını, günlükleri ve lisans kodlarını paylaşmayın. Güvenlik veya gizlilikle ilgili konularda [fileworks.support@gmail.com](mailto:fileworks.support@gmail.com) adresine ek göndermeden yazabilirsiniz.
+[Kaynak koddan derleme](https://github.com/OmerY1121/fileworks#kaynak-koddan-derleme)
+
+### FileWorks 0.10.4 kullanıyorsanız
+
+Bu sürüm kaynak kodu içerir. ZIP dosyası mevcut kurulumu güncellemez. Geçişten önce bekleyen işlemleri bitirin ve kurtarma kayıtlarınızı yedekleyin. Store sürümü ayarlarını ve geçmişini ayrı tutar.
+
+[Sorun bildir](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Gizlilik bildirimi](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Önceki Windows betası](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)

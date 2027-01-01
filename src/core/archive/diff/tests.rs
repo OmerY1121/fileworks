@@ -143,7 +143,7 @@ fn compares_real_archives_across_formats() {
     let zip = fixture.path().join("archive.zip");
     let tar = fixture.path().join("archive.tar");
 
-    fs::write(&source, b"FileWorks").unwrap();
+    fs::write(&source, b"Fileonaut").unwrap();
 
     let limits = ArchiveLimits::default();
 

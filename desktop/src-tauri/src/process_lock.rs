@@ -38,7 +38,7 @@ pub(super) fn acquire(root: &Path) -> Result<File, String> {
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(TryLockError::WouldBlock) => {
-            Err("Another FileWorks instance is performing an operation.".into())
+            Err("Another Fileonaut instance is performing an operation.".into())
         }
         Err(TryLockError::Error(error)) => Err(error.to_string()),
     }

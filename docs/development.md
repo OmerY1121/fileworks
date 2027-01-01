@@ -24,7 +24,7 @@ Test summaries are generated for each platform.
 
 ## Versioning
 
-FileWorks uses semantic versioning.
+Fileonaut uses semantic versioning.
 
 Keep the root and desktop package versions, lockfiles,
 Tauri configuration, frontend version labels, GUI test

@@ -39,7 +39,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         for (const [label, panel, field] of [
             [fwText("Extract archive"), "extract", "source"],
             [fwText("Inspect archive"), "inspect", "source"],
-            [fwText("Run X-Ray"), "xray", "source"],
+            [fwText("Check for risks"), "xray", "source"],
             [fwText("Create verification manifest"), "verified", "manifestSource"],
             [fwText("Simulate extraction"), "simulate", "source"]
         ]) {
@@ -125,8 +125,8 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     }
 
     function transfer(action) {
-        const studio = globalThis.FileWorksArchiveStudio;
-        const forms = globalThis.FileWorksArchiveForms;
+        const studio = globalThis.FileonautArchiveStudio;
+        const forms = globalThis.FileonautArchiveForms;
 
         if (!studio || !forms) {
             throw new Error(fwText("Archive tools are unavailable."));
@@ -338,12 +338,16 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         zip.title = fwText("Create ZIP");
         const extract = button(fwText("Extract"), () => /\.(7z|rar)$/i.test(panel.selected?.path)
             ? globalThis.fwWorkspace.native(panel,false) : quick(panel, "extract"));
-        const star = button("☆", () => {
+        const star = button("", () => {
             const paths = favorites().filter(path => path !== panel.current);
             if (!favorites().includes(panel.current)) paths.unshift(panel.current);
             savePreference("fw.folders", JSON.stringify(paths.slice(0, 20)));
             document.dispatchEvent(new Event("fileworks:selection"));
         });
+        star.className="favorite-folder";
+        star.innerHTML=icon("star");
+        zip.className="quick-zip";
+        extract.className="quick-extract";
         star.title = fwText("Favorite folder");
         star.setAttribute("aria-label", star.title);
         const folders = document.createElement("select");
@@ -367,7 +371,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             extract.disabled = panel.busy;
             star.disabled = panel.busy || !panel.current;
             const paths = favorites();
-            star.textContent = paths.includes(panel.current) ? "★" : "☆";
+            star.setAttribute("aria-pressed",String(paths.includes(panel.current)));
             folders.hidden = !paths.length;
             folders.disabled = panel.busy;
             if (folders.dataset.paths !== JSON.stringify(paths)) {
@@ -406,6 +410,11 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
                 if (!panel || panel.busy || !panel.current) return;
                 if (target) target.activate();
                 const paths = payload.paths;
+                const dock=hovered?.closest(".toolbar.actions button");
+                if(dock){
+                    globalThis.fwWorkspace.nativeDockDrop(paths,panel,dock);
+                    return;
+                }
                 if (paths.length === 1 && /\.(7z|rar)$/i.test(paths[0])) {
                     globalThis.fwWorkspace.native(panel,false,[{path:paths[0]}],false,target?.current);
                     return;
@@ -504,7 +513,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             .addEventListener("click", () => closeMenu());
     }
 
-    globalThis.FileWorksArchiveExplorer = Object.freeze({
+    globalThis.FileonautArchiveExplorer = Object.freeze({
         validEntry,
         isArchive,
         external,

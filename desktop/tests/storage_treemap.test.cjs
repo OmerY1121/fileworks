@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../ui/storage_disk.js");
 require("../ui/storage_treemap.js");
-const { request, validateMap, percent, createNavigator } = globalThis.FileWorksStorageTreemap;
+const { request, validateMap, percent, createNavigator } = globalThis.FileonautStorageTreemap;
 const ready = jobId => ({ phase: "ready", jobId });
 const deferred = () => { let resolve, reject; const promise = new Promise((a,b) => { resolve=a; reject=b; }); return { promise, resolve, reject }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));

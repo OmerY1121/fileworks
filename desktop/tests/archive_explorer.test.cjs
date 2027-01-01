@@ -18,7 +18,7 @@ vm.runInContext(
     context
 );
 
-const api = context.FileWorksArchiveExplorer;
+const api = context.FileonautArchiveExplorer;
 
 function file(path) {
     return { path, kind: "file" };

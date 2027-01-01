@@ -1,9 +1,9 @@
-use fileworks::core::compare_merge::{
+use fileonaut::core::compare_merge::{
     CompareContext, CompareError, CompareLimits, CompareMode, CompareOptions, CsvCompareOptions,
     CsvComparison, CsvRowId, JsonComparison, StructuredChange, compare_csv_files,
     compare_json_files,
 };
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::storage::ScanCancellation;
 use std::fs;
 use std::path::Path;
 

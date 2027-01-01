@@ -1,7 +1,7 @@
-use fileworks::core::comparison::{ComparisonResult, compare_files};
-use fileworks::core::duplicates::find_duplicates;
-use fileworks::core::hashing::{BUFFER_SIZE, HashAlgorithm, hash_file, hash_reader};
-use fileworks::core::scanner::ScanOptions;
+use fileonaut::core::comparison::{ComparisonResult, compare_files};
+use fileonaut::core::duplicates::find_duplicates;
+use fileonaut::core::hashing::{BUFFER_SIZE, HashAlgorithm, hash_file, hash_reader};
+use fileonaut::core::scanner::ScanOptions;
 use std::fs;
 use std::io::{self, Read};
 use std::path::PathBuf;
@@ -83,7 +83,7 @@ fn supports_short_reads() {
         }
     }
 
-    let data = b"FileWorks regression test";
+    let data = b"Fileonaut regression test";
 
     for algorithm in [HashAlgorithm::Sha256, HashAlgorithm::Blake3] {
         assert_eq!(

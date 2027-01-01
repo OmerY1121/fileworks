@@ -1,6 +1,6 @@
 //! Server-owned merge previews, reviewed drafts and explicit original-preserving execution.
 use super::Job;
-use fileworks::core::compare_merge::*;
+use fileonaut::core::compare_merge::*;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -376,7 +376,6 @@ pub async fn compare_studio_capture_baseline(
     left: PathBuf,
     right: PathBuf,
 ) -> Result<usize, String> {
-    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
@@ -398,7 +397,6 @@ pub async fn compare_studio_merge_preview(
     job_id: u64,
     request_json: String,
 ) -> Result<String, String> {
-    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let request: Request = parse(&request_json)?;
     let root = root(&app)?;
@@ -449,7 +447,6 @@ pub async fn compare_studio_merge_prepare(
     session_id: u64,
     resolutions_json: String,
 ) -> Result<String, String> {
-    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let resolutions: Vec<MergeResolution> = parse(&resolutions_json)?;
     let root = root(&app)?;
@@ -498,7 +495,6 @@ pub async fn compare_studio_merge_execute(
     confirmed: bool,
     retain_originals: Option<bool>,
 ) -> Result<String, String> {
-    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     run_reviewed_merge(
         app,
@@ -521,7 +517,6 @@ pub async fn compare_studio_merge_execute_volumes(
     confirmed: bool,
     retain_originals: Option<bool>,
 ) -> Result<String, String> {
-    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     run_reviewed_merge(
         app,
@@ -555,7 +550,7 @@ async fn run_reviewed_merge(
             ensure_state_root(&root)?;
             let volumes = if multi_volume {
                 use tauri_plugin_dialog::DialogExt;
-                if cfg!(windows) && !cfg!(feature = "beta-native-validation") {
+                if cfg!(windows) && !cfg!(feature = "native-validation") {
                     return Err(crate::localize(
                         "Multi-volume execution requires the Windows validation build",
                         "Birden fazla diskte uygulama için Windows doğrulama sürümü gerekir",
@@ -585,7 +580,6 @@ async fn run_reviewed_merge(
             } else {
                 None
             };
-            fileworks::license::Feature::Studio.require()?;
             let Phase::Draft { value, .. } = std::mem::replace(&mut session.phase, Phase::Consumed)
             else {
                 return Err("Missing reviewed draft".into());
@@ -664,7 +658,7 @@ pub fn compare_studio_merge_close(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fileworks::core::storage::ScanCancellation;
+    use fileonaut::core::storage::ScanCancellation;
     fn ctx() -> CompareContext {
         CompareContext::new(CompareOptions::default(), ScanCancellation::new())
     }
@@ -1014,7 +1008,6 @@ pub async fn compare_studio_save_baseline(
     job_id: u64,
     baseline_id: String,
 ) -> Result<(), String> {
-    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
@@ -1035,7 +1028,6 @@ pub async fn compare_studio_load_baseline(
     job_id: u64,
     baseline_id: String,
 ) -> Result<usize, String> {
-    fileworks::license::Feature::Studio.require()?;
     primary(&window)?;
     let root = root(&app)?;
     let job = Job::begin(job_id)?;
@@ -1085,7 +1077,7 @@ pub async fn compare_studio_recover_volume(
 ) -> Result<String, String> {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
     primary(&window)?;
-    if cfg!(windows) && !cfg!(feature = "beta-native-validation") {
+    if cfg!(windows) && !cfg!(feature = "native-validation") {
         return Err("Multi-volume recovery requires the Windows validation build".into());
     }
     let root = root(&app)?;
@@ -1138,7 +1130,7 @@ pub async fn compare_studio_restore_original(
 #[cfg(test)]
 mod persistence_tests {
     use super::*;
-    use fileworks::core::storage::ScanCancellation;
+    use fileonaut::core::storage::ScanCancellation;
     fn ctx() -> CompareContext {
         CompareContext::new(CompareOptions::default(), ScanCancellation::new())
     }

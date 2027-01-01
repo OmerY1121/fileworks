@@ -1,6 +1,6 @@
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::{
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::{
     GuardianCandidate, GuardianContent, GuardianFileState, GuardianStatus, MAX_GUARDIAN_CANDIDATES,
     PassportStore, ScanCancellation, ScanLimits, assess_last_copy, find_advanced_duplicates,
     read_storage_metadata,

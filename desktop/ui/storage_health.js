@@ -1,7 +1,7 @@
 var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/\{\}/g, () => args.shift()) : key);
 (() => {
     "use strict";
-    const disk = globalThis.FileWorksStorageDisk, duplicates = globalThis.FileWorksStorageDuplicates;
+    const disk = globalThis.FileonautStorageDisk, duplicates = globalThis.FileonautStorageDuplicates;
     const PAGE = 50;
     const levels = ["low", "needs_attention", "good"];
     const reasons = new Set(["not_requested", "invalid_capacity", "quota_ambiguous", "incomplete_inventory", "empty_inventory", "scope_mismatch", "inconsistent_inventory"]);
@@ -101,7 +101,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         return Object.freeze({snapshot:()=>state,duplicateAvailable:()=>!!duplicateRequest(),load,configure,assess,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}});
     }
     const session=createSession((cmd,args)=>window.__TAURI__.core.invoke(cmd,args),disk.session,duplicates.session);
-    globalThis.FileWorksStorageHealth=Object.freeze({createSession,validateReport,validateAdvice,validateVolumePage,session});
+    globalThis.FileonautStorageHealth=Object.freeze({createSession,validateReport,validateAdvice,validateVolumePage,session});
     if(typeof document==="undefined")return;
     function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
     function btn(text,fn){const n=el("button","",text);n.type="button";n.addEventListener("click",fn);return n;}
@@ -110,7 +110,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         const controls=el("section","fw-disk-block"), results=el("section","fw-disk-block"), status=el("p","fw-disk-status"), volume=el("select","path-input"), check=el("input"), label=el("label","fw-duplicate-select"), actions=el("div","fw-disk-actions"), output=el("textarea","fw-passport-export");
         status.setAttribute("role","status"); volume.setAttribute("aria-label",fwText("Volume for capacity assessment"));check.type="checkbox";label.append(check,el("span","",fwText("Include current duplicate inventory")));output.readOnly=true;output.setAttribute("aria-label",fwText("Privacy-preserving storage report JSON"));output.hidden=true;
         const refresh=btn(fwText("Refresh volumes"),()=>session.load(0)),prev=btn(fwText("Previous volumes"),()=>session.load(session.snapshot().page.offset-PAGE)),next=btn(fwText("Next volumes"),()=>session.load(session.snapshot().page.offset+PAGE)), run=btn(fwText("Assess storage"),()=>session.assess()),exportBtn=btn(fwText("Generate report JSON"),()=>session.assess(true));
-        const open=id=>globalThis.FileWorksStorageStudio.controller().open(id);
+        const open=id=>globalThis.FileonautStorageStudio.controller().open(id);
         actions.append(refresh,prev,next,run,exportBtn,btn(fwText("Show folder sizes"),()=>open("disk")),btn(fwText("Find duplicate files"),()=>open("duplicates")));
         controls.append(el("h3","",fwText("Assessment scope")),el("p","fw-disk-note",fwText("Capacity and duplicate inventory are independent scopes. Scores do not measure SSD wear, SMART status or hardware reliability.")),volume,label,actions,status);
         results.append(el("h3","",fwText("Storage assessment")));body.append(controls,results,output);
@@ -131,5 +131,5 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         }
         const unsub=session.subscribe(draw);draw(session.snapshot());if(!session.snapshot().page&&session.snapshot().phase==="idle")void session.load(0);return unsub;
     }
-    globalThis.FileWorksStorageStudio.registerPanel("health",render);
+    globalThis.FileonautStorageStudio.registerPanel("health",render);
 })();

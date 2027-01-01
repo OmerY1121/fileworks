@@ -1,7 +1,21 @@
 //! Detached signature over the final binary, including the bundled Tauri frontend.
-use super::*;
-use std::sync::OnceLock;
+use ed25519_dalek::{Signature, VerifyingKey};
+use sha2::{Digest, Sha256};
+use std::{fs, io::Read, sync::OnceLock};
+
 const DOMAIN: &[u8] = b"FileWorks executable v1\0";
+const INVALID: &str = "Invalid Fileonaut executable signature";
+
+fn decode<const N: usize>(s: &str) -> Result<[u8; N], &'static str> {
+    if s.len() != N * 2 || !s.is_ascii() {
+        return Err(INVALID);
+    }
+    let mut out = [0; N];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).map_err(|_| INVALID)?;
+    }
+    Ok(out)
+}
 
 fn verify_binary(input: impl Read, sig: &str, key: &str) -> Result<(), &'static str> {
     let mut hasher = Sha256::new();
@@ -17,11 +31,7 @@ pub fn check() -> Result<(), &'static str> {
     static RESULT: OnceLock<Result<(), &'static str>> = OnceLock::new();
     *RESULT.get_or_init(|| {
         let Some(key) = option_env!("FILEWORKS_INTEGRITY_PUBLIC_KEY") else {
-            return if option_env!("FILEWORKS_LICENSE_SERVER").is_some() || KEY.is_some() {
-                Err("Licence-enabled builds require an executable signing key")
-            } else {
-                Ok(())
-            };
+            return Ok(());
         };
         let exe = std::env::current_exe().map_err(|_| INVALID)?;
         let mut name = exe.as_os_str().to_owned();

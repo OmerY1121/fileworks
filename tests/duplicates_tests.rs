@@ -1,6 +1,6 @@
-use fileworks::core::duplicates::{DuplicateReport, find_duplicates};
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::scanner::ScanOptions;
+use fileonaut::core::duplicates::{DuplicateReport, find_duplicates};
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::scanner::ScanOptions;
 use std::fs;
 use std::io;
 use std::path::PathBuf;

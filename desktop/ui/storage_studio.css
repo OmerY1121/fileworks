@@ -136,6 +136,9 @@
 .fw-disk-row button { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .fw-disk-block .path-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .fw-disk-capacity { width: 100%; margin-top: 10px; accent-color: var(--accent); }
+.fw-disk-capacity[data-usage="normal"] { accent-color: #82bd00; }
+.fw-disk-capacity[data-usage="warning"] { accent-color: #ffb400; }
+.fw-disk-capacity[data-usage="critical"] { accent-color: #e52b19; }
 
 .fw-treemap-content { display: grid; gap: 12px; min-width: 0; }
 .fw-treemap-chart { display: block; width: 100%; height: clamp(240px, 42vw, 480px); border: 1px solid var(--border); border-radius: var(--radius-medium); overflow: hidden; }

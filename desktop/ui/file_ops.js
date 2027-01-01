@@ -49,8 +49,8 @@ function updateOperationButtons() {
 
     const enabled = Boolean(
         explorerInvoke &&
-        !window.fileworksTrashRunning &&
-        !window.fileworksRecoveryRunning &&
+        !window.fileonautTrashRunning &&
+        !window.fileonautRecoveryRunning &&
         !panel?.busy &&
         selected?.path &&
         ["file", "directory"].includes(selected.kind)
@@ -58,7 +58,7 @@ function updateOperationButtons() {
 
     operationButtons.forEach(button => {
         button.disabled = !enabled && !(panel?.marked.size > 1 && !panel.busy &&
-            !window.fileworksTrashRunning && !window.fileworksRecoveryRunning &&
+            !window.fileonautTrashRunning && !window.fileonautRecoveryRunning &&
             [...panel.marked].every(item => item.path && ["file","directory"].includes(item.kind)));
     });
 
@@ -76,13 +76,12 @@ function joinedPath(directory, name) {
         : directory + separator + name;
 }
 
-function beginFileOperation(action) {
+function beginFileOperation(action, selected = activeExplorerPanel?.selected) {
     const panel = activeExplorerPanel;
-    const selected = panel?.selected;
 
     if (!selected?.path || panel.busy ||
-        window.fileworksTrashRunning ||
-        window.fileworksRecoveryRunning) return;
+        window.fileonautTrashRunning ||
+        window.fileonautRecoveryRunning) return;
 
     operationRequest = {
         action,
@@ -91,14 +90,9 @@ function beginFileOperation(action) {
         allowPolicy: action === "copy" && selected.kind === "file"
     };
 
-    const title =
-        fwText(action[0].toUpperCase() + action.slice(1));
-
-    byId("operation-title").textContent =
-        `${title} ${fwText(selected.kind === "directory" ? "folder" : "file")}`;
-
-    byId("operation-confirm").textContent =
-        fwText("Queue {}", (title.toLowerCase()));
+    const title = action[0].toUpperCase() + action.slice(1);
+    byId("operation-title").textContent = fwText(title + (selected.kind === "directory" ? " folder" : " file"));
+    byId("operation-confirm").textContent = fwText("Queue " + action);
 
     byId("operation-source").value = selected.path;
 
@@ -129,6 +123,8 @@ function beginFileOperation(action) {
 
     updateCopyPolicy();
     operationDialog.showModal();
+    copySource=action==="copy"?selected:null;
+    refreshCopySpace();
     destination.focus();
     if (rename) {
         const dot = selected.name.lastIndexOf(".");
@@ -153,6 +149,27 @@ async function refreshExplorerPanels() {
     }
 }
 
+// Keep the complete reviewed plan, but render waiting jobs in batches.
+const moreJobs=document.createElement("button");
+moreJobs.hidden=true;
+moreJobs.onclick=()=>revealQueue(true);
+byId("queue-list").after(moreJobs);
+function revealQueue(expand=false){
+    const list=byId("queue-list");
+    let available=expand?100:Math.max(0,100-list.childElementCount);
+    if(available>0){
+        for(const job of operationQueue){
+            if(job.element)continue;
+            createJobElement(job);
+            updateJob(job);
+            if(--available===0)break;
+        }
+    }
+    const hidden=Math.max(0,operationQueue.length-list.childElementCount);
+    moreJobs.hidden=!hidden;
+    moreJobs.textContent=fwText("More results")+" ("+hidden+")";
+}
+
 function createJobElement(job) {
     const card = document.createElement("article");
     card.className = "queue-item";
@@ -163,7 +180,7 @@ function createJobElement(job) {
     const title = document.createElement("strong");
     title.textContent = job.archive
         ? job.label
-        : fwText(job.action).toLocaleUpperCase(globalThis.fileWorksLocale);
+        : fwText(job.action).toLocaleUpperCase(globalThis.fileonautLocale);
 
     const cancel = document.createElement("button");
     cancel.textContent = fwText("Cancel");
@@ -223,7 +240,7 @@ function retryTransfer(job){
 
 function updateJob(job) {
     if (job.archive) {
-        globalThis.FileWorksArchiveQueue.update(job);
+        globalThis.FileonautArchiveQueue.update(job);
         return;
     }
 
@@ -288,7 +305,7 @@ function updateJob(job) {
 
 async function cancelJob(job) {
     if (job.archive) {
-        return globalThis.FileWorksArchiveQueue.cancel(job);
+        return globalThis.FileonautArchiveQueue.cancel(job);
     }
 
     if (job.state === "queued") {
@@ -296,7 +313,7 @@ async function cancelJob(job) {
         job.message = fwText("Cancelled before execution");
         updateJob(job);
 
-        globalThis.FileWorksArchiveQueue.pruneFinished(
+        globalThis.FileonautArchiveQueue.pruneFinished(
             operationQueue
         );
 
@@ -332,7 +349,7 @@ async function cancelJob(job) {
 
 async function executeJob(job) {
     if (job.archive) {
-        return globalThis.FileWorksArchiveQueue.execute(job);
+        return globalThis.FileonautArchiveQueue.execute(job);
     }
 
     job.state = "running";
@@ -341,6 +358,7 @@ async function executeJob(job) {
         : fwText("Preparing operation...");
     updateJob(job);
 
+    const meter=fwTransfers.track(fwText(job.action==="move"?"Move":job.action==="rename"?"Rename":"Copy"),job.source,"transfers",0);
     let polling = false;
 
     const timer = setInterval(async () => {
@@ -355,6 +373,7 @@ async function executeJob(job) {
             );
 
             if (progress && job.state === "running") {
+                meter.report(progress.session_bytes??progress.transferred_bytes,progress.total_bytes,progress.transferred_bytes);
                 job.progress = progress;
                 updateJob(job);
             }
@@ -391,15 +410,15 @@ async function executeJob(job) {
         job.message = fwText(String(error));
     } finally {
         clearInterval(timer);
+        meter.finish();
 
         updateJob(job);
+        await fwDesk.finished(job);
 
         showOperationMessage(
             job.message,
             job.state === "completed"
         );
-
-        await refreshExplorerPanels();
     }
 }
 
@@ -433,6 +452,15 @@ function lockedChoice(job) {
 async function runQueue() {
     if (queueRunning || queuePaused) return;
 
+    // Full pane scans are expensive on large destinations. Coalesce small
+    // jobs, but always flush the final change, including on pause or error.
+    let dirty=false, lastRefresh=performance.now();
+    async function flushPanels(){
+        if(!dirty)return;
+        await refreshExplorerPanels();
+        lastRefresh=performance.now();
+        dirty=false;
+    }
     let skipLocked=false;
     let last=null;
     queueRunning = true;
@@ -444,11 +472,20 @@ async function runQueue() {
                 item => item.state === "queued"
             );
 
-            if (!job) break;
+            if (!job) {
+                if(!dirty)break;
+                // A new job can arrive while the final directory read is in flight.
+                await flushPanels();
+                continue;
+            }
+            if(!job.element)createJobElement(job);
 
             // Never persist paths or replay a potentially completed operation on restart.
             savePreference("fileworks.queue.active", "yes");
+            if(!job.archive)dirty=true;
             await executeJob(job);
+            if(performance.now()-lastRefresh>=2000 || job.state!=="completed" || job.finishFolder)
+                await flushPanels();
             last=job;
             if(job.cancelRequested && job.policy==="overwrite" && job.state==="completed"){
                 queueAfter.value="";
@@ -470,15 +507,17 @@ async function runQueue() {
                 savePreference("fileworks.queue.active", "no");
             }
 
-            globalThis.FileWorksArchiveQueue.pruneFinished(
+            globalThis.FileonautArchiveQueue.pruneFinished(
                 operationQueue
             );
+            if(!moreJobs.hidden)revealQueue();
             if(job.finishFolder && job.state==="completed"){
                 if(!queuePaused && operationQueue.some(other=>other.state==="queued"))byId("pause-queue").click();
                 globalThis.fwWorkspace.finishMove(job.source,job.destination,job.kind==="file");
                 break;
             }
         }
+        await flushPanels();
         if(last && !queuePaused && queueAfter.value){
             const action=queueAfter.value;
             queueAfter.value="";
@@ -490,8 +529,11 @@ async function runQueue() {
             }
         }
     } finally {
-        queueRunning = false;
-        updateOperationButtons();
+        try { await flushPanels(); }
+        finally {
+            queueRunning = false;
+            updateOperationButtons();
+        }
     }
 }
 
@@ -499,11 +541,12 @@ async function submitFileOperation(event) {
     event.preventDefault();
 
     if (preparingOperation || !operationRequest || !explorerInvoke ||
-        window.fileworksTrashRunning ||
-        window.fileworksRecoveryRunning) return;
+        window.fileonautTrashRunning ||
+        window.fileonautRecoveryRunning) return;
 
     const field = byId("operation-destination");
-    let destination = field.value;
+    const submittedValue = field.value;
+    let destination = submittedValue;
     if (!destination.trim()) return;
     if (operationRequest.action === "rename") {
         if (/[\\/:]/.test(destination) || ["..", "."].includes(destination.trim())) {
@@ -525,6 +568,11 @@ async function submitFileOperation(event) {
     if (policy === "overwrite" && !backup.trim()) return;
 
     const request = operationRequest;
+    const stillConfirmed = () =>
+        operationRequest === request && operationDialog.open &&
+        field.value === submittedValue &&
+        (!request.allowPolicy || policySelect.value === policy) &&
+        (backup === null || byId("copy-backup-path").value === backup);
     let expectedIdentity;
 
     preparingOperation = true;
@@ -536,7 +584,7 @@ async function submitFileOperation(event) {
             { source: request.source }
         );
     } catch (error) {
-        if (operationRequest === request) {
+        if (stillConfirmed()) {
             operationDialog.close();
             showOperationMessage(fwText(String(error)), false);
         }
@@ -546,10 +594,9 @@ async function submitFileOperation(event) {
         byId("operation-confirm").disabled = false;
     }
 
-    if (operationRequest !== request ||
-        !operationDialog.open ||
-        window.fileworksTrashRunning ||
-        window.fileworksRecoveryRunning) return;
+    if (!stillConfirmed() ||
+        window.fileonautTrashRunning ||
+        window.fileonautRecoveryRunning) return;
 
     const finishFolder=globalThis.fwWorkspace.crossVolume(request.action,{kind:request.kind,path:request.source},destination);
     const job = {
@@ -590,7 +637,15 @@ operationButtons.forEach(button => {
     });
 });
 
-byId("operation-destination").addEventListener("input", event => event.target.setCustomValidity(""));
+let copySource=null;
+function refreshCopySpace(){
+    const destination=byId("operation-destination").value;
+    fwDesk.copyPreview(byId("copy-space"),destination,copySource?[copySource]:[]);
+}
+byId("operation-destination").addEventListener("input", event => {
+    event.target.setCustomValidity("");
+    refreshCopySpace();
+});
 
 byId("operation-form").addEventListener(
     "submit", submitFileOperation
@@ -602,6 +657,8 @@ byId("operation-cancel").addEventListener("click", () => {
 });
 
 operationDialog.addEventListener("close", () => {
+    copySource=null;
+    fwDesk.copyPreview(byId("copy-space"));
     operationRequest = null;
 });
 
@@ -617,6 +674,7 @@ byId("clear-queue").addEventListener("click", () => {
         operationQueue.splice(i, 1);
     }
 
+    revealQueue();
     byId("queue-empty").hidden =
         operationQueue.length !== 0;
 });
@@ -630,7 +688,7 @@ updateOperationButtons();
 
 byId("pause-queue").addEventListener("click", () => {
     const note = byId("queue-note");
-    if (queuePaused && (window.fileworksRecoveryRunning || window.fileworksTrashRunning)) {
+    if (queuePaused && (window.fileonautRecoveryRunning || window.fileonautTrashRunning)) {
         note.textContent = fwText("Finish recovery or recycling before resuming.");
         return;
     }

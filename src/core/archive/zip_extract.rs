@@ -411,7 +411,7 @@ mod tests {
 
         fs::create_dir_all(source.join("empty")).unwrap();
 
-        fs::write(source.join("Türkçe.txt"), b"FileWorks").unwrap();
+        fs::write(source.join("Türkçe.txt"), b"Fileonaut").unwrap();
 
         create_zip(
             std::slice::from_ref(&source),
@@ -427,7 +427,7 @@ mod tests {
 
         assert_eq!(
             fs::read(output.join("documents/Türkçe.txt")).unwrap(),
-            b"FileWorks"
+            b"Fileonaut"
         );
 
         assert!(source.exists());

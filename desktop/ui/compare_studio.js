@@ -7,7 +7,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     const PAGE = 50, DISPLAY_LIMIT = 12000;
     const invoke = (name, args) => {
         const core = globalThis.__TAURI__?.core;
-        if (!core?.invoke) throw new Error(fwText("Available in the FileWorks desktop application."));
+        if (!core?.invoke) throw new Error(fwText("Available in the Fileonaut desktop application."));
         return core.invoke(name, args);
     };
     const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = String(text); if (cls) n.className = cls; return n; };
@@ -26,7 +26,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
     const results = el("section",undefined,"fw-cs-card");
     const status = el("p",fwText("Choose a comparison or merge tool."),"fw-cs-status"); status.setAttribute("role","status");
     const title = el("h2",fwText("Compare and merge"));
-    const mode = el("select"); mode.id = "fw-cs-mode"; mode.setAttribute("aria-label",fwText("Studio tool"));
+    const mode = el("select"); mode.id = "fw-cs-mode"; mode.setAttribute("aria-label",fwText("Comparison type"));
     kinds.forEach(([v,t]) => mode.append(option(v,t)));
     const inputs = el("div",undefined,"fw-cs-grid");
     const actions = el("div",undefined,"fw-cs-row");

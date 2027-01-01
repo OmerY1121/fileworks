@@ -1,9 +1,9 @@
-use fileworks::core::compare_merge::{
+use fileonaut::core::compare_merge::{
     CompareContext, CompareError, CompareLimits, CompareMode, CompareOptions, CompareOutcome,
     CompareProgress, FileSnapshot,
 };
-use fileworks::core::identity::fingerprint_file;
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::identity::fingerprint_file;
+use fileonaut::core::storage::ScanCancellation;
 use std::fs;
 use std::path::PathBuf;
 

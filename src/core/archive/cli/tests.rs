@@ -143,7 +143,7 @@ fn preserves_existing_output_files() {
     let source = fixture.path().join("source.txt");
     let archive = fixture.path().join("archive.zip");
 
-    fs::write(&source, b"FileWorks").unwrap();
+    fs::write(&source, b"Fileonaut").unwrap();
     fs::write(&archive, b"ORIGINAL").unwrap();
 
     let result = run(&[
@@ -236,9 +236,9 @@ fn diff_commands_return_difference_exit_code() {
 fn deep_diff_matches_identical_content_across_formats() {
     let fixture = tempfile::tempdir().unwrap();
 
-    let left = make_advanced_archive(fixture.path(), "left", "zip", b"FileWorks");
+    let left = make_advanced_archive(fixture.path(), "left", "zip", b"Fileonaut");
 
-    let right = make_advanced_archive(fixture.path(), "right", "tar", b"FileWorks");
+    let right = make_advanced_archive(fixture.path(), "right", "tar", b"Fileonaut");
 
     let (code, output) =
         run(&["deep-diff", left.to_str().unwrap(), right.to_str().unwrap()]).unwrap();
@@ -339,7 +339,7 @@ fn supports_xray_with_optional_checksum_verification() {
     let (code, output) = run(&["xray", path]).unwrap();
 
     assert_eq!(code, EXIT_SUCCESS);
-    assert!(output.contains("Archive X-Ray"));
+    assert!(output.contains("Archive risks"));
     assert!(output.contains("NotChecked"));
 
     let (code, output) = run(&["xray", path, "--verify"]).unwrap();

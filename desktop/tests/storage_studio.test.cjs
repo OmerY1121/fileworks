@@ -37,7 +37,7 @@ function setup() {
         }
     });
     vm.runInContext(source, context);
-    const studio = context.FileWorksStorageStudio;
+    const studio = context.FileonautStorageStudio;
     return { root, studio, controller: studio.controller() };
 }
 

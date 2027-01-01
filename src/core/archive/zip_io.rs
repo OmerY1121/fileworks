@@ -372,7 +372,7 @@ mod tests {
         let source = fixture.path().join("document.txt");
         let output = fixture.path().join("document.zip");
 
-        fs::write(&source, b"FileWorks").unwrap();
+        fs::write(&source, b"Fileonaut").unwrap();
 
         let result = create(std::slice::from_ref(&source), &output).unwrap();
 
@@ -390,7 +390,7 @@ mod tests {
             .read_to_string(&mut content)
             .unwrap();
 
-        assert_eq!(content, "FileWorks");
+        assert_eq!(content, "Fileonaut");
         assert!(source.exists());
     }
 

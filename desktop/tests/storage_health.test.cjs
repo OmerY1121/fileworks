@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 require("../ui/storage_disk.js");require("../ui/storage_duplicates.js");require("../ui/storage_health.js");
-const {createSession,validateReport,validateAdvice,validateVolumePage}=globalThis.FileWorksStorageHealth;
+const {createSession,validateReport,validateAdvice,validateVolumePage}=globalThis.FileonautStorageHealth;
 const v={root:"/data",displayRoot:"/data",kind:"Fixed",mountId:"42",probeSupported:true}, net={root:"/net",displayRoot:"/net",kind:"Network",mountId:null,probeSupported:false};
 const volPage={offset:0,total:2,volumes:[v,net]};
 const absent={available:false,reason:"not_requested"};
@@ -32,7 +32,7 @@ test("busy guard rejects overlap and invalid export can be retried",async()=>{co
 test("refreshing volume page drops previous volume selection and report",async()=>{const {s}=setup();await s.load();s.configure(s.snapshot().page.volumes[0],false);await s.assess();await s.load();assert.equal(s.snapshot().volume,null);assert.equal(s.snapshot().result,null);});
 
 test("real directory and duplicate session mutation invalidates health and export",async()=>{
-    const disk=globalThis.FileWorksStorageDisk,duplicates=globalThis.FileWorksStorageDuplicates;
+    const disk=globalThis.FileonautStorageDisk,duplicates=globalThis.FileonautStorageDuplicates;
     const calls=[];const invoke=(cmd,a)=>{calls.push(cmd);switch(cmd){case "storage_scan_directory":return {jobId:a.jobId,complete:true};case "storage_scan_duplicates":return {jobId:a.jobId,complete:true,completion:"Finished",hashAlgorithm:"BLAKE3",groupCount:1,independentCopies:2,scannedFiles:2,redundantLogicalBytes:"150",physicalSavingsGuaranteed:false};case "storage_health_recommendations":return advice(a.request);case "storage_health_export":return JSON.stringify(report(a.request));default:throw Error(cmd);}};
     const directory=disk.createSession(invoke,()=>"dir"), duplicate=duplicates.createSession(invoke,directory,()=>"dup"), health=createSession(invoke,directory,duplicate);
     assert.ok(await directory.scan("/data"));assert.ok(await duplicate.scan());assert.ok(health.configure(null,true));assert.ok(await health.assess());assert.ok(await health.assess(true));const release=directory.beginMutation();assert.ok(release);assert.equal(health.snapshot().result,null);assert.equal(health.snapshot().exportText,null);assert.equal(duplicate.snapshot().report,null);assert.equal(await health.assess(),null);release();assert.equal(health.duplicateAvailable(),false);assert.deepEqual(calls,["storage_scan_directory","storage_scan_duplicates","storage_health_recommendations","storage_health_export"]);

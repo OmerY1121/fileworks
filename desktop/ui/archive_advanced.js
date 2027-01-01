@@ -2,7 +2,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 (() => {
     "use strict";
 
-    const ui = globalThis.FileWorksArchiveForms;
+    const ui = globalThis.FileonautArchiveForms;
 
     const diffMatches = new Set([
         "MetadataMatch",
@@ -405,7 +405,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 
         note(
             root,
-            fwText("FileWorks samples source data to estimate compression. ") +
+            fwText("Fileonaut samples source data to estimate compression. ") +
             fwText("No archive is created during analysis.")
         );
 

@@ -2,7 +2,7 @@ use super::{
     DirectoryReport, MAX_PAGE_SIZE, MAX_SCAN_ENTRIES, ScanCancellation, ScanLimits, session,
     validate_directory, validate_job_id,
 };
-use fileworks::core::storage::{
+use fileonaut::core::storage::{
     PhotoSearchLimits, SimilarPhotoReport, find_similar_photos_with_options,
 };
 use serde_json::{Value, json};

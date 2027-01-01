@@ -1,7 +1,7 @@
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
-use fileworks::core::moving::{MoveDecision, MoveOutcome, plan_move};
-use fileworks::core::operations::{ConflictPolicy, CopyPhase, plan_copy};
-use fileworks::core::tracked::{tracked_copy, tracked_copy_with_progress, tracked_move};
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::moving::{MoveDecision, MoveOutcome, plan_move};
+use fileonaut::core::operations::{ConflictPolicy, CopyPhase, plan_copy};
+use fileonaut::core::tracked::{tracked_copy, tracked_copy_with_progress, tracked_move};
 use std::fs;
 use std::sync::atomic::AtomicBool;
 

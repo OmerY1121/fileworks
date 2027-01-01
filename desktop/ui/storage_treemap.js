@@ -86,9 +86,9 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             dispose() { disposed = true; version++; pending = false; unsubscribe(); }
         });
     }
-    globalThis.FileWorksStorageTreemap = Object.freeze({ request, validateMap, percent, createNavigator, MAX_TILES });
+    globalThis.FileonautStorageTreemap = Object.freeze({ request, validateMap, percent, createNavigator, MAX_TILES });
     if (typeof document === "undefined") return;
-    const disk = globalThis.FileWorksStorageDisk;
+    const disk = globalThis.FileonautStorageDisk;
     function el(tag, cls, text) {
         const node = document.createElement(tag);
         if (cls) node.className = cls;
@@ -110,7 +110,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         }
         const section = el("section", "fw-disk-block");
         const tools = el("div", "fw-disk-actions");
-        const goDisk = button(fwText("Show folder sizes"), () => globalThis.FileWorksStorageStudio.controller().open("disk"));
+        const goDisk = button(fwText("Show folder sizes"), () => globalThis.FileonautStorageStudio.controller().open("disk"));
         const back = button(fwText("Parent folder"), () => nav.back());
         const root = button(fwText("Scan root"), () => nav.root());
         const refresh = button(fwText("Refresh map"), () => nav.refresh());
@@ -174,5 +174,5 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         });
         return () => nav.dispose();
     }
-    globalThis.FileWorksStorageStudio.registerPanel("treemap", render);
+    globalThis.FileonautStorageStudio.registerPanel("treemap", render);
 })();

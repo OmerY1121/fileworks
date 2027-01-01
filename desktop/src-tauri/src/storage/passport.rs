@@ -1,6 +1,6 @@
 use super::work::Slot;
 use super::{MAX_PAGE_SIZE, ScanCancellation, session, validate_directory};
-use fileworks::core::storage::{
+use fileonaut::core::storage::{
     FileFamilyReport, GuardianCandidate, GuardianContent, PassportEvent, PassportRecord,
     PassportStore, assess_last_copy, build_file_family,
 };
@@ -27,7 +27,7 @@ fn validate_id(id: &str) -> Result<(), String> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
     {
-        return Err("Invalid Passport ID".into());
+        return Err("Invalid file record ID".into());
     }
 
     Ok(())
@@ -35,7 +35,7 @@ fn validate_id(id: &str) -> Result<(), String> {
 
 fn validate_page(limit: u32) -> Result<(), String> {
     if limit == 0 || limit as usize > MAX_PAGE_SIZE {
-        return Err("Invalid Passport page size".into());
+        return Err("Invalid file record page size".into());
     }
 
     Ok(())
@@ -50,7 +50,7 @@ fn open_store(root: &Path) -> Result<PassportStore, String> {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 ancestor = ancestor
                     .parent()
-                    .ok_or("Invalid Passport storage directory")?;
+                    .ok_or("Invalid file record storage directory")?;
             }
             Err(error) => return Err(error.to_string()),
         }
@@ -71,7 +71,7 @@ fn open_store(root: &Path) -> Result<PassportStore, String> {
         match fs::symlink_metadata(root.join(name)) {
             Ok(metadata) => {
                 if !metadata.is_file() || super::super::explorer::is_link(&metadata) {
-                    return Err("Unsafe Passport database path".into());
+                    return Err("Unsafe file record database path".into());
                 }
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -275,7 +275,7 @@ pub async fn storage_passport_export(
         let output = store.export_json(&passport_id).map_err(error_text)?;
 
         if output.len() > MAX_EXPORT_BYTES {
-            return Err("Passport export exceeds IPC limit".into());
+            return Err("File record export exceeds IPC limit".into());
         }
 
         Ok(output)
@@ -311,7 +311,7 @@ pub async fn storage_passport_clear_all(
 
 fn require_confirmation(confirmed: bool) -> Result<(), String> {
     if !confirmed {
-        return Err("Passport removal requires confirmation".into());
+        return Err("File record removal requires confirmation".into());
     }
 
     Ok(())
@@ -398,17 +398,17 @@ pub async fn storage_file_family(
 
 fn guardian_response(family: &FileFamilyReport, selected_ids: &[String]) -> Result<Value, String> {
     if selected_ids.len() > MAX_GUARDIAN_FILES {
-        return Err("Too many Guardian selections".into());
+        return Err("Too many files selected for the last copy check".into());
     }
 
-    let focus = family.focus().ok_or("Missing focus Passport")?;
+    let focus = family.focus().ok_or("Missing selected file record")?;
 
     let content = GuardianContent::from_passport(focus).map_err(error_text)?;
 
     let candidates = family.guardian_candidates().map_err(error_text)?;
 
     if candidates.len() > MAX_GUARDIAN_FILES {
-        return Err("Guardian candidate limit exceeded".into());
+        return Err("Too many files for the last copy check".into());
     }
 
     let mut seen = HashSet::new();
@@ -418,14 +418,14 @@ fn guardian_response(family: &FileFamilyReport, selected_ids: &[String]) -> Resu
         validate_id(id)?;
 
         if !seen.insert(id.as_str()) {
-            return Err("Duplicate Guardian selection".into());
+            return Err("The same file was selected twice for the last copy check".into());
         }
 
         let record = family
             .members
             .iter()
             .find(|record| &record.id == id)
-            .ok_or("Unknown Guardian Passport")?;
+            .ok_or("Unknown file record for the last copy check")?;
 
         let observation = &record.latest.observation;
         let expected = &focus.latest.observation;
@@ -433,7 +433,7 @@ fn guardian_response(family: &FileFamilyReport, selected_ids: &[String]) -> Resu
         if observation.blake3 != expected.blake3
             || observation.metadata.logical_bytes != expected.metadata.logical_bytes
         {
-            return Err("Passport content does not match".into());
+            return Err("File record content does not match".into());
         }
 
         let candidate = GuardianCandidate::from_passport(record).map_err(error_text)?;
@@ -489,7 +489,7 @@ pub async fn storage_guardian_assess(
     validate_id(&passport_id)?;
 
     if selected_ids.len() > MAX_GUARDIAN_FILES {
-        return Err("Too many Guardian selections".into());
+        return Err("Too many files selected for the last copy check".into());
     }
 
     with_store(app, move |store| {

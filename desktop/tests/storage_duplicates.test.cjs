@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"), assert=require("node:assert/strict");
 require("../ui/storage_disk.js"); require("../ui/storage_duplicates.js");
-const {createSession,validateSummary,validatePage}=globalThis.FileWorksStorageDuplicates;
+const {createSession,validateSummary,validatePage}=globalThis.FileonautStorageDuplicates;
 const report=(id="dup1",complete=true)=>({jobId:id,complete,completion:complete?"Finished":"EntryLimitReached",hashAlgorithm:"BLAKE3",groupCount:1,independentCopies:3,scannedFiles:4,redundantLogicalBytes:"18014398509481986",physicalSavingsGuaranteed:false});
 const group={groupIndex:0,logicalBytes:"9007199254740993",independentCopies:3,redundantLogicalBytes:"18014398509481986",contentHash:"abc"};
 const copy=(i,paths=1)=>({copyIndex:i,pathCount:paths,firstDisplayPath:`/data/${i}`,logicalBytes:group.logicalBytes});

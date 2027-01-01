@@ -1,6 +1,6 @@
 //! Single bounded read-only worker. IDs cannot be reused within a desktop process.
-use fileworks::core::compare_merge::{CompareRequest, MAX_REQUEST_BYTES, run_comparison};
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::compare_merge::{CompareRequest, MAX_REQUEST_BYTES, run_comparison};
+use fileonaut::core::storage::ScanCancellation;
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -79,9 +79,6 @@ pub async fn compare_studio_run(
     }
     let request = CompareRequest::parse(&request_json)?;
     request.validate()?;
-    if !matches!(request, CompareRequest::File { .. }) {
-        fileworks::license::Feature::Studio.require()?;
-    }
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     let job = Job::begin(job_id)?;
     tauri::async_runtime::spawn_blocking(move || {

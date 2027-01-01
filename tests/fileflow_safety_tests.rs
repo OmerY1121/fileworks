@@ -1,4 +1,4 @@
-use fileworks::{
+use fileonaut::{
     core::{
         journal::{Journal, OperationKind},
         storage::ScanCancellation,
@@ -100,7 +100,7 @@ fn setup(
     root: &Path,
 ) -> (
     Journal,
-    fileworks::modules::fileflow::preview::WorkflowPreview,
+    fileonaut::modules::fileflow::preview::WorkflowPreview,
 ) {
     fs::write(root.join("source.txt"), "data").unwrap();
     let journal = Journal::open(root.join("journal")).unwrap();
@@ -209,8 +209,8 @@ fn approved_copy_does_not_write_into_a_replaced_destination_folder() {
 
 #[test]
 fn reviewed_zip_move_rename_and_sync_revalidate_then_execute() {
-    use fileworks::core::compare_merge::{CompareContext, CompareOptions};
-    use fileworks::modules::fileflow::reviewed_action::ReviewedAction;
+    use fileonaut::core::compare_merge::{CompareContext, CompareOptions};
+    use fileonaut::modules::fileflow::reviewed_action::ReviewedAction;
     for action in [
         Action::Move {
             destination: "moved.txt".into(),
@@ -278,8 +278,8 @@ fn reviewed_zip_move_rename_and_sync_revalidate_then_execute() {
 
 #[test]
 fn multi_action_reviews_keep_order_and_preserve_the_source_on_a_stale_final_move() {
-    use fileworks::core::compare_merge::{CompareContext, CompareOptions};
-    use fileworks::modules::fileflow::reviewed_action::ReviewedAction;
+    use fileonaut::core::compare_merge::{CompareContext, CompareOptions};
+    use fileonaut::modules::fileflow::reviewed_action::ReviewedAction;
     let fixture = tempfile::tempdir().unwrap();
     let root = fixture.path();
     let (journal, _) = setup(root);

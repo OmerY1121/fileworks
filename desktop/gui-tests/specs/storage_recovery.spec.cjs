@@ -61,10 +61,10 @@ async function preparedRecovery(page,options={}){
     const view=await open(page,options);await selectAndOpen(view);await prepare(view);await view.getByRole("button",{name:"Review and restore files"}).click();return view;
 }
 async function confirmExecution(view){
-    const execute=view.getByRole("button",{name:"Move reviewed files to Recovery Vault"});await expect(execute).toBeDisabled();await view.getByRole("checkbox",{name:"I confirm moving the reviewed paths to Recovery Vault. This is not permanent deletion."}).check();await execute.click();
+    const execute=view.getByRole("button",{name:"Move reviewed files to the recovery folder"});await expect(execute).toBeDisabled();await view.getByRole("checkbox",{name:"I confirm moving the reviewed paths to the recovery folder. This is not permanent deletion."}).check();await execute.click();
 }
 test("reviewed cleanup requires separate confirmation and invalidates old scan",async({page})=>{
-    const view=await preparedRecovery(page);await confirmExecution(view);await expect(view.getByText("completed: 2/2 paths confirmed",{exact:true})).toBeVisible();await expect(view.getByRole("button",{name:"Move reviewed files to Recovery Vault"})).toBeDisabled();
+    const view=await preparedRecovery(page);await confirmExecution(view);await expect(view.getByText("completed: 2/2 paths confirmed",{exact:true})).toBeVisible();await expect(view.getByRole("button",{name:"Move reviewed files to the recovery folder"})).toBeDisabled();
     const calls=await page.evaluate(()=>window.__cleanupMock.calls);expect(calls.filter(c=>c.command==="storage_execute_cleanup_plan").map(c=>c.args)).toEqual([{planId:"cleanup-1",confirmed:true}]);expect(calls.some(c=>c.command==="storage_discard_cleanup_plan")).toBe(false);
     await view.getByRole("button",{name:"Back to overview"}).click();await view.getByRole("button",{name:"File and folder sizes",exact:true}).click();await expect(view.getByRole("button",{name:"Clear scan",exact:true})).toBeDisabled();await expect(view.getByRole("button",{name:"Start scan"})).toBeEnabled();
 });

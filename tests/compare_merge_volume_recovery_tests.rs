@@ -1,7 +1,7 @@
 //! Simulate process loss by dropping live receipts and replaying only the
 //! durable prefix that existed at a specific boundary. All data is disposable.
-use fileworks::core::compare_merge::*;
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::compare_merge::*;
+use fileonaut::core::storage::ScanCancellation;
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Write;
@@ -173,7 +173,7 @@ fn inspection_is_read_only_and_legacy_inspection_stays_separate() {
             .status,
         RecoveryStatus::PreparedOnly
     );
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_fileworks"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_fileonaut"))
         .args(["compare-studio", "inspect-volumes"])
         .arg(&f.central)
         .output()

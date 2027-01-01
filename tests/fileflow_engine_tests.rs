@@ -1,4 +1,4 @@
-use fileworks::modules::fileflow::{
+use fileonaut::modules::fileflow::{
     Action, Condition, MAX_ACTIONS, MAX_CONDITIONS, Trigger, Workflow, WorkflowError,
     engine::{ExecutionGraph, Next, Node, RunState, StepHandler},
 };

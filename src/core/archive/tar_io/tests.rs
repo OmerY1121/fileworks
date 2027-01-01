@@ -24,7 +24,7 @@ fn creates_regular_tar() {
     let source = fixture.path().join("document.txt");
     let output = fixture.path().join("document.tar");
 
-    fs::write(&source, b"FileWorks").unwrap();
+    fs::write(&source, b"Fileonaut").unwrap();
 
     let result = create(std::slice::from_ref(&source), &output, ArchiveFormat::Tar).unwrap();
 
@@ -42,7 +42,7 @@ fn creates_regular_tar() {
 
     entry.read_to_string(&mut data).unwrap();
 
-    assert_eq!(data, "FileWorks");
+    assert_eq!(data, "Fileonaut");
 
     drop(entry);
 

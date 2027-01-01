@@ -1,44 +1,45 @@
-# FileWorks v0.10.4 - Windows Public Beta
+# Fileonaut 1.0.0
 
-Development prerelease. Free evaluation for Windows x64.
+[English](#english) · [Türkçe](#türkçe)
 
-[Read the licence and privacy notice before downloading / İndirmeden önce koşulları ve gizlilik bildirimini okuyun](https://github.com/OmerY1121/fileworks-releases/blob/HEAD/TERMS.md)
+## English
 
-FileWorks uses Cloudflare in the free beta only to verify licences and protect that service from abuse. File names, paths and contents are never sent to the licence server. Your device digest and IP address may be processed outside your country.
+![Fileonaut in dark mode](https://raw.githubusercontent.com/OmerY1121/fileworks/v1.0.0/images/windows-dark.png)
 
-## Added
+FileWorks is now Fileonaut. The source code is available free on GitHub. Build the Windows desktop app with Rust and Tauri 2.
 
-- Shared beta countdown and offline access deadline.
-- Account-free access to Free, Personal and Pro features during the beta.
+**Support development** · After Microsoft Store approval, you’ll be able to buy Fileonaut for a one-time **$1.99** in the US. The Store handles installation and updates. Both editions include the same file tools, with no subscription. Local prices may vary.
 
-## Security and reliability
+- Pin tabs or drag them between panes. Drop files onto the Dock to review an action. Adjust magnification and speed in Settings.
+- Collect files from different folders in the basket. Compare conflicting files side by side before copying or moving them.
+- Check free space after a planned copy. Drive meters turn amber at 80% and red at 90%. The queue shows current and average speed, time remaining and an optional speed limit.
+- Search past 500 results. Large folders reuse sorted lists during filtering. Sorting and refreshes preserve your selection.
+- Start Automation with a copy, ZIP, checksum or folder watch. Help opens the current tool’s guide.
+- Late file checks no longer replace newer clipboard selections. Changing the destination clears the previous preview.
 
-- Device-bound signed beta access. Internet is required for activation and renewal.
-- Offline access lasts up to 14 days and ends at the shared 60-day deadline.
-- Verify FileWorks-setup.exe against SHA256SUMS.txt before installing. FileWorks-update.json is for the updater.
+### Coming from FileWorks 0.10.4?
 
-## Fixed
+This release contains source code. It does not install over FileWorks. Finish queued work and back up recovery data before switching versions. The Store edition keeps its own settings and history.
 
-- Temporary issuer failures during package preparation now trigger limited retries.
-
-## CI validation
-
-Publication requires successful Desktop CI on the candidate commit and verification of the tested installer hash.
-
-## Known limitations
-
-- Windows may warn about an unknown publisher. Keep security protections enabled.
-- Some Windows operations remain restricted. Test FileFlow with disposable copies first.
-- This prerelease is not production-ready. Keep independent backups.
-
-## Next release
-
-Priorities will follow beta feedback and reproducible Windows issues.
+[Report a problem](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Privacy notice](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Previous Windows beta](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)
 
 ## Türkçe
 
-FileWorks ücretsiz betada Cloudflare’ı yalnızca lisans doğrulaması ve bu hizmetin kötüye kullanımını önlemek için kullanır. Dosya adlarınız, yollarınız ve içerikleriniz lisans sunucusuna gönderilmez. Cihaz özeti ve IP adresi ülkeniz dışında işlenebilir.
+![Fileonaut açık tema](https://raw.githubusercontent.com/OmerY1121/fileworks/v1.0.0/images/windows-light.png)
 
-Ücretsiz deneme için hesap veya kart gerekmez. Ortak 60 günlük süre kurulumla yenilenmez. İlk doğrulama ve yenileme için internet gerekir. Çevrimdışı erişim en fazla 14 gündür ve beta bitişini aşamaz. Dosyalarınızı yedekleyin ve yalnızca deneme kopyalarıyla çalışın. Windows güvenlik ayarlarını kapatmayın.
+FileWorks’ün yeni adı Fileonaut. Kaynak kodunu GitHub’dan ücretsiz indirip Windows uygulamasını Rust ve Tauri 2 ile derleyebilirsiniz.
 
-[Setup, checksums, limitations and recovery / Kurulum, doğrulama, sınırlamalar ve kurtarma](https://github.com/OmerY1121/fileworks-releases#readme)
+**Geliştirmeye destek** · Microsoft Store onayından sonra Fileonaut’u mağazadan tek seferlik **1,99 ABD dolarına** satın alabilirsiniz. Kurulumu ve güncellemeleri mağaza yönetir. İki sürümde de aynı dosya araçları bulunur. Abonelik yoktur. Yerel fiyatlar değişebilir.
+
+- Sekmeleri sabitleyebilir veya diğer panele taşıyabilirsiniz. Dosyaları Dock’a bıraktığınızda işlem önizlemesi açılır. Büyütme oranı ve hızını Ayarlar’dan değiştirebilirsiniz.
+- Farklı klasörlerdeki dosyaları sepette toplayabilir, aynı adlı dosyaları kopyalamadan veya taşımadan önce yan yana karşılaştırabilirsiniz.
+- Kopyalama önizlemesinde diskte kalacak tahmini alanı görebilirsiniz. Doluluk göstergesi %80’de turuncuya, %90’da kırmızıya döner. **İşlem sırası** bölümünde anlık hızı, ortalama hızı ve kalan süreyi görebilir, hız sınırı koyabilirsiniz.
+- Aramada ilk 500 sonuçtan sonrasına geçebilirsiniz. Büyük klasörleri filtrelerken liste yeniden sıralanmaz. Sıralama ve yenileme sırasında seçiminiz korunur.
+- Otomasyonda kopyalama, ZIP oluşturma, dosya özeti ve klasör izleme için hazır kurallar var. Yardım düğmesi açık aracın kılavuzunu gösterir.
+- Geç tamamlanan denetimler artık panodaki son seçimi değiştirmiyor. Hedef değiştiğinde önceki önizleme temizleniyor.
+
+### FileWorks 0.10.4 kullanıyorsanız
+
+Bu sürüm kaynak kodu içerir. ZIP dosyası mevcut kurulumu güncellemez. Geçişten önce bekleyen işlemleri bitirin ve kurtarma kayıtlarınızı yedekleyin. Store sürümü ayarlarını ve geçmişini ayrı tutar.
+
+[Sorun bildir](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Gizlilik bildirimi](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Önceki Windows betası](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)

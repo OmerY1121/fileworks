@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 require("../ui/storage_disk.js");require("../ui/storage_duplicates.js");require("../ui/storage_cleanup.js");require("../ui/storage_recovery.js");
-const {createSession,validateExecution,validatePage,validateRestore}=globalThis.FileWorksStorageRecovery;
+const {createSession,validateExecution,validatePage,validateRestore}=globalThis.FileonautStorageRecovery;
 const plan={plan_id:"cleanup-1",selected_paths:2,groups:[{selected_paths:["/data/a","/data/b"]}]};
 const item=(name,id)=>({source:`/data/${name}`,destination:`/vault/${name}`,operation_id:id,completed:true,error:null});
 const done={status:"completed",recovery_directory:"/vault",planned_paths:2,completed_paths:2,remaining_paths:0,permanent_deletion:false,physical_space_measured:false,physical_space_reclaimed:null,rescan_required:true,items:[item("a","op-a"),item("b","op-b")]};
@@ -12,7 +12,7 @@ const restored={completed:true,operation_succeeded:true,journal_recorded:true,or
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {resolve,reject,promise};};
 const normal=cmd=>({storage_execute_cleanup_plan:done,storage_cancel_cleanup_execution:null,storage_cleanup_recovery_page:page(),storage_restore_cleanup_move:restored,storage_discard_cleanup_plan:null}[cmd]);
 async function setup(handler=normal){
-    let p=plan,phase="idle";const calls=[];const dir=globalThis.FileWorksStorageDisk.createSession(async(cmd,args)=>{calls.push([cmd,args]);return {jobId:args.jobId,complete:true};},()=>"dir-1");await dir.scan("/data");calls.length=0;
+    let p=plan,phase="idle";const calls=[];const dir=globalThis.FileonautStorageDisk.createSession(async(cmd,args)=>{calls.push([cmd,args]);return {jobId:args.jobId,complete:true};},()=>"dir-1");await dir.scan("/data");calls.length=0;
     const plans={snapshot:()=>({phase,plan:p}),claimForExecution(expected){if(p!==expected)return null;const v=p;p=null;return v;}};
     const s=createSession((cmd,args)=>{calls.push([cmd,args]);return handler(cmd,args);},plans,dir);return {s,dir,plans,calls,setPlan(v){p=v;},setPhase(v){phase=v;}};
 }

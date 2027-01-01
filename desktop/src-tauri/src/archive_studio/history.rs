@@ -1,9 +1,9 @@
 use super::{ArchiveRequest, run_request};
-use fileworks::core::archive::progress::{checkpoint, is_cancelled_error};
+use fileonaut::core::archive::progress::{checkpoint, is_cancelled_error};
 
-use fileworks::core::archive::manifest::default_manifest_path;
+use fileonaut::core::archive::manifest::default_manifest_path;
 
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
 
 use serde_json::Value;
 
@@ -246,7 +246,7 @@ fn run_recorded_with(
 #[cfg(test)]
 mod security_regressions {
     use super::*;
-    use fileworks::core::archive::progress::{OperationControl, OperationStatus};
+    use fileonaut::core::archive::progress::{OperationControl, OperationStatus};
     use serde_json::json;
 
     #[test]

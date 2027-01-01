@@ -71,7 +71,7 @@ claiming a speedup; the new validation cache key initially requires warming.
 The Windows build stages an explicitly UNVALIDATED artifact for one day;
 repository readers can access this intermediate artifact, so it must not be
 used for release or installation. If staging expires, rerun the full workflow,
-not just the final job. The official FileWorks-Windows-x64 artifact
+not just the final job. The official Fileonaut-Windows-x64 artifact
 is promoted only after the build and both validation/GUI matrices succeed.
 The promotion job downloads the exact artifact ID from the build, checks its
 contents again, and uploads the verified distribution. Before staging, CI verifies that all staged files are nonempty and covered exactly

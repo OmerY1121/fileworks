@@ -70,19 +70,26 @@ class RustGuardTests(unittest.TestCase):
 
 
 class ReleaseCliTests(unittest.TestCase):
+    def test_desktop_update_source(self):
+        workflow = (ROOT / ".github/workflows/fileworks-desktop.yml").read_text()
+        build = workflow.split("- name: Build Windows application and installer", 1)[1].split("run:", 1)[0]
+        self.assertIn("FILEWORKS_UPDATE_REPO: OmerY1121/fileworks-releases", build)
+        self.assertRegex(build, r"FILEWORKS_UPDATE_PUBLIC_KEYS: \$\{\{ vars\.FILEWORKS_UPDATE_PUBLIC_KEYS \|\| '[a-f0-9]{64}' \}\}")
+
     def test_cli_smoke_checks_exact_binary(self):
         version = (ROOT / "VERSION").read_text().strip()
-        with patch("subprocess.check_output", return_value=f"FileWorks {version}\n"), patch("subprocess.run") as run:
+        with patch("subprocess.check_output", return_value=f"Fileonaut {version}\n"), patch("subprocess.run") as run:
             verify_release_cli.verify(Path(__file__))
             run.assert_called_once_with([str(Path(__file__).resolve()),"scan","src","--ext","rs","--list"],
                                         cwd=ROOT, check=True)
-        with patch("subprocess.check_output", return_value="FileWorks wrong"):
+        with patch("subprocess.check_output", return_value="Fileonaut wrong"):
             with self.assertRaises(ValueError):
                 verify_release_cli.verify(Path(__file__))
 
     def test_cli_smoke_checks_all_events(self):
         workflow = (ROOT / ".github/workflows/fileworks-desktop.yml").read_text()
-        self.assertIn("refs/heads/dev/fileworks-" + (ROOT / "VERSION").read_text().strip(), workflow)
+        version = (ROOT / "VERSION").read_text().strip()
+        self.assertIn(f"github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/{version}'", workflow)
         self.assertEqual(workflow.count("if: runner.os != 'Windows' || github.event_name == 'pull_request'"), 2)
         self.assertIn("needs: [validate, gui-tests, build-windows]", workflow)
         self.assertLess(workflow.index("Verify Windows CLI"), workflow.index("Stage unvalidated distribution"))
@@ -122,7 +129,7 @@ class ArtifactsTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         (self.root / APP).write_bytes(executable(0x8664))
-        (self.root / 'FileWorks setup.exe').write_bytes(executable(0x14c))
+        (self.root / 'Fileonaut setup.exe').write_bytes(executable(0x14c))
         (self.root / EXPLORER).write_text('Write-Output hello', encoding='utf-8')
         self.manifest()
 
@@ -140,7 +147,7 @@ class ArtifactsTests(unittest.TestCase):
             verify(self.root)
 
     def test_missing_installer(self):
-        (self.root / 'FileWorks setup.exe').unlink()
+        (self.root / 'Fileonaut setup.exe').unlink()
         self.manifest()
         with self.assertRaisesRegex(ValueError, 'installer'):
             verify(self.root)
@@ -202,9 +209,9 @@ class ReleaseVersionTests(unittest.TestCase):
 
     def test_desktop_lock_core_mismatch(self):
         self.replace('desktop/src-tauri/Cargo.lock',
-                     f'name = "fileworks"\nversion = "{self.version}"',
-                     'name = "fileworks"\nversion = "99.0.0"')
-        with self.assertRaisesRegex(ValueError, 'Cargo.lock: fileworks'):
+                     f'name = "fileonaut"\nversion = "{self.version}"',
+                     'name = "fileonaut"\nversion = "99.0.0"')
+        with self.assertRaisesRegex(ValueError, 'Cargo.lock: fileonaut'):
             verify_version(self.root)
 
     def test_tauri_mismatch(self):

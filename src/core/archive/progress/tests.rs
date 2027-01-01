@@ -61,7 +61,7 @@ fn supports_unknown_operation_size() {
 
     control
         .run(|| {
-            copy_stream(&mut &b"FileWorks"[..], &mut io::sink())?;
+            copy_stream(&mut &b"Fileonaut"[..], &mut io::sink())?;
 
             record_entry();
 
@@ -222,10 +222,10 @@ fn cancellation_does_not_change_completed_result() {
 fn streaming_copy_works_without_operation_context() {
     let mut output = Vec::new();
 
-    let copied = copy_stream(&mut &b"FileWorks"[..], &mut output).unwrap();
+    let copied = copy_stream(&mut &b"Fileonaut"[..], &mut output).unwrap();
 
     assert_eq!(copied, 9);
-    assert_eq!(output, b"FileWorks");
+    assert_eq!(output, b"Fileonaut");
 }
 
 #[test]
@@ -254,7 +254,7 @@ fn tracks_real_archive_operations_across_formats() {
             .join(format!("source.txt.{}", format.extension()));
         let output = fixture.path().join("output");
 
-        fs::write(&source, b"FileWorks").unwrap();
+        fs::write(&source, b"Fileonaut").unwrap();
 
         let limits = ArchiveLimits::default();
         let level = CompressionLevel::Balanced;
@@ -320,9 +320,9 @@ fn tracks_real_archive_operations_across_formats() {
             output.join("source.txt")
         };
 
-        assert_eq!(fs::read(extracted).unwrap(), b"FileWorks");
+        assert_eq!(fs::read(extracted).unwrap(), b"Fileonaut");
 
-        assert_eq!(fs::read(source).unwrap(), b"FileWorks");
+        assert_eq!(fs::read(source).unwrap(), b"Fileonaut");
     }
 }
 

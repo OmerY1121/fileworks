@@ -1,8 +1,8 @@
-use fileworks::core::conflicts::{
+use fileonaut::core::conflicts::{
     CopyConflictPolicy, CopyOperationOutcome, CopyOperationPlan, execute_copy_operation,
     plan_copy_operation,
 };
-use fileworks::core::journal::Journal;
+use fileonaut::core::journal::Journal;
 use std::fs;
 use std::io;
 use std::path::PathBuf;

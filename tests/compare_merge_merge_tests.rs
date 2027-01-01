@@ -1,8 +1,8 @@
-use fileworks::core::compare_merge::{
+use fileonaut::core::compare_merge::{
     CompareContext, CompareError, CompareLimits, CompareMode, CompareOptions, MergeChoice,
     MergeChunk, MergePreview, MergeResolution, TextEncoding, merge_text_files,
 };
-use fileworks::core::storage::ScanCancellation;
+use fileonaut::core::storage::ScanCancellation;
 use std::fs;
 
 fn context() -> CompareContext {

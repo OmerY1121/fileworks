@@ -1054,8 +1054,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "fileworks"
-version = "0.10.4"
+name = "fileonaut"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "ed25519-dalek",
@@ -1075,11 +1075,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "fileworks-desktop"
-version = "0.10.4"
+name = "fileonaut-desktop"
+version = "1.0.0"
 dependencies = [
- "fileworks",
+ "fileonaut",
  "fs2",
+ "image",
  "rars",
  "serde",
  "serde_json",
@@ -1089,6 +1090,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tempfile",
  "windows",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

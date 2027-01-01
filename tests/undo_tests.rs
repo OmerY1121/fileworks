@@ -1,7 +1,7 @@
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
-use fileworks::core::operations::plan_copy;
-use fileworks::core::tracked::tracked_copy;
-use fileworks::core::undo::{execute_undo_copy, plan_undo_copy};
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::operations::plan_copy;
+use fileonaut::core::tracked::tracked_copy;
+use fileonaut::core::undo::{execute_undo_copy, plan_undo_copy};
 use std::fs;
 use std::path::PathBuf;
 

@@ -44,7 +44,7 @@ fn round_trip_all_compression_levels() {
         CompressionLevel::Balanced,
         CompressionLevel::Maximum,
     ] {
-        let (_directory, source, archive, output) = fixture(b"FileWorks archive test");
+        let (_directory, source, archive, output) = fixture(b"Fileonaut archive test");
 
         let created = create_gzip(&source, &archive, level, ArchiveLimits::default()).unwrap();
 
@@ -78,13 +78,13 @@ fn supports_multiple_gzip_members() {
     let (_directory, _, archive, output) = fixture(b"");
 
     let mut data = member(b"File");
-    data.extend(member(b"Works"));
+    data.extend(member(b"onaut"));
 
     fs::write(&archive, data).unwrap();
 
     extract(&archive, &output).unwrap();
 
-    assert_eq!(fs::read(output).unwrap(), b"FileWorks");
+    assert_eq!(fs::read(output).unwrap(), b"Fileonaut");
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn enforces_real_decompressed_size_limit() {
 
 #[test]
 fn rejects_truncated_gzip() {
-    let (_directory, source, archive, output) = fixture(b"FileWorks");
+    let (_directory, source, archive, output) = fixture(b"Fileonaut");
 
     compress(&source, &archive);
 
@@ -169,7 +169,7 @@ fn rejects_truncated_gzip() {
 
 #[test]
 fn rejects_corrupted_checksum() {
-    let (_directory, source, archive, output) = fixture(b"FileWorks");
+    let (_directory, source, archive, output) = fixture(b"Fileonaut");
 
     compress(&source, &archive);
 
@@ -199,7 +199,7 @@ fn rejects_invalid_gzip() {
 fn rejects_unexpected_trailing_data() {
     let (_directory, _, archive, output) = fixture(b"");
 
-    let mut bytes = member(b"FileWorks");
+    let mut bytes = member(b"Fileonaut");
 
     bytes.extend(b"Unexpected trailing data");
 
@@ -213,7 +213,7 @@ fn rejects_unexpected_trailing_data() {
 fn inspects_gzip_without_extraction() {
     use crate::core::archive::inspection::IntegrityStatus;
 
-    let (dir, source, archive, output) = fixture(b"FileWorks");
+    let (dir, source, archive, output) = fixture(b"Fileonaut");
 
     compress(&source, &archive);
 
@@ -235,7 +235,7 @@ fn inspection_counts_all_gzip_members() {
     let (_dir, _, archive, _) = fixture(b"");
 
     let mut data = member(b"File");
-    data.extend(member(b"Works"));
+    data.extend(member(b"onaut"));
 
     fs::write(&archive, data).unwrap();
 
@@ -262,7 +262,7 @@ fn inspection_enforces_decompressed_size_limit() {
 
 #[test]
 fn inspection_rejects_corrupted_gzip_checksum() {
-    let (_dir, source, archive, _) = fixture(b"FileWorks");
+    let (_dir, source, archive, _) = fixture(b"Fileonaut");
 
     compress(&source, &archive);
 

@@ -288,7 +288,7 @@ fn advanced_backend_reports_archive_differences() {
 fn advanced_backend_reports_matching_content() {
     let fixture = tempfile::tempdir().unwrap();
 
-    let archive = advanced_fixture(fixture.path(), "original", b"FileWorks");
+    let archive = advanced_fixture(fixture.path(), "original", b"Fileonaut");
 
     let result = advanced_request(json!({
         "operation": "diff",
@@ -484,7 +484,7 @@ fn recorded_archive_request(
 
 #[test]
 fn records_completed_archive_creation() {
-    use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
+    use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
 
     let fixture = tempfile::tempdir().unwrap();
 
@@ -492,7 +492,7 @@ fn records_completed_archive_creation() {
     let archive = fixture.path().join("archive.zip");
     let root = fixture.path().join("journal");
 
-    std::fs::write(&source, b"FileWorks").unwrap();
+    std::fs::write(&source, b"Fileonaut").unwrap();
 
     let (result, record) = recorded_archive_request(
         &root,
@@ -521,7 +521,7 @@ fn records_completed_archive_creation() {
 
 #[test]
 fn records_archive_processing_failures() {
-    use fileworks::core::journal::{Journal, OperationOutcome};
+    use fileonaut::core::journal::{Journal, OperationOutcome};
 
     let fixture = tempfile::tempdir().unwrap();
 
@@ -551,7 +551,7 @@ fn records_archive_processing_failures() {
 
 #[test]
 fn records_comparison_differences_as_completed_analysis() {
-    use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
+    use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
 
     let fixture = tempfile::tempdir().unwrap();
 
@@ -618,7 +618,7 @@ fn prevents_archive_operations_on_the_journal() {
 
 #[test]
 fn records_automatic_manifest_destination() {
-    use fileworks::core::journal::{Journal, OperationKind};
+    use fileonaut::core::journal::{Journal, OperationKind};
 
     let fixture = tempfile::tempdir().unwrap();
 
@@ -670,16 +670,16 @@ fn records_automatic_manifest_destination() {
 
     assert_eq!(
         entry.finish.unwrap().outcome,
-        fileworks::core::journal::OperationOutcome::Completed
+        fileonaut::core::journal::OperationOutcome::Completed
     );
 }
 
 mod archive_lifecycle_tests {
     use super::*;
 
-    use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
+    use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
 
-    use fileworks::core::recovery::{
+    use fileonaut::core::recovery::{
         ArchivePathState, acknowledge_archive, inspect_archive_unresolved,
     };
 
@@ -693,7 +693,7 @@ mod archive_lifecycle_tests {
         let manifest = fixture.path().join("backup.json");
         let output = fixture.path().join("extracted");
 
-        let payload = b"FileWorks archive lifecycle";
+        let payload = b"Fileonaut archive lifecycle";
 
         std::fs::write(&source, payload).unwrap();
 

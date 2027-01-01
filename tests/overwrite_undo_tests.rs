@@ -1,6 +1,6 @@
-use fileworks::core::journal::{Journal, OperationOutcome};
-use fileworks::core::overwrite::{execute_overwrite, plan_overwrite};
-use fileworks::core::overwrite_undo::{
+use fileonaut::core::journal::{Journal, OperationOutcome};
+use fileonaut::core::overwrite::{execute_overwrite, plan_overwrite};
+use fileonaut::core::overwrite_undo::{
     execute_undo_overwrite, inspect_overwrite, plan_undo_overwrite,
 };
 use std::fs;
@@ -166,7 +166,7 @@ fn protects_recovery_path_created_after_planning() {
 
 #[test]
 fn inspects_interrupted_overwrite_without_modification() {
-    use fileworks::core::identity::fingerprint_file;
+    use fileonaut::core::identity::fingerprint_file;
 
     let directory = tempfile::tempdir().unwrap();
     let journal = Journal::open(directory.path().join("history")).unwrap();

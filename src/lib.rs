@@ -1,10 +1,10 @@
 pub mod core;
-pub mod license;
+pub mod integrity;
 pub mod modules;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Current FileWorks core version.
+/// Current Fileonaut core version.
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[cfg(test)]

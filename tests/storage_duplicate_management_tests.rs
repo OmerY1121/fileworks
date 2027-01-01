@@ -1,6 +1,6 @@
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::{
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::{
     AdvancedDuplicateReport, DuplicateFilter, DuplicateSelection, ScanCancellation, ScanLimits,
     find_advanced_duplicates, query_duplicate_groups, recommend_duplicate_keep,
 };

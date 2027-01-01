@@ -1,6 +1,6 @@
 # File operations and recovery
 
-[Back to FileWorks](../README.md)
+[Back to Fileonaut](../README.md)
 
 ## Command-line examples
 
@@ -35,14 +35,14 @@ This is a development prerelease, not a production-ready installer.
 
 Read-only JSON reports, with a bounded directory scan:
 
-    fileworks storage --help
-    fileworks storage volumes
-    fileworks storage capacity <VOLUME_ROOT>
-    fileworks storage analyze . --max-entries 100000
-    fileworks storage treemap .
-    fileworks storage duplicates .
-    fileworks storage photos .
-    fileworks storage health .
+    fileonaut storage --help
+    fileonaut storage volumes
+    fileonaut storage capacity <VOLUME_ROOT>
+    fileonaut storage analyze . --max-entries 100000
+    fileonaut storage treemap .
+    fileonaut storage duplicates .
+    fileonaut storage photos .
+    fileonaut storage health .
 
 Exit codes: 0 for a complete report, 1 for a processing error or an
 incomplete/unavailable report, and 2 for invalid arguments. Byte counts
@@ -83,21 +83,21 @@ and is not exposed through desktop commands. Some operations still require nativ
 
 ## Operations CLI
 
-Run `fileworks ops --help` for available commands.
+Run `fileonaut ops --help` for available commands.
 
 ## Explorer
 
-- Open ZIP, 7Z and RAR files to navigate their folders. Select an entry to extract it into a new output folder. The Windows installer registers FileWorks under Open with and preserves the current default app.
+- Open ZIP, 7Z and RAR files to navigate their folders. Select an entry to extract it into a new output folder. The Windows installer registers Fileonaut under Open with and preserves the current default app.
 - Use **Split into parts** on a file or archive. Choose the destination and part size. Repeat the same choices to resume a transfer using its .fwpartial directory. Select the completed .parts folder and use **Join parts**. Keep the manifest and every numbered part together. Joining checks the result before publishing it.
 - Use **File actions** for optional thumbnails, completion notifications and keyboard shortcuts. Space previews a file, Ctrl+F filters the current directory, Ctrl+P opens properties and Ctrl+Shift+T reopens a closed tab. Ctrl+Shift+N creates a folder. Folder labels persist. **Search subfolders** filters by name, extension, size and dates and shows the first 500 results.
 - Drop ordinary files into Explorer to review a copy, move or archive. On Windows, drag an item to the window edge or hold Alt and drag to offer a copy to another app. Drag between panes without Alt to review an internal copy.
-- The verified portable CI artifact includes the standalone executable and its SHA-256 checksum. WebView2 must be present. Use **Portable preferences** to explicitly export or import favorites, labels, profiles, paths and selected settings beside the executable. Journals and licenses stay in the Windows profile. Keep the portable drive private.
-- Use **Pause transfer** for copies to new destinations or during a backup-based overwrite. After closing FileWorks, choose the same source, target and backup again. Changing the original destination invalidates the checkpoint. A pause during backup verification restores the original if the target is still vacant. If another file appeared, inspect the retained backup. A request that arrives after the final check lets the current file finish and pauses pending jobs. Preserve the hidden .fileworks-resume- staging data and the app profile. Verification can take time before copying resumes. Free space on both drives after a disk-full error. Retry or skip unavailable queue items. Skipping a folder skips that job.
+- The verified portable CI artifact includes the standalone executable and its SHA-256 checksum. WebView2 must be present. Use **Portable preferences** to explicitly export or import favorites, labels, profiles, paths and selected settings beside the executable. Journals and acceptance records stay in the Windows profile. Keep the portable drive private.
+- Use **Pause transfer** for copies to new destinations or during a backup-based overwrite. After closing Fileonaut, choose the same source, target and backup again. Changing the original destination invalidates the checkpoint. A pause during backup verification restores the original if the target is still vacant. If another file appeared, inspect the retained backup. A request that arrives after the final check lets the current file finish and pauses pending jobs. Preserve the hidden .fileworks-resume- staging data and the app profile. Verification can take time before copying resumes. Free space on both drives after a disk-full error. Retry or skip unavailable queue items. Skipping a folder skips that job.
 - Select a one-time action in the queue to reveal a result, sleep or shut down. Windows asks for confirmation before a power action.
 - Use **Check archive** for a read-through check. Preview text or images up to 8 MiB. Use **Compression profiles** to save settings and sample the estimated payload. The estimate excludes headers and can differ from the final size.
 - Select .001 for raw parts, .z01 for split ZIP with a final .zip, or .part1.rar for multipart RAR extraction. Keep every volume together. Standard numbered parts have no manifest, so a missing final part can go undetected. Joining supports standard ZIP64 records and password-protected entries supported by the ZIP reader. Enter the password when joining. Joining accepts tagged ZIP64 v1 extensions and rebuilds the directory without these optional tags. Encrypted or compressed ZIP central directories still require the originating application. Choose **Hide file names with 7Z** when creating a password-protected archive to keep names private.
-- For a ZIP with a missing directory, choose **Recover readable ZIP files** and a new folder. Enter the password for protected entries. FileWorks uses the index to skip damaged entries when possible. Without an index, it reads consecutive local headers. A broken header, unsupported encryption or missing size may stop recovery early. Always retain the original. Solid archives still require intact earlier data in the same block.
-- For a single RAR with an embedded recovery record, choose **Repair RAR**. FileWorks writes a separate archive only if repair changes it and all payloads pass verification. Damage beyond the available recovery data can prevent repair.
+- For a ZIP with a missing directory, choose **Recover readable ZIP files** and a new folder. Enter the password for protected entries. Fileonaut uses the index to skip damaged entries when possible. Without an index, it reads consecutive local headers. A broken header, unsupported encryption or missing size may stop recovery early. Always retain the original. Solid archives still require intact earlier data in the same block.
+- For a single RAR with an embedded recovery record, choose **Repair RAR**. Fileonaut writes a separate archive only if repair changes it and all payloads pass verification. Damage beyond the available recovery data can prevent repair.
 - Windows Explorer offers **Extract here** and **Extract to folder** for ZIP, 7Z and RAR. Review first. Existing entries block extraction. Publishing several top-level items in place can leave partial results if interrupted.
 
 ## Current limitations
@@ -114,11 +114,11 @@ Run `fileworks ops --help` for available commands.
   complete undo.
 - Journal records are stored locally without encryption.
 
-This version is intended for development and testing.
+Try file operations on disposable copies before working with important files.
 
 ## Desktop application
 
-FileWorks Desktop uses Tauri 2 and the existing Rust core.
+Fileonaut Desktop uses Tauri 2 and the existing Rust core.
 
 ### Features
 
@@ -140,16 +140,16 @@ Run `python3 scripts/check_all.py --ci --gui` for full validation, including the
 ### Desktop limitations
 
 - Recycle Bin is pending native Windows validation. Test only with disposable files. Select a file and press Delete, review its path and confirm in the native dialog. Never approve permanent deletion. Restore from the Windows Recycle Bin and verify the original contents.
-- Explorer context menu integration requires manual registration.
-- Windows GUI runtime validation remains pending.
+- The Windows installer registers Explorer actions for the current account.
+- Verify installation and recovery under your Windows configuration.
 - Desktop operations sharing the same journal are protected by a process lock. External applications and CLI operations are not covered.
-- Windows executables are unsigned.
+- Local builds and CI test artifacts do not have production signatures.
 
 ## Explorer shortcuts
 
 - Use Ctrl+F to filter the current list. Click Name, Size or Modified to reverse the ordering.
 - Ctrl+T opens another folder tab. Ctrl+W closes the current tab when there are at least two. Quick access shows Windows known folders and recent locations from this session.
-- Ctrl+C, Ctrl+X and Ctrl+V work inside FileWorks. Review the destination and preview changes before adding the group to the queue. Drag to the opposite pane to copy, or hold Shift while dropping to move.
+- Ctrl+C, Ctrl+X and Ctrl+V work inside Fileonaut. Review the destination and preview changes before adding the group to the queue. Drag to the opposite pane to copy, or hold Shift while dropping to move.
 - Select multiple items and press F2 to number their names with a common prefix. Ctrl+Shift+N creates a folder. Ctrl+Z opens the latest eligible history action for review.
 - Press Space on a selected file for a bounded local preview. Open common documents and media with the default Windows application. Use Show in Explorer for other types.
 
@@ -181,4 +181,4 @@ for usage, safety controls and limitations.
 
 ### Storage Studio preferences and feedback
 
-Settings can exclude exact descendant directory names and hidden entries from future desktop Storage Studio scans. Duplicate and photo scans reuse the originating directory scan policy. Filtered inventories are incomplete and cannot authorize cleanup. Existing scans retain their policy; start a new scan to apply changes. CLI scans keep their independent defaults. Passport records and recovery files are managed through their existing dedicated panels. Help & Feedback provides local, manually shared Markdown drafts; no Discord invite, account, webhook, telemetry or automatic posting is configured.
+Settings can exclude exact descendant directory names and hidden entries from future desktop Storage Studio scans. Duplicate and photo scans reuse the originating directory scan policy. Filtered inventories are incomplete and cannot authorize cleanup. Existing scans retain their policy; start a new scan to apply changes. CLI scans keep their independent defaults. Passport records and recovery files are managed through their existing dedicated panels. Use Help to find the current guide and feedback options. Remove personal details before sharing an issue.

@@ -1,5 +1,5 @@
-use fileworks::core::scanner::scan;
-use fileworks::core::storage::{
+use fileonaut::core::scanner::scan;
+use fileonaut::core::storage::{
     FileCategory, classify_file, inspect_scanned_file, read_storage_metadata, summarize_allocations,
 };
 use std::fs;

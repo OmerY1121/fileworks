@@ -13,7 +13,7 @@ fn recommends_zip_for_compatibility() {
 
     let source = fixture.path().join("document.txt");
 
-    fs::write(&source, b"FileWorks\n".repeat(4096)).unwrap();
+    fs::write(&source, b"Fileonaut\n".repeat(4096)).unwrap();
 
     let result = advise(&source, CompressionGoal::Compatibility);
 
@@ -153,7 +153,7 @@ fn does_not_create_or_modify_files() {
     let fixture = tempfile::tempdir().unwrap();
 
     let source = fixture.path().join("data.txt");
-    let original = b"FileWorks".repeat(1024);
+    let original = b"Fileonaut".repeat(1024);
 
     fs::write(&source, &original).unwrap();
 
@@ -191,7 +191,7 @@ fn preserves_source_size_limits() {
 
     let source = fixture.path().join("data.txt");
 
-    fs::write(&source, b"FileWorks").unwrap();
+    fs::write(&source, b"Fileonaut").unwrap();
 
     let limits = ArchiveLimits {
         max_file_bytes: 5,

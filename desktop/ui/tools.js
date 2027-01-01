@@ -168,8 +168,8 @@ byId("copy-hash").addEventListener("click", async () => {
 
 // Explicit handoff only: prefill a path, never start a scan or replace a report.
 function openStorageDirectory(path) {
-    const disk = globalThis.FileWorksStorageDisk;
-    const studio = globalThis.FileWorksStorageStudio?.controller();
+    const disk = globalThis.FileonautStorageDisk;
+    const studio = globalThis.FileonautStorageStudio?.controller();
     if (!explorerInvoke || !studio || !disk?.canPrefill(path, disk.session.snapshot())) return false;
     selectPage("storage-studio");
     return studio.open("disk") && disk.prefill(path);
@@ -177,7 +177,7 @@ function openStorageDirectory(path) {
 const analyzeCurrent = byId("analyze-current-directory");
 const openAnalysis = byId("open-storage-analysis");
 function syncStorageShortcuts() {
-    const disk = globalThis.FileWorksStorageDisk;
+    const disk = globalThis.FileonautStorageDisk;
     const state = disk?.session.snapshot();
     analyzeCurrent.disabled = !explorerInvoke || !!activeExplorerPanel?.busy ||
         !disk?.canPrefill(activeExplorerPanel?.current, state);
@@ -188,5 +188,5 @@ openAnalysis.addEventListener("click", () => openStorageDirectory(byId("duplicat
 document.addEventListener("fileworks:selection", syncStorageShortcuts);
 byId("duplicates-root").addEventListener("input", syncStorageShortcuts);
 byId("use-current-directory").addEventListener("click", syncStorageShortcuts);
-globalThis.FileWorksStorageDisk?.session.subscribe(syncStorageShortcuts);
+globalThis.FileonautStorageDisk?.session.subscribe(syncStorageShortcuts);
 syncStorageShortcuts();

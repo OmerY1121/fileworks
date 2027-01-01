@@ -1,9 +1,9 @@
-use fileworks::core::batch::{
+use fileonaut::core::batch::{
     BatchStop, execute_tracked_batch_copy, execute_tracked_batch_move, plan_batch_copy,
     plan_batch_move, plan_directory_copy,
 };
-use fileworks::core::journal::{Journal, OperationKind, OperationOutcome};
-use fileworks::core::operations::CopyPhase;
+use fileonaut::core::journal::{Journal, OperationKind, OperationOutcome};
+use fileonaut::core::operations::CopyPhase;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

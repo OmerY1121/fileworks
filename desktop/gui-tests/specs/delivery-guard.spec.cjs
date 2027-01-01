@@ -101,10 +101,10 @@ test("Explorer opens review and updater launches only after explicit confirmatio
         };
     });
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const install = page.getByRole("button", { name: "Close FileWorks and install" });
+    const install = page.getByRole("button", { name: "Close Fileonaut and install" });
     await expect(install).toBeDisabled();
     await page.getByRole("button", { name: "Choose update files" }).click();
-    await expect(page.locator("#signed-update-status")).toHaveText("Verified FileWorks 0.9.1 (beta).");
+    await expect(page.locator("#signed-update-status")).toHaveText("Verified Fileonaut 0.9.1 (beta).");
     expect(await page.evaluate(() => window.updateRequest)).toBeUndefined();
     await install.click();
     expect(await page.evaluate(() => window.updateRequest)).toEqual({ id: 42 });

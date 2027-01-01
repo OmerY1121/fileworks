@@ -1,4 +1,4 @@
-use fileworks::core::scanner::scan;
+use fileonaut::core::scanner::scan;
 use std::ffi::OsStr;
 use std::fs;
 use std::io;
@@ -209,7 +209,7 @@ fn detects_hidden_files() {
 
 #[test]
 fn limits_scan_to_root_directory() {
-    use fileworks::core::scanner::{ScanOptions, scan_with_options};
+    use fileonaut::core::scanner::{ScanOptions, scan_with_options};
 
     let root = TestDirectory::new();
 
@@ -232,7 +232,7 @@ fn limits_scan_to_root_directory() {
 
 #[test]
 fn respects_maximum_scan_depth() {
-    use fileworks::core::scanner::{ScanOptions, scan_with_options};
+    use fileonaut::core::scanner::{ScanOptions, scan_with_options};
 
     let root = TestDirectory::new();
 
@@ -255,7 +255,7 @@ fn respects_maximum_scan_depth() {
 
 #[test]
 fn filters_extensions_case_insensitively() {
-    use fileworks::core::scanner::{ScanOptions, scan_with_options};
+    use fileonaut::core::scanner::{ScanOptions, scan_with_options};
 
     let root = TestDirectory::new();
 
@@ -277,7 +277,7 @@ fn filters_extensions_case_insensitively() {
 
 #[test]
 fn filters_file_sizes_inclusively() {
-    use fileworks::core::scanner::{ScanOptions, scan_with_options};
+    use fileonaut::core::scanner::{ScanOptions, scan_with_options};
 
     let root = TestDirectory::new();
 
@@ -301,7 +301,7 @@ fn filters_file_sizes_inclusively() {
 
 #[test]
 fn rejects_invalid_size_range() {
-    use fileworks::core::scanner::{ScanOptions, scan_with_options};
+    use fileonaut::core::scanner::{ScanOptions, scan_with_options};
 
     let root = TestDirectory::new();
 
@@ -319,7 +319,7 @@ fn rejects_invalid_size_range() {
 #[cfg(unix)]
 #[test]
 fn excludes_hidden_files_and_directories() {
-    use fileworks::core::scanner::{ScanOptions, scan_with_options};
+    use fileonaut::core::scanner::{ScanOptions, scan_with_options};
 
     let root = TestDirectory::new();
 

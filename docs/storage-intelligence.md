@@ -4,7 +4,7 @@ Release: 0.6.0 (development prerelease)
 
 ## Architecture
 
-Storage Intelligence extends the existing FileWorks core.
+Storage Intelligence extends the existing Fileonaut core.
 
 Existing scanner, metadata, identity, hashing, comparison,
 journal and recovery components remain supported.
@@ -36,7 +36,7 @@ Larger inventories will require indexed or streamed processing.
 
 ## CI baseline
 
-FileWorks 0.5.0, successful desktop workflow:
+Version 0.5.0 desktop workflow
 
 | Job | Duration |
 | --- | --- |
@@ -96,12 +96,11 @@ Incomplete analysis status remains visible.
 All image processing is local. Preview generation and
 selection do not modify user files.
 
-## File Passport
+## File changes
 
-File Passports store local, persistent observations of
-tracked files using SQLite.
+Fileonaut stores the history of tracked files in a local SQLite database.
 
-Each Passport has an independent 128-bit random identifier.
+Each file record has an independent 128-bit random identifier.
 
 Observations include:
 
@@ -120,24 +119,24 @@ observations do not replace existing records.
 History can be queried with pagination, exported as JSON,
 or removed without deleting original files.
 
-The history limit is 10,000 observations per Passport.
+The history limit is 10,000 observations per record.
 
-Passport records are local observations, not continuous
-filesystem monitoring or tamper-proof audit records.
+These records describe individual checks. They cannot provide continuous
+monitoring or a tamper-proof audit trail.
 
-Automatic integration with FileWorks operation history
+Automatic integration with Fileonaut operation history
 will be implemented separately.
 
 Deleting records is not a guarantee of forensic erasure.
 
-## Last Copy Guardian
+## Last copy check
 
-The Guardian evaluates proposed cleanup selections against
+Fileonaut checks proposed cleanup selections against
 known, independently identified copies of expected content.
 
 - BLAKE3 content and logical size verification.
 - Native file identity revalidation.
-- Integration with File Passport observations.
+- Uses saved file history.
 - Support for BLAKE3 duplicate groups.
 - Missing and inaccessible copies are not counted.
 - Changed identities and content are rejected.
@@ -151,15 +150,15 @@ known, independently identified copies of expected content.
 A verified retained copy is an observation, not a
 guarantee of future availability or independent hardware.
 
-Guardian results do not authorize file removal.
+Check results do not authorize file removal.
 Cleanup execution requires fresh validation.
 
 Unknown copies outside the supplied candidate inventory
 cannot be discovered or guaranteed by this assessment.
 
-## File Family Tree
+## Related files
 
-File families combine local Passport observations,
+The related files view combines file history,
 explicit copy associations and matching recorded content.
 
 - Explicit source-to-copy relationships.
@@ -169,9 +168,9 @@ explicit copy associations and matching recorded content.
 - Separate metadata and path observations.
 - Consistent SQLite read transactions.
 - Deterministic output.
-- Maximum inventory of 4,096 Passports.
+- Maximum inventory of 4,096 file records.
 - Linear-sized graph connections within content groups.
-- Last Copy Guardian candidate integration.
+- Candidate selection for the last copy check.
 
 Families remain available when files or drives
 are inaccessible.
@@ -179,10 +178,10 @@ are inaccessible.
 Recorded hash matches do not prove current availability,
 originality or historical ancestry.
 
-Guardian must independently revalidate every selected
+Fileonaut must independently revalidate every selected
 or retained candidate before cleanup assessment.
 
-Passport history does not contain recoverable copies
+File history does not contain recoverable copies
 of previous file contents.
 
 ## Cleanup Simulator
@@ -193,7 +192,7 @@ selections without executing filesystem mutations.
 - Explicit selection of independent duplicate copies.
 - Preservation of at least one independent copy.
 - Fresh BLAKE3 and native identity verification.
-- Last Copy Guardian integration.
+- Last copy check.
 - Logical byte estimates separated from verified selections.
 - Hard-link-aware accounting.
 - Rejection of invalid and excessive selections.
@@ -263,7 +262,7 @@ Two independent scores are provided:
 Capacity scoring reaches 100 at 20 percent available space.
 Duplicate efficiency reaches zero at 30 percent redundancy.
 
-These thresholds are FileWorks policy choices, not
+These thresholds are Fileonaut policy choices, not
 hardware reliability standards.
 
 Assessment requires consistent scan scopes and totals.
@@ -351,9 +350,9 @@ Perceptual similarity and resolution do not establish
 originality, exact content equality or deletion safety.
 A keep preference does not authorize file removal.
 
-### Passport and File Protection Backend
+### File history and copy checks
 
-Passports are stored in a local application SQLite database.
+File records are stored in a local application SQLite database.
 Database paths are determined by the backend.
 
 The Desktop backend supports tracking, refreshing,
@@ -363,7 +362,7 @@ JSON export, and confirmed record removal.
 Family reports contain historical observations.
 Associations do not guarantee historical ancestry.
 
-Guardian revalidates known independent copies.
+Fileonaut revalidates known independent copies.
 Results are advisory and never authorize deletion.
 
-Removing Passport records does not remove source files.
+Removing file records does not remove source files.

@@ -1,5 +1,5 @@
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::{ScanCancellation, ScanCompletion, ScanLimits, scan_with_control};
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::{ScanCancellation, ScanCompletion, ScanLimits, scan_with_control};
 use std::fs;
 use std::num::NonZeroUsize;
 use tempfile::tempdir;

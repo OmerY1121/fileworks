@@ -1,5 +1,5 @@
-use fileworks::core::{journal::Journal, tracked::TrackedOperation};
-use fileworks::modules::delivery_guard::{
+use fileonaut::core::{journal::Journal, tracked::TrackedOperation};
+use fileonaut::modules::delivery_guard::{
     DeliveryContract, DeliveryExport, DeliveryMapping, DeliveryReview, DeltaApplication,
     DeltaReview, FindingPolicy, PublishedDelivery, ReviewAcknowledgement, review_delivery,
     verify_delivery,
@@ -42,7 +42,7 @@ struct Job(Arc<AtomicBool>);
 impl Job {
     fn start(session: &mut Session) -> Result<Self, String> {
         if session.active.is_some() {
-            return Err("DeliveryGuard is already working".into());
+            return Err("A package operation is already running".into());
         }
         let token = Arc::new(AtomicBool::new(false));
         session.active = Some(token.clone());
@@ -57,7 +57,7 @@ impl Job {
         state.last_id = state
             .last_id
             .checked_add(1)
-            .ok_or("Restart FileWorks to open another review")?;
+            .ok_or("Restart Fileonaut to open another review")?;
         let id = state.last_id;
         state.pending = Some((id, plan));
         Ok(id)
@@ -78,7 +78,7 @@ fn message(error: impl std::fmt::Display) -> String {
 
 fn authorize(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
-        return Err("DeliveryGuard requires the main window".into());
+        return Err("Delivery packages require the main window".into());
     }
     Ok(())
 }
@@ -112,8 +112,8 @@ fn destination(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
     let path = pick(
         app,
         crate::localize(
-            "Choose a new DeliveryGuard ZIP",
-            "Yeni DeliveryGuard ZIP dosyası seçin",
+            "Choose a new ZIP file for the package",
+            "Paket için yeni bir ZIP dosyası seçin",
         ),
     )
     .set_file_name(name)
@@ -213,7 +213,6 @@ pub async fn delivery_prepare(
     use_explorer: bool,
 ) -> Result<Preview, String> {
     authorize(&window)?;
-    fileworks::license::Feature::DeliveryExport.require()?;
     let job = {
         let mut state = lock()?;
         let job = Job::start(&mut state)?;
@@ -280,7 +279,7 @@ pub async fn delivery_prepare(
                 let receipt = serde_json::to_value(plan.target()).map_err(message)?;
                 (Plan::Apply(plan), output, None, changes, receipt)
             }
-            _ => return Err("Unknown DeliveryGuard mode".into()),
+            _ => return Err("Unknown delivery package mode".into()),
         };
         let id = job.publish_review(plan)?;
         Ok(Preview {
@@ -303,7 +302,6 @@ pub async fn delivery_publish(
     acknowledgement: ReviewAcknowledgement,
 ) -> Result<Value, String> {
     authorize(&window)?;
-    fileworks::license::Feature::DeliveryExport.require()?;
     let (job, plan) = {
         let mut state = lock()?;
         if state
@@ -412,7 +410,7 @@ pub async fn delivery_recover(
         let _guard = crate::process_lock::acquire(&root)?;
         let journal = Journal::open(root).map_err(message)?;
         let published =
-            fileworks::modules::delivery_guard::recover_delivery_publication(&journal, &id, &job.0)
+            fileonaut::modules::delivery_guard::recover_delivery_publication(&journal, &id, &job.0)
                 .map_err(message)?;
         Ok(published.map(|output| json!({ "path": output.path, "receipt_id": output.receipt_id })))
     })

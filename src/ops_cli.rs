@@ -1,7 +1,7 @@
-use fileworks::core::journal::Journal;
-use fileworks::core::operations::ConflictPolicy;
-use fileworks::core::tracked::{TrackedOperation, tracked_move};
-use fileworks::core::{
+use fileonaut::core::journal::Journal;
+use fileonaut::core::operations::ConflictPolicy;
+use fileonaut::core::tracked::{TrackedOperation, tracked_move};
+use fileonaut::core::{
     batch, conflicts, directory_move, move_finalize, moving, overwrite_undo, recovery, undo,
 };
 use std::ffi::OsString;
@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 const HELP: &str = "\
-FileWorks operations
+Fileonaut operations
 
 Usage:
-  fileworks ops [--dry-run] COMMAND JOURNAL ARGUMENTS
+  fileonaut ops [--dry-run] COMMAND JOURNAL ARGUMENTS
 
 Commands:
   copy JOURNAL SOURCE DEST [reject|skip|rename]
@@ -239,9 +239,6 @@ fn run(args: &[OsString]) -> io::Result<()> {
         }
 
         Some("copy-batch" | "move-batch") => {
-            fileworks::license::Feature::Batch
-                .require()
-                .map_err(|msg| io::Error::new(io::ErrorKind::PermissionDenied, msg))?;
             let [destination, sources @ ..] = rest else {
                 return Err(invalid("Missing batch paths"));
             };
@@ -361,7 +358,7 @@ pub fn dispatch() -> Option<i32> {
         Ok(()) => 0,
 
         Err(error) => {
-            eprintln!("FileWorks: {error}");
+            eprintln!("Fileonaut: {error}");
             1
         }
     })

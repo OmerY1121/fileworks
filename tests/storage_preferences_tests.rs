@@ -1,6 +1,6 @@
-use fileworks::core::hashing::HashAlgorithm;
-use fileworks::core::scanner::ScanOptions;
-use fileworks::core::storage::{
+use fileonaut::core::hashing::HashAlgorithm;
+use fileonaut::core::scanner::ScanOptions;
+use fileonaut::core::storage::{
     PhotoSearchLimits, ScanCancellation, ScanLimits, analyze_directory_with_options,
     find_advanced_duplicates, find_similar_photos_with_options,
 };

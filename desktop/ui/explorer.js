@@ -6,10 +6,22 @@ const explorerInvoke =
 let explorerHome = null;
 let activeExplorerPanel = null;
 
+let fileDateLocale, fileDateFormatter;
+const fileIcons=new Map();
+function fileIcon(entry){
+    const symbol=fileSymbol(entry);
+    if(!fileIcons.has(symbol)){
+        const template=document.createElement("template");
+        template.innerHTML=icon(symbol);
+        fileIcons.set(symbol,template.content.firstElementChild);
+    }
+    return fileIcons.get(symbol).cloneNode(true);
+}
+
 function formatFileSize(bytes) {
     if (bytes === null) return "—";
 
-    const units = ["B", "KB", "MB", "GB", "TB"];
+    const units = ["B", "KB", "MB", "GB", "TB", "PB", "EB"];
     let index = 0;
 
     while (bytes >= 1024 && index < units.length - 1) {
@@ -17,14 +29,18 @@ function formatFileSize(bytes) {
         index++;
     }
 
-    return `${Number(bytes.toFixed(1))} ${units[index]}`;
+    return `${Number(bytes.toFixed(1)).toLocaleString(globalThis.fileonautLocale)} ${units[index]}`;
 }
 
 function formatFileDate(timestamp) {
     if (timestamp === null) return "—";
 
-    return new Date(timestamp * 1000)
-        .toLocaleDateString(globalThis.fileWorksLocale);
+    if(!fileDateFormatter || fileDateLocale!==globalThis.fileonautLocale){
+        fileDateLocale=globalThis.fileonautLocale;
+        fileDateFormatter=new Intl.DateTimeFormat(fileDateLocale);
+    }
+    const date=new Date(timestamp*1000);
+    return Number.isNaN(date.getTime())?"—":fileDateFormatter.format(date);
 }
 
 class ExplorerPanel {
@@ -32,6 +48,16 @@ class ExplorerPanel {
         this.element = document.getElementById(id);
         this.list = this.element.querySelector(".file-list");
         this.input = this.element.querySelector(".path-input");
+        this.list.addEventListener("scroll",()=>{
+            if(!this.virtual || this.frame)return;
+            this.frame=requestAnimationFrame(()=>{
+                this.frame=null;
+                if(this.virtual)this.drawRows();
+            });
+        });
+        new ResizeObserver(()=>{
+            if(this.virtual)this.drawRows(true);
+        }).observe(this.list);
         this.status = this.element.querySelector(".panel-status");
 
         this.current = null;
@@ -102,13 +128,19 @@ class ExplorerPanel {
         );
     }
 
+    selectionText() {
+        if (!this.marked.size) return "";
+        return this.marked.size === 1 ? fwText(" · 1 selected")
+            : fwText(" · {} selected", this.marked.size);
+    }
+
     refreshWorkspaceStatus() {
         if (activeExplorerPanel !== this) return;
         if (byId("explorer-view").hidden) return;
 
         byId("workspace-status").textContent =
             this.current
-                ? fwText("{} items{}", (this.entries.length), (this.selected ? fwText(" · 1 selected") : ""))
+                ? fwText("{} items{}", this.entries.length, this.selectionText())
                 : fwText("No directory selected");
     }
 
@@ -120,6 +152,7 @@ class ExplorerPanel {
         const unavailable = !explorerInvoke || this.busy;
 
         this.input.disabled = unavailable;
+        if (this.searchInput) this.searchInput.disabled = unavailable;
 
         this.element.querySelector(
             '.path-form button'
@@ -185,6 +218,7 @@ class ExplorerPanel {
 
             return true;
         } catch (error) {
+            if (this.current) this.input.value = this.current;
             this.status.textContent = fwText("Error: {}", fwText(String(error)));
             return false;
         } finally {
@@ -209,12 +243,12 @@ class ExplorerPanel {
             globalThis.fwWorkspace.browseArchive(this);
             return;
         }
-        if (globalThis.FileWorksArchiveExplorer?.external(this.selected)) {
-            globalThis.FileWorksArchiveExplorer.helper(this, false);
+        if (globalThis.FileonautArchiveExplorer?.external(this.selected)) {
+            globalThis.FileonautArchiveExplorer.helper(this, false);
             return;
         }
-        if (globalThis.FileWorksArchiveExplorer?.isArchive(this.selected)) {
-            globalThis.FileWorksArchiveExplorer.quick(this, "inspect");
+        if (globalThis.FileonautArchiveExplorer?.isArchive(this.selected)) {
+            globalThis.FileonautArchiveExplorer.quick(this, "inspect");
             return;
         }
         if (
@@ -243,48 +277,87 @@ class ExplorerPanel {
         }
         // Single-file commands must never act on a subset of a group.
         this.selected = this.marked.size === 1 ? [...this.marked][0] : null;
-        this.status.querySelector(".selection-count")?.remove();
-        if (this.marked.size) {
-            const count = document.createElement("span");
-            count.className = "selection-count";
-            count.textContent = this.marked.size === 1 ? fwText(" · 1 selected")
-                : fwText(" · {} selected", this.marked.size);
-            this.status.append(count);
-        }
-        this.list.querySelectorAll(".file-row").forEach((item, index) => {
-            const pressed = this.marked.has(this.entries[index]);
-            item.classList.toggle("selected", pressed);
-            item.setAttribute("aria-pressed", String(pressed));
-        });
-
+        this.refreshSelection();
         this.activate();
         this.updateControls();
     }
 
-    render() {
-        this.list.replaceChildren();
+    refreshSelection() {
+        this.status.querySelector(".selection-count")?.remove();
+        if (this.marked.size) {
+            const count = document.createElement("span");
+            count.className = "selection-count";
+            count.textContent = this.selectionText();
+            this.status.append(count);
+        }
+        this.list.querySelectorAll(".file-row").forEach(item => {
+            const pressed = this.marked.has(item.fwEntry);
+            item.classList.toggle("selected", pressed);
+            item.setAttribute("aria-pressed", String(pressed));
+        });
+    }
 
-        if (!this.entries.length) {
+    rowAt(index) {
+        if(index<0 || index>=this.entries.length)return null;
+        if(this.virtual && (index<this.first || index>=this.end)){
+            this.list.scrollTop=index*this.step;
+            this.drawRows(true,index);
+        }
+        return this.list.querySelector('[data-index="'+index+'"]');
+    }
+
+    render(keepScroll=false) {
+        this.virtual=this.entries.length>250;
+        if(!keepScroll)this.list.scrollTop=0;
+        this.drawRows(true);
+    }
+
+    drawRows(force=false,target=null) {
+        const count=this.entries.length;
+        const height=Math.max(28,Math.min(52,Math.round(window.innerHeight*.045)));
+        // Keep the scroll range within WebView's CSS layout coordinate space.
+        this.step=Math.min(height,16_000_000/Math.max(1,count));
+        const visible=Math.ceil(this.list.clientHeight/height)+1;
+        const at=target??Math.floor(this.list.scrollTop/this.step);
+        if(!force && at>=this.first+6 && at+visible<=this.end-6)return;
+        this.first=this.virtual?Math.max(0,Math.min(count-visible,at)-20):0;
+        this.end=this.virtual?Math.min(count,at+visible+20):count;
+        const focus=this.list.contains(document.activeElement)?document.activeElement.fwEntry:null;
+        globalThis.fwWorkspace?.forgetRows(this.list);
+        const fragment=document.createDocumentFragment();
+        const spacer=px=>{
+            if(px<=0)return;
+            const space=document.createElement("div");
+            space.setAttribute("aria-hidden","true");
+            space.style.height=px+"px";
+            fragment.append(space);
+        };
+        if(!count){
             this.showMessage(fwText("This directory is empty."));
             return;
         }
-
-        const fragment = document.createDocumentFragment();
-
-        for (const entry of this.entries) {
+        spacer(this.first*this.step);
+        for(let index=this.first;index<this.end;index++){
+            const entry=this.entries[index];
             const row = document.createElement("button");
 
             row.className = "file-row";
             row.dataset.kind = entry.kind;
-            row.setAttribute("aria-pressed", "false");
+            row.fwEntry = entry;
+            row.dataset.index=index;
+            if(this.virtual){
+                row.style.height=height+"px";
+                row.setAttribute("aria-posinset",String(index+1));
+                row.setAttribute("aria-setsize",String(count));
+            }
+            row.classList.toggle("selected",this.marked.has(entry));
+            row.setAttribute("aria-pressed",String(this.marked.has(entry)));
             row.title = entry.name;
 
             const name = document.createElement("span");
             name.className = "file-name";
 
-            name.innerHTML = icon(
-                entry.kind === "directory" ? "folder" : "file"
-            );
+            name.append(fileIcon(entry));
 
             const label = document.createElement("span");
 
@@ -314,7 +387,7 @@ class ExplorerPanel {
             });
 
             row.addEventListener("contextmenu", event => {
-                const integration = globalThis.FileWorksArchiveExplorer;
+                const integration = globalThis.FileonautArchiveExplorer;
 
                 if (!integration
                     || this.busy
@@ -340,10 +413,24 @@ class ExplorerPanel {
 
 
             row.addEventListener("keydown", event => {
+                if(this.virtual && !event.altKey && !event.ctrlKey){
+                    const targets={Home:0,End:count-1,ArrowDown:index+1,ArrowUp:index-1,
+                        PageUp:Math.max(0,index-visible+1),PageDown:Math.min(count-1,index+visible-1)};
+                    if(Object.hasOwn(targets,event.key)){
+                        event.preventDefault();
+                        const next=this.rowAt(targets[event.key]);
+                        if(next){
+                            next.focus({preventScroll:true});
+                            next.scrollIntoView({block:"nearest"});
+                            if(event.shiftKey)this.select(next.fwEntry,next,event);
+                        }
+                        return;
+                    }
+                }
                 if (event.key === "ContextMenu"
                     || (event.shiftKey && event.key === "F10")) {
                     const integration =
-                        globalThis.FileWorksArchiveExplorer;
+                        globalThis.FileonautArchiveExplorer;
 
                     if (!integration
                         || this.busy
@@ -368,6 +455,15 @@ class ExplorerPanel {
                 }
 
                 if (event.key === "Enter") {
+                    if (this.busy || event.repeat) {
+                        event.preventDefault();
+                        return;
+                    }
+                    if (event.altKey) {
+                        if (!this.marked.has(entry)) this.select(entry, row);
+                        if (!this.selected) event.preventDefault();
+                        return;
+                    }
                     event.preventDefault();
                     this.select(entry, row);
                     this.openSelected();
@@ -377,10 +473,16 @@ class ExplorerPanel {
             fragment.append(row);
         }
 
-        this.list.append(fragment);
+        spacer((count-this.end)*this.step);
+        this.list.replaceChildren(fragment);
+        if(focus){
+            const row=Array.from(this.list.children).find(r=>r.fwEntry===focus);
+            row?.focus({preventScroll:true});
+        }
     }
 
     showMessage(message) {
+        globalThis.fwWorkspace?.forgetRows(this.list);
         const container = document.createElement("div");
         container.className = "empty-state";
 
@@ -414,20 +516,19 @@ async function initializeExplorer() {
     }
 
     try {
-        explorerHome = await explorerInvoke("home_directory");
+        // These independent IPC calls used to add two sequential round trips.
+        const [home, location] = await Promise.allSettled([
+            explorerInvoke("home_directory"), explorerInvoke("startup_location")
+        ]);
+        if(home.status==="rejected")throw home.reason;
+        explorerHome=home.value;
 
         const primary = explorerPanels.primary;
-        let startup = null;
-        let startupError = null;
-
-        try {
-            startup = await explorerInvoke("startup_location");
-        } catch (error) {
-            startupError = fwText(String(error));
-        }
+        const startup = location.status==="fulfilled" ? location.value : null;
+        let startupError = location.status==="rejected" ? fwText(String(location.reason)) : null;
 
         if (startup) {
-            const opened = await primary.navigate(startup.directory);
+            const opened = await primary.restoreTabs(explorerHome,startup.directory);
 
             if (opened && startup.selected_name !== null) {
                 const index = primary.entries.findIndex(
@@ -435,9 +536,7 @@ async function initializeExplorer() {
                         entry.name === startup.selected_name
                 );
 
-                const row = primary.list.querySelectorAll(
-                    ".file-row"
-                )[index];
+                const row = primary.rowAt(index);
 
                 if (index >= 0 && row) {
                     primary.select(primary.entries[index], row);
@@ -447,7 +546,7 @@ async function initializeExplorer() {
                     } else if (startup.archive_action) {
                         const launch = () => ["here","folder"].includes(startup.archive_action)
                             ? globalThis.fwWorkspace.native(primary,false,[primary.selected],startup.archive_action==="here")
-                            : globalThis.FileWorksArchiveExplorer.quick(
+                            : globalThis.FileonautArchiveExplorer.quick(
                             primary, startup.archive_action
                         );
                         if (document.readyState === "complete") launch();
@@ -458,10 +557,10 @@ async function initializeExplorer() {
 
             if (!opened) {
                 startupError = primary.status.textContent;
-                await primary.navigate(explorerHome, false);
+                await primary.restoreTabs(explorerHome);
             }
         } else {
-            await primary.navigate(explorerHome);
+            await primary.restoreTabs(explorerHome);
         }
 
         if (startupError) {
@@ -470,7 +569,7 @@ async function initializeExplorer() {
         }
 
         if (!explorerPanels.secondary.element.hidden) {
-            await explorerPanels.secondary.navigate(explorerHome);
+            await explorerPanels.secondary.restoreTabs(explorerHome);
         }
     } catch (error) {
         explorerPanels.primary.status.textContent =
@@ -486,7 +585,7 @@ byId("dual-toggle").addEventListener("click", () => {
         !secondary.current &&
         explorerHome
     ) {
-        secondary.navigate(explorerHome);
+        secondary.restoreTabs(explorerHome);
     }
 
     if (
@@ -497,8 +596,8 @@ byId("dual-toggle").addEventListener("click", () => {
     }
 });
 
-byId("navigation").addEventListener("click", () => {
+document.addEventListener("fileworks:explorer-visible", () => {
     activeExplorerPanel?.refreshWorkspaceStatus();
 });
 
-initializeExplorer();
+document.addEventListener("DOMContentLoaded",initializeExplorer,{once:true});

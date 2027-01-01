@@ -195,7 +195,7 @@ def print_summary(reports):
     def format_row(row):
         return "  ".join(v.ljust(w) if i in (0, 9) else v.rjust(w)
                          for i, (v, w) in enumerate(zip(row, widths)))
-    print("\n=== FILEWORKS TEST SUMMARY (this invocation only) ===")
+    print("\n=== FILEONAUT TEST SUMMARY (this invocation only) ===")
     print(format_row(headers))
     print("-" * (sum(widths) + 2 * (len(widths) - 1)))
     for row in rows:
@@ -209,7 +209,7 @@ def print_summary(reports):
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         try:
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
-                stream.write("\n## FileWorks test results (this invocation)\n\n")
+                stream.write("\n## Fileonaut test results (this invocation)\n\n")
                 stream.write("| " + " | ".join(headers) + " |\n")
                 stream.write("|" + "---|" * len(headers) + "\n")
                 for row in rows:

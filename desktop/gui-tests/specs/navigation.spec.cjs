@@ -22,7 +22,16 @@ test("all original tools remain in three navigation groups", async ({ page }) =>
     await expect(nav(page, "explorer")).toHaveAttribute("aria-current", "page");
     expect(await nav(page, "fileflow").locator("svg").innerHTML())
         .not.toBe(await nav(page, "queue").locator("svg").innerHTML());
-    await expect.poll(() => page.locator(".brand-icon").evaluate(image => image.naturalWidth)).toBe(128);
+    await expect(page.locator(".brand-icon use")).toHaveAttribute("href","#fw-icon-brand");
+    for(const sheet of ["fw-tools","fw-dock"]){
+        const dimensions=await page.locator("#"+sheet).evaluate(async el=>{
+            const image=new Image();
+            image.src=el.getAttribute("href");
+            await image.decode();
+            return [image.naturalWidth,image.naturalHeight];
+        });
+        expect(dimensions).toEqual([1254,1254]);
+    }
 });
 
 test("buttons show a pressed state and respect reduced motion", async ({ page }) => {
@@ -47,7 +56,7 @@ test("dashboard provides all thirteen destinations without placeholders", async 
     const view = await home(page);
     await expect(view).toBeVisible();
     await expect(view.locator(".dashboard-tool")).toHaveCount(13);
-    await expect(view.getByRole("status")).toHaveText("13 tools available");
+    await expect(view.getByRole("status")).toHaveText("13 tools");
     await expect(view).not.toContainText("Backend integration pending");
 });
 
@@ -58,7 +67,7 @@ test("dashboard search is case insensitive and clears empty results", async ({ p
     await expect(view.locator(".dashboard-tool:visible")).toHaveCount(1);
     await expect(view.getByRole("button", { name: "Open Archives" })).toBeVisible();
     await search.fill("does-not-exist");
-    await expect(view.getByRole("status")).toHaveText("No matching tools. Try another search.");
+    await expect(view.getByRole("status")).toHaveText("No tools found.");
     await view.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(search).toBeFocused();
     await expect(view.locator(".dashboard-tool:visible")).toHaveCount(13);
@@ -130,6 +139,13 @@ test("page help opens the relevant guide section without navigating away", async
     await nav(page, "storage-studio").click();
     await page.locator("#page-help").click();
     await expect(page.locator("#fw-guide h2")).toHaveText("What’s taking up space?");
+    const topics = page.getByRole("combobox", {name:"Topic",exact:true});
+    await expect(topics).toHaveValue("Disk tools");
+    await topics.selectOption({index: 7});
+    await expect(page.locator("#fw-guide h2")).toHaveText("If an operation stops");
+    await expect(page.locator("#fw-guide")).toContainText("8 / 8");
+    await topics.selectOption({index: 0});
+    await expect(page.locator("#fw-guide h2")).toHaveText("Getting started");
     await page.keyboard.press("Escape");
     await expect(page.locator("#fw-guide")).not.toBeVisible();
     await expect(page.locator("#storage-studio-view")).toBeVisible();
@@ -150,4 +166,16 @@ test("favorites persist and recent tools only appear once per session", async ({
     await expect(view.locator(".dashboard-tool")).toHaveCount(13);
     await pin.click();
     await expect(saved).toBeHidden();
+});
+
+test("recent tools show the latest first and stay in order when unpinned", async ({page}) => {
+    const view = await home(page);
+    for (const id of ["archive-studio", "hash", "compare", "hash", "home"]) await nav(page,id).click();
+    const recent = view.getByRole("region", {name:"Recently used"}).locator("strong");
+    await expect(recent).toHaveText(["File checksums", "Compare", "Archives"]);
+    const pin=view.getByRole("button",{name:"Favorite: Compare", exact:true});
+    await pin.click();
+    await expect(recent).toHaveText(["File checksums", "Archives"]);
+    await pin.click();
+    await expect(recent).toHaveText(["File checksums", "Compare", "Archives"]);
 });

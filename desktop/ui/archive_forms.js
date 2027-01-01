@@ -2,7 +2,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
 (() => {
     "use strict";
 
-    const studio = globalThis.FileWorksArchiveStudio;
+    const studio = globalThis.FileonautArchiveStudio;
 
     let activeJob = null;
     let monitor = null;
@@ -178,7 +178,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             return core.invoke(command, args);
         }
 
-        throw new Error(fwText("FileWorks desktop backend is unavailable."));
+        throw new Error(fwText("Fileonaut desktop backend is unavailable."));
     }
 
     async function execute(request) {
@@ -198,7 +198,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         try {
             monitor?.start(jobId, request.operation);
 
-            const queue = globalThis.FileWorksArchiveQueue;
+            const queue = globalThis.FileonautArchiveQueue;
 
             if (!queue
                 && typeof document !== "undefined"
@@ -569,7 +569,7 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
         return { form, result, message };
     }
 
-    globalThis.FileWorksArchiveForms = Object.freeze({
+    globalThis.FileonautArchiveForms = Object.freeze({
         element,
         button,
         pathField,
@@ -597,10 +597,10 @@ var fwText = globalThis.fwText ?? ((key, ...args) => args.length ? key.replace(/
             ".fw-archive-studio"
         );
 
-        if (shell && globalThis.FileWorksArchiveProgress) {
-            monitor = globalThis.FileWorksArchiveProgress.mount(
+        if (shell && globalThis.FileonautArchiveProgress) {
+            monitor = globalThis.FileonautArchiveProgress.mount(
                 shell,
-                globalThis.FileWorksArchiveForms
+                globalThis.FileonautArchiveForms
             );
         }
     }

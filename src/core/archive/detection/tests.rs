@@ -19,7 +19,7 @@ fn fixture(data: &[u8]) -> (tempfile::TempDir, PathBuf) {
 
 #[test]
 fn detects_renamed_zip_archive() {
-    let (dir, source) = fixture(b"FileWorks");
+    let (dir, source) = fixture(b"Fileonaut");
     let archive = dir.path().join("archive.tar");
 
     create_zip(
@@ -54,7 +54,7 @@ fn detects_empty_zip_archive() {
 #[test]
 fn detects_tar_and_tar_gz_by_content() {
     for format in [ArchiveFormat::Tar, ArchiveFormat::TarGz] {
-        let (dir, source) = fixture(b"FileWorks");
+        let (dir, source) = fixture(b"Fileonaut");
         let archive = dir.path().join("unknown.bin");
 
         create_tar(
@@ -76,7 +76,7 @@ fn detects_tar_and_tar_gz_by_content() {
 
 #[test]
 fn detects_regular_gzip() {
-    let (dir, source) = fixture(b"FileWorks");
+    let (dir, source) = fixture(b"Fileonaut");
     let archive = dir.path().join("archive.gz");
 
     create_gzip(
@@ -147,7 +147,7 @@ fn rejects_invalid_gzip_header() {
 
 #[test]
 fn rejects_invalid_tar_header_checksum() {
-    let (dir, source) = fixture(b"FileWorks");
+    let (dir, source) = fixture(b"Fileonaut");
     let archive = dir.path().join("archive.tar");
 
     create_tar(

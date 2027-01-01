@@ -1,5 +1,5 @@
-use fileworks::core::journal::{Journal, OperationKind};
-use fileworks::core::recovery::{RecoveryStatus, inspect_unresolved};
+use fileonaut::core::journal::{Journal, OperationKind};
+use fileonaut::core::recovery::{RecoveryStatus, inspect_unresolved};
 use std::fs;
 
 #[test]
