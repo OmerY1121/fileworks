@@ -36,8 +36,7 @@ class WebsiteTests(unittest.TestCase):
         self.assertEqual((ROOT / 'assets/icon.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
 
     def test_internal_links_and_fragments(self):
-        version = (ROOT.parent / 'VERSION').read_text().strip()
-        archive = f'https://github.com/OmerY1121/fileworks/releases/download/v{version}/Fileonaut-{version}-source.zip'
+        archive = 'https://github.com/OmerY1121/fileworks/archive/0d789d1411b0956da09eed51788482ce520d7e79.zip'
         for name, doc in self.pages.items():
             expected = int(Path(name).name in ('index.html', 'download.html'))
             self.assertEqual(sum(a.get('href') == archive for a in doc.all('a')), expected)

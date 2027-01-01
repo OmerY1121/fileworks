@@ -12,7 +12,7 @@ for(const name of ["index.html","download.html","tr/index.html","tr/download.htm
         const page = render(source,name.startsWith("tr/"));
         assert.match(page, /form action="https:\/\/github.com\/OmerY1121\/fileworks-releases\/releases\/download\/v1\.0\.0\/Fileonaut-setup.exe"/);
         assert.equal(page.split("https://github.com/OmerY1121/fileworks-releases/releases/download/v1.0.0/").length,4);
-        assert.equal(page.split("https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip").length,2);
+        assert.equal(page.split("https://github.com/OmerY1121/fileworks/archive/0d789d1411b0956da09eed51788482ce520d7e79.zip").length,2);
         assert(!/disabled|henüz yayımlanmadı|pending release/.test(page));
         assert(page.includes('type="checkbox" required'));
     });
