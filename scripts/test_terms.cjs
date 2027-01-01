@@ -10,7 +10,8 @@ for (const [locale, closure] of [["tr", "talebiniz kapandıktan 90 gün sonra"],
     const privacy = published[locale][1][1];
     const terms = published[locale][0][1].join(" ");
     assert.ok(terms.includes(locale === "tr" ? "GitHub sürümü ücretsizdir" : "free on GitHub"));
-    assert.ok(terms.includes(locale === "tr" ? "1,99 ABD doları" : "$1.99"));
+    assert.doesNotMatch(terms, /\d+[.,]\d{2}\b/);
+    assert.ok(terms.includes(locale === "tr" ? "mağazada gösterilen tutar" : "price shown at checkout"));
     assert.ok(terms.includes(locale === "tr" ? "tek seferlik" : "one-time"));
     assert.ok(terms.includes("Microsoft Store") && terms.includes("OmerY1121"));
     assert.ok(privacy[0].includes("OmerY1121"));

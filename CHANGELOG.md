@@ -2,11 +2,9 @@
 
 ## 1.0.0
 
-FileWorks is now Fileonaut. Version 1.0.0 combines the changes from the 0.10.5 and 0.11.0 development branches. Users can upgrade directly from 0.10.4 once the stable release is available.
-
 ### Access and updates
 
-- The GitHub edition is free. A one-time purchase on Microsoft Store supports development. The US list price is $1.99. Local pricing may vary. Both editions include all file tools without a subscription. Microsoft Store manages updates for its edition. The Store edition has separate settings and history.
+- The GitHub edition is free. A one-time purchase on Microsoft Store supports development. Both editions include all file tools without a subscription. Microsoft Store manages updates for its edition. The Store edition has separate settings and history.
 
 - All desktop and command-line tools work offline without an account, activation or time limit. The upgrade removes device checks, plan selection and renewal reminders. Local settings, history and recovery records stay in the Windows profile.
 - New installations of the standalone Windows edition check GitHub for signed updates at startup. Existing installations keep the saved channel and startup preference. The toolbar shows available updates. Downloading and installing each require confirmation.

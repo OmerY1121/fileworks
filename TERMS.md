@@ -8,7 +8,7 @@ By accepting these terms you receive a personal, non-transferable, non-exclusive
 
 Review targets and keep independent backups before copying, moving, overwriting or merging. Power loss, hardware failure or competing writes can cause data loss. Recovery may be incomplete. These warnings do not exclude mandatory consumer remedies or liability that cannot legally be limited.
 
-The US list price on Microsoft Store is $1.99. Local prices and taxes may vary. The price shown at checkout applies. No subscription, in-app payment or Fileonaut account is required. Do not send card details or private files to support.
+The price shown at checkout applies. No subscription, in-app payment or Fileonaut account is required. Do not send card details or private files to support.
 
 Third-party components retain their own licences. The dependency list includes build tools and platform-specific packages.
 
@@ -38,7 +38,7 @@ Koşulları kabul ettiğinizde, yetkili olduğunuz cihazlarda ve dosyalarda yaz�
 
 Kopyalama, taşıma, üzerine yazma veya birleştirme öncesinde hedefleri kontrol edin ve bağımsız yedek alın. Güç kesintisi, donanım arızası ve başka programların müdahalesi veri kaybına neden olabilir. Kurtarma her durumda mümkün olmayabilir. Bu uyarılar kanuni tüketici haklarını ve sınırlandırılamayan sorumlulukları ortadan kaldırmaz.
 
-Microsoft Store sürümünün ABD liste fiyatı 1,99 ABD dolarıdır. Yerel fiyat ve vergiler değişebilir. Satın alma sırasında mağazada gösterilen tutar geçerlidir. Abonelik, uygulama içi ödeme veya Fileonaut hesabı gerekmez. Destek için kart bilgisi veya özel dosya göndermeyin.
+Satın alma sırasında mağazada gösterilen tutar geçerlidir. Abonelik, uygulama içi ödeme veya Fileonaut hesabı gerekmez. Destek için kart bilgisi veya özel dosya göndermeyin.
 
 Üçüncü taraf bileşenlerinin kendi lisansları geçerlidir. Bağımlılık listesi derleme araçlarını ve platforma özgü paketleri de içerir.
 
