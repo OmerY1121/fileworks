@@ -6,7 +6,7 @@
 
 ![Fileonaut in dark mode](https://raw.githubusercontent.com/OmerY1121/fileworks/v1.0.0/images/windows-dark.png)
 
-[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (after approval) · [Download from GitHub (source ZIP)](https://github.com/OmerY1121/fileworks/archive/refs/heads/main.zip) · [Browse source code](https://github.com/OmerY1121/fileworks)
+[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (after approval) · [Download from GitHub (Windows x64, unsigned EXE)](https://github.com/OmerY1121/fileworks-releases/releases/download/v1.0.0/Fileonaut-setup.exe) · [Browse source code](https://github.com/OmerY1121/fileworks)
 
 - Pin tabs or drag them between panes. Drop files onto the Dock to review an action. Adjust magnification and speed in Settings.
 - Collect files from different folders in the basket. Compare conflicting files side by side before copying or moving them.
@@ -17,7 +17,7 @@
 
 ### Coming from FileWorks 0.10.4?
 
-This release contains source code. It does not install over FileWorks. Finish queued work and back up recovery data before switching versions. The Store edition keeps its own settings and history.
+Finish queued work and back up recovery data. Close FileWorks and run the GitHub installer under the same Windows account. The Store edition keeps its own settings and history.
 
 [Report a problem](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Privacy notice](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Previous Windows beta](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)
 
@@ -25,7 +25,7 @@ This release contains source code. It does not install over FileWorks. Finish qu
 
 ![Fileonaut açık tema](https://raw.githubusercontent.com/OmerY1121/fileworks/v1.0.0/images/windows-light.png)
 
-[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (onaydan sonra) · [GitHub’dan indir (kaynak ZIP)](https://github.com/OmerY1121/fileworks/archive/refs/heads/main.zip) · [Kaynak kodunu incele](https://github.com/OmerY1121/fileworks)
+[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (onaydan sonra) · [GitHub’dan indir (Windows x64, imzasız EXE)](https://github.com/OmerY1121/fileworks-releases/releases/download/v1.0.0/Fileonaut-setup.exe) · [Kaynak kodunu incele](https://github.com/OmerY1121/fileworks)
 
 - Sekmeleri sabitleyebilir veya diğer panele taşıyabilirsiniz. Dosyaları Dock’a bıraktığınızda işlem önizlemesi açılır. Büyütme oranı ve hızını Ayarlar’dan değiştirebilirsiniz.
 - Farklı klasörlerdeki dosyaları sepette toplayabilir, aynı adlı dosyaları kopyalamadan veya taşımadan önce yan yana karşılaştırabilirsiniz.
@@ -36,6 +36,6 @@ This release contains source code. It does not install over FileWorks. Finish qu
 
 ### FileWorks 0.10.4 kullanıyorsanız
 
-Bu sürüm kaynak kodu içerir. ZIP dosyası mevcut kurulumu güncellemez. Geçişten önce bekleyen işlemleri bitirin ve kurtarma kayıtlarınızı yedekleyin. Store sürümü ayarlarını ve geçmişini ayrı tutar.
+Bekleyen işlemleri bitirip kurtarma kayıtlarınızı yedekleyin. FileWorks’ü kapatın ve GitHub’dan indirdiğiniz kurulum dosyasını aynı Windows hesabında çalıştırın. Store sürümü ayarlarını ve geçmişini ayrı tutar.
 
 [Sorun bildir](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Gizlilik bildirimi](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Önceki Windows betası](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)

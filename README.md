@@ -2,7 +2,7 @@
 
 **Two folders, one window.** Keep your project on the left and your backup on the right. Compare folders, collect files in a basket and see how much space will remain before you copy.
 
-[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (after approval) · [Download from GitHub (source ZIP)](https://github.com/OmerY1121/fileworks/archive/refs/heads/main.zip) · [Browse source code](https://github.com/OmerY1121/fileworks) · [Release notes](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0) · [Türkçe](#türkçe)
+[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (after approval) · [Download from GitHub (Windows x64, unsigned EXE)](https://github.com/OmerY1121/fileworks-releases/releases/download/v1.0.0/Fileonaut-setup.exe) · [Browse source code](https://github.com/OmerY1121/fileworks) · [Release notes](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0) · [Türkçe](#türkçe)
 
 ![Two folders, one window.](images/windows-dark.png)
 
@@ -58,7 +58,7 @@ Proprietary software. All rights reserved.
 
 ### Coming from FileWorks 0.10.4?
 
-This release contains source code. It does not install over FileWorks. Finish queued work and back up recovery data before switching versions. The Store edition keeps its own settings and history.
+Finish queued work and back up recovery data. Close FileWorks and run the GitHub installer under the same Windows account. The Store edition keeps its own settings and history.
 
 [Report a problem](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Privacy notice](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Previous Windows beta](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)
 
@@ -66,7 +66,7 @@ This release contains source code. It does not install over FileWorks. Finish qu
 
 **İki klasör, tek pencere.** Solda projeniz, sağda yedeğiniz. İki klasörü karşılaştırın, farklı klasörlerden dosyaları sepette toplayın ve hedef diskte ne kadar yer kalacağını kopyalamadan önce görün.
 
-[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (onaydan sonra) · [GitHub’dan indir (kaynak ZIP)](https://github.com/OmerY1121/fileworks/archive/refs/heads/main.zip) · [Kaynak kodunu incele](https://github.com/OmerY1121/fileworks) · [Sürüm notları](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0)
+[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (onaydan sonra) · [GitHub’dan indir (Windows x64, imzasız EXE)](https://github.com/OmerY1121/fileworks-releases/releases/download/v1.0.0/Fileonaut-setup.exe) · [Kaynak kodunu incele](https://github.com/OmerY1121/fileworks) · [Sürüm notları](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0)
 
 ![İki klasör, tek pencere.](images/windows-dark.png)
 
@@ -118,6 +118,6 @@ Fileonaut’un tüm hakları saklıdır.
 
 ### FileWorks 0.10.4 kullanıyorsanız
 
-Bu sürüm kaynak kodu içerir. ZIP dosyası mevcut kurulumu güncellemez. Geçişten önce bekleyen işlemleri bitirin ve kurtarma kayıtlarınızı yedekleyin. Store sürümü ayarlarını ve geçmişini ayrı tutar.
+Bekleyen işlemleri bitirip kurtarma kayıtlarınızı yedekleyin. FileWorks’ü kapatın ve GitHub’dan indirdiğiniz kurulum dosyasını aynı Windows hesabında çalıştırın. Store sürümü ayarlarını ve geçmişini ayrı tutar.
 
 [Sorun bildir](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Gizlilik bildirimi](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Önceki Windows betası](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)
