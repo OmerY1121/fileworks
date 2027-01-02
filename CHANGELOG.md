@@ -2,13 +2,11 @@
 
 ## 1.0.0
 
-FileWorks is now Fileonaut. Version 1.0.0 combines the changes from the 0.10.5 and 0.11.0 development branches. Users can upgrade directly from 0.10.4 once the stable release is available.
-
 ### Access and updates
 
-- The GitHub edition is free. A one-time purchase on Microsoft Store supports development. The US list price is $1.99. Local pricing may vary. Both editions include all file tools without a subscription. Microsoft Store manages updates for its edition. The Store edition has separate settings and history.
+- Microsoft Store manages updates for its edition. The Store edition has separate settings and history.
 
-- All desktop and command-line tools work offline without an account, activation or time limit. The upgrade removes device checks, plan selection and renewal reminders. Local settings, history and recovery records stay in the Windows profile.
+- All desktop and command-line tools work offline without an account, activation or time limit. Local settings, history and recovery records stay in the Windows profile.
 - New installations of the standalone Windows edition check GitHub for signed updates at startup. Existing installations keep the saved channel and startup preference. The toolbar shows available updates. Downloading and installing each require confirmation.
 
 ### Files and navigation
@@ -46,10 +44,9 @@ Development. Windows validation and licensing safeguards.
 - Show the shared 60-day beta countdown in Turkish and English, independently of activation and offline access.
 - Sign the expected NSIS executable after Tauri's bundle marker substitution. Verify the actual extracted bytes and the detached signature.
 - Check the validation issuer and separation of keys before compiling a private installer.
-- Bind paid sandbox access to signed issue time. Show the offline deadline and renewal notice in Turkish and English. Keep Free and recovery available.
 - Reject malformed requests before writing D1 rate counters. Check restored databases offline.
 - Check the reviewed source identity and length before appending to paused transfers.
-- Native Windows validation and commercial approval remain pending.
+- Native Windows validation remains pending.
 
 ## 0.10.3
 
@@ -57,15 +54,14 @@ Development. Improve beta readiness, licensing, transfer safety and Explorer usa
 
 - Preserve multi-selection and keyboard modifiers, clear filters with Escape and use the drop target for archive extraction.
 - Pause during transfer prefix verification and stop recycling if the reviewed copy was replaced.
-- Recheck entitlements before delayed operations. Show shared beta deadlines and renewal reminders in Turkish and English.
+- Recheck entitlements before delayed operations. Show shared beta deadlines in Turkish and English.
 - Bind private candidates to signing configuration and separate Windows validation artifacts from public packages.
-- Add D1 sandbox orders, Paddle signature verification, first-month offers, delivery retries, upgrade reversals and refund review.
 
 ## 0.10.2
 
 Development. Improve archive browsing, split transfers and everyday Explorer controls.
 
-- Replace perpetual beta access with signed device grants for one shared 60-day campaign. Keep Free and licensed plans available in the same installation.
+- Replace perpetual beta access with signed device grants for one shared 60-day campaign.
 - Browse ZIP, 7Z and RAR folders, select individual entries, recover readable ZIP members and save a compression profile.
 - Split files into resumable FileWorks parts and verify the joined output.
 - Add a separate folder recycle action and a two-stage cross-drive folder move on Windows.
@@ -94,15 +90,14 @@ Development. Improve Explorer layout, ZIP shortcuts, Windows context menus, fold
 
 ## 0.10.0
 
-Development. Add offline license verification, activation and plan checks for desktop and CLI.
+Development. Add offline license verification, and activation checks for desktop and CLI.
 
 - Add English and Turkish desktop navigation, tools, feedback, accessibility labels, FileFlow approvals and installation language selection. Settings → Language takes effect throughout the workspace on next launch.
-- Prepare manual signed Windows beta distribution and the first 30 days of Early Supporter pricing in the sandbox. Public distribution and live sales remain closed.
-- Add Paddle Sandbox checkout, signed billing notifications, encrypted mail retries and upgrade/refund handling.
+- Prepare manual signed Windows beta distribution.
 - Add opt-in signed GitHub updates, channel selection, release notes, progress and retry. See [downloads and verification](docs/release.md).
 
-- Add paid licence refresh, email recovery, transfer limits, refund and abuse controls, and detached executable signatures.
-- Add plan and activation settings, Turkish and English evaluation agreements and separate privacy notices.
+- Add email recovery, transfer limits and detached executable signatures.
+- Add activation settings, Turkish and English evaluation agreements and separate privacy notices.
 
 - Reuse copy verification and duplicate scan buffers, bound small reads and preflight known free space for copies of at least 64 MiB.
 - Reduce redundant progress rendering, load history on demand in 50-row pages and filter unresolved records.

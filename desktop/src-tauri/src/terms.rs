@@ -4,7 +4,7 @@ use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
-const TERMS: &str = "1.0.0-b2845b5c720b";
+const TERMS: &str = "1.0.0-10981a33a038";
 
 #[tauri::command]
 pub async fn terms_record(

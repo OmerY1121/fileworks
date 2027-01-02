@@ -2,9 +2,7 @@
 
 **Two folders, one window.** Keep your project on the left and your backup on the right. Compare folders, collect files in a basket and see how much space will remain before you copy.
 
-**Free on GitHub** · [Download the 1.0.0 source ZIP](https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip) · [Release notes](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0) · [Türkçe](#türkçe)
-
-**Support development** · After Microsoft Store approval, you’ll be able to buy Fileonaut for a one-time **$1.99** in the US. The Store handles installation and updates. Both editions include the same file tools, with no subscription. Local prices may vary.
+[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (after approval) · [Download from GitHub (Windows x64, unsigned EXE)](https://github.com/OmerY1121/fileworks-releases/releases/download/v1.0.0/Fileonaut-setup.exe) · [Browse source code](https://github.com/OmerY1121/fileworks) · [Release notes](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0) · [Türkçe](#türkçe)
 
 ![Two folders, one window.](images/windows-dark.png)
 
@@ -35,7 +33,7 @@ Drag a file to **Copy** on the Dock. Check its destination and the estimated fre
 
 ### Coming from FileWorks 0.10.4?
 
-This release contains source code. It does not install over FileWorks. Finish queued work and back up recovery data before switching versions. The Store edition keeps its own settings and history.
+Finish queued work and back up recovery data. Close FileWorks and run the GitHub installer under the same Windows account. The Store edition keeps its own settings and history.
 
 [Report a problem](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Privacy notice](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Previous Windows beta](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)
 
@@ -43,9 +41,7 @@ This release contains source code. It does not install over FileWorks. Finish qu
 
 **İki klasör, tek pencere.** Solda projeniz, sağda yedeğiniz. İki klasörü karşılaştırın, farklı klasörlerden dosyaları sepette toplayın ve hedef diskte ne kadar yer kalacağını kopyalamadan önce görün.
 
-**GitHub’da ücretsiz** · [1.0.0 kaynak kodunu indir](https://github.com/OmerY1121/fileworks/releases/download/v1.0.0/Fileonaut-1.0.0-source.zip) · [Sürüm notları](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0)
-
-**Geliştirmeye destek** · Microsoft Store onayından sonra Fileonaut’u mağazadan tek seferlik **1,99 ABD dolarına** satın alabilirsiniz. Kurulumu ve güncellemeleri mağaza yönetir. İki sürümde de aynı dosya araçları bulunur. Abonelik yoktur. Yerel fiyatlar değişebilir.
+[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (onaydan sonra) · [GitHub’dan indir (Windows x64, imzasız EXE)](https://github.com/OmerY1121/fileworks-releases/releases/download/v1.0.0/Fileonaut-setup.exe) · [Kaynak kodunu incele](https://github.com/OmerY1121/fileworks) · [Sürüm notları](https://github.com/OmerY1121/fileworks/releases/tag/v1.0.0)
 
 ![İki klasör, tek pencere.](images/windows-dark.png)
 
@@ -76,6 +72,6 @@ Bir dosyayı Dock’taki **Kopyala** simgesine sürükleyin. Hedefi ve tahmini b
 
 ### FileWorks 0.10.4 kullanıyorsanız
 
-Bu sürüm kaynak kodu içerir. ZIP dosyası mevcut kurulumu güncellemez. Geçişten önce bekleyen işlemleri bitirin ve kurtarma kayıtlarınızı yedekleyin. Store sürümü ayarlarını ve geçmişini ayrı tutar.
+Bekleyen işlemleri bitirip kurtarma kayıtlarınızı yedekleyin. FileWorks’ü kapatın ve GitHub’dan indirdiğiniz kurulum dosyasını aynı Windows hesabında çalıştırın. Store sürümü ayarlarını ve geçmişini ayrı tutar.
 
 [Sorun bildir](https://github.com/OmerY1121/fileworks-releases/issues/new/choose) · [Gizlilik bildirimi](https://github.com/OmerY1121/fileworks/blob/main/PRIVACY.md) · [Önceki Windows betası](https://github.com/OmerY1121/fileworks-releases/releases/tag/v0.10.4)

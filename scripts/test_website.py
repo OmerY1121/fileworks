@@ -36,8 +36,7 @@ class WebsiteTests(unittest.TestCase):
         self.assertEqual((ROOT / 'assets/icon.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
 
     def test_internal_links_and_fragments(self):
-        version = (ROOT.parent / 'VERSION').read_text().strip()
-        archive = f'https://github.com/OmerY1121/fileworks/releases/download/v{version}/Fileonaut-{version}-source.zip'
+        archive = 'https://github.com/OmerY1121/fileworks/archive/refs/heads/main.zip'
         for name, doc in self.pages.items():
             expected = int(Path(name).name in ('index.html', 'download.html'))
             self.assertEqual(sum(a.get('href') == archive for a in doc.all('a')), expected)
@@ -45,7 +44,7 @@ class WebsiteTests(unittest.TestCase):
                 for field in ('href', 'src', 'srcset'):
                     if field not in attrs:
                         continue
-                    if field == 'href' and attrs[field] == archive:
+                    if field == 'href' and attrs[field] in (archive, 'https://apps.microsoft.com/detail/9PCJK9F7Q43Q', 'https://github.com/OmerY1121/fileworks', 'https://github.com/OmerY1121/fileworks-releases/releases/tag/v1.0.0'):
                         continue
                     u = urlsplit(attrs[field])
                     self.assertFalse(u.scheme or u.netloc or u.query)

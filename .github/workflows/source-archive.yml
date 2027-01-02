@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      SOURCE: 50b5902222f03ff10b21312d3e5a0f60bf19f605
+      SOURCE: 25e1a91383ba229b20da3058784c7f2045b89472
       RELEASE: '506554869'
     steps:
       - uses: actions/checkout@v5
@@ -35,9 +35,32 @@ jobs:
                   assert z.read('Fileonaut-1.0.0/' + f) == Path(f).read_bytes()
           PY
           sha256sum Fileonaut-1.0.0-source.zip | tee Fileonaut-1.0.0-source-SHA256.txt
-      - name: Attach source ZIP and checksum to the draft
+      - name: Verify the new files before replacing the two source assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE" | jq -e --arg sha "$SOURCE" '.draft and .tag_name == "v1.0.0" and .target_commitish == $sha and (.assets | length == 0)'
-          gh release upload v1.0.0 Fileonaut-1.0.0-source.zip Fileonaut-1.0.0-source-SHA256.txt --repo "$GITHUB_REPOSITORY"
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          zip=Fileonaut-1.0.0-source.zip
+          sum=Fileonaut-1.0.0-source-SHA256.txt
+          gh api "$api/$RELEASE" | jq -e '.tag_name=="v1.0.0" and (.immutable|not) and (.assets|length==2) and any(.assets[]; .id==984173253 and .digest=="sha256:ea8fe96bcaff5afa5f471d7894660307e04b3be9a3856794c623ac796324d4b3") and any(.assets[]; .id==984173254 and .digest=="sha256:047d1105b6c61df1e3c3777e3668b8660dc97325f1330beaec92e1bcfa51c196")'
+          sha256sum -c "$sum"
+          cp "$zip" "new-$zip"
+          cp "$sum" "new-$sum"
+          gh release upload v1.0.0 "new-$zip" "new-$sum" -R "$GITHUB_REPOSITORY"
+          asset_id() {
+            gh api "$api/$RELEASE" | jq -er --arg name "$1" --arg digest "sha256:$(sha256sum "$2" | cut -d' ' -f1)" '.assets[] | select(.state=="uploaded" and .name==$name and .digest==$digest) | .id'
+          }
+          nextzip=$(asset_id "new-$zip" "$zip")
+          nextsum=$(asset_id "new-$sum" "$sum")
+          rename_asset() {
+            gh api "$api/assets/$1" -X PATCH -f name="$2" --jq .name
+          }
+          rename_asset 984173253 "previous-$zip"
+          if ! rename_asset "$nextzip" "$zip"; then rename_asset 984173253 "$zip"; exit 1; fi
+          rename_asset 984173254 "previous-$sum"
+          if ! rename_asset "$nextsum" "$sum"; then rename_asset 984173254 "$sum"; exit 1; fi
+          test "$(asset_id "$zip" "$zip")" = "$nextzip"
+          test "$(asset_id "$sum" "$sum")" = "$nextsum"
+          gh api "$api/assets/984173253" -X DELETE
+          gh api "$api/assets/984173254" -X DELETE

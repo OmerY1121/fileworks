@@ -88,7 +88,7 @@ test("guide reopens from settings and supports buttons, arrows and Escape",async
     await guide.getByRole("button",{name:"Done"}).click();
     await expect(guide).not.toBeVisible();
 });
-test("settings expose local terms, dependencies and feedback without a purchase flow",async ({page})=>{
+test("settings expose local terms, dependencies and feedback",async ({page})=>{
     await open(page);
     await page.getByRole("button",{name:"Settings",exact:true}).click();
     await expect(page.locator("#support-controls output")).toContainText("fileworks-releases/issues");

@@ -18,8 +18,7 @@ for (const lang of ["tr","en"]) {
         }
         await expect(page.locator("#fw-cs-mode option:disabled")).toHaveCount(0);
         await expect(page.locator("#fw-cs-mode option[value=sync]")).toHaveCount(1);
-        await expect(page.locator("#settings-view")).toContainText(lang === "tr" ? "GitHub sürümü ücretsizdir" : "Free on GitHub");
-        await expect(page.locator("#settings-view")).toContainText(lang === "tr" ? "Microsoft Store’dan tek seferlik" : "one-time Microsoft Store purchase");
+        await expect(page.locator("#settings-view")).toContainText("1.0.0");
         await expect(page.locator("body")).not.toContainText(/FileFlow|Guardian|Delivery Guard|Compare Studio|Storage Studio|Archive Studio|File Passport|Recovery Vault|Kurtarma Kasası|Activate beta|Compare plans|Paketleri karşılaştır/i);
         expect(await page.evaluate(() => window.__fwWorkspaceMock.calls.map(c=>c.command)
             .filter(c => /licen[cs]e|activate|membership/.test(c)))).toEqual([]);
