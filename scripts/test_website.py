@@ -36,7 +36,7 @@ class WebsiteTests(unittest.TestCase):
         self.assertEqual((ROOT / 'assets/icon.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
 
     def test_internal_links_and_fragments(self):
-        archive = 'https://github.com/OmerY1121/fileworks/archive/0d789d1411b0956da09eed51788482ce520d7e79.zip'
+        archive = 'https://github.com/OmerY1121/fileworks/archive/refs/heads/main.zip'
         for name, doc in self.pages.items():
             expected = int(Path(name).name in ('index.html', 'download.html'))
             self.assertEqual(sum(a.get('href') == archive for a in doc.all('a')), expected)
@@ -44,7 +44,7 @@ class WebsiteTests(unittest.TestCase):
                 for field in ('href', 'src', 'srcset'):
                     if field not in attrs:
                         continue
-                    if field == 'href' and attrs[field] == archive:
+                    if field == 'href' and attrs[field] in (archive, 'https://apps.microsoft.com/detail/9PCJK9F7Q43Q', 'https://github.com/OmerY1121/fileworks'):
                         continue
                     u = urlsplit(attrs[field])
                     self.assertFalse(u.scheme or u.netloc or u.query)

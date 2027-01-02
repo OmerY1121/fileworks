@@ -6,9 +6,7 @@
 
 ![Fileonaut in dark mode](https://raw.githubusercontent.com/OmerY1121/fileworks/v1.0.0/images/windows-dark.png)
 
-The [source code](https://github.com/OmerY1121/fileworks/archive/0d789d1411b0956da09eed51788482ce520d7e79.zip) is available free on GitHub. Build the Windows desktop app with Rust and Tauri 2.
-
-**Support development** · After approval, Fileonaut will be available worldwide on the Microsoft Store for a one-time purchase of **$1.99**. Local prices may vary.
+[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (after approval) · [Download from GitHub (source ZIP)](https://github.com/OmerY1121/fileworks/archive/refs/heads/main.zip) · [Browse source code](https://github.com/OmerY1121/fileworks)
 
 - Pin tabs or drag them between panes. Drop files onto the Dock to review an action. Adjust magnification and speed in Settings.
 - Collect files from different folders in the basket. Compare conflicting files side by side before copying or moving them.
@@ -27,9 +25,7 @@ This release contains source code. It does not install over FileWorks. Finish qu
 
 ![Fileonaut açık tema](https://raw.githubusercontent.com/OmerY1121/fileworks/v1.0.0/images/windows-light.png)
 
-[Kaynak kodunu](https://github.com/OmerY1121/fileworks/archive/0d789d1411b0956da09eed51788482ce520d7e79.zip) GitHub’dan ücretsiz indirip Windows uygulamasını Rust ve Tauri 2 ile derleyebilirsiniz.
-
-**Geliştirmeye destek** · Onaydan sonra Fileonaut’u dünya genelinde Microsoft Store’dan tek seferlik **1,99 USD** karşılığında satın alabileceksiniz. Yerel fiyatlar değişebilir.
+[Microsoft Store](https://apps.microsoft.com/detail/9PCJK9F7Q43Q) (onaydan sonra) · [GitHub’dan indir (kaynak ZIP)](https://github.com/OmerY1121/fileworks/archive/refs/heads/main.zip) · [Kaynak kodunu incele](https://github.com/OmerY1121/fileworks)
 
 - Sekmeleri sabitleyebilir veya diğer panele taşıyabilirsiniz. Dosyaları Dock’a bıraktığınızda işlem önizlemesi açılır. Büyütme oranı ve hızını Ayarlar’dan değiştirebilirsiniz.
 - Farklı klasörlerdeki dosyaları sepette toplayabilir, aynı adlı dosyaları kopyalamadan veya taşımadan önce yan yana karşılaştırabilirsiniz.

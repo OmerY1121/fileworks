@@ -6,7 +6,7 @@ Your files are processed on your computer. File names, paths and contents are ne
 
 What stays on your computer? Preferences, history that may include paths, recovery journals and the acceptance record (version, language and time) may remain until deleted or replaced. Uninstalling may leave records behind. Keep recovery journals for pending operations.
 
-Microsoft Store handles purchases and Store updates. Fileonaut does not receive your payment details. The Store edition does not check GitHub for updates. What does GitHub see? GitHub may process your IP address and connection details during downloads, update checks and issue reporting. GitHub Issues are public. Remove personal details and paths before posting.
+Microsoft Store manages updates for the Store edition. The Store edition does not check GitHub for updates. What does GitHub see? GitHub may process your IP address and connection details during downloads, update checks and issue reporting. GitHub Issues are public. Remove personal details and paths before posting.
 
 For support, start with a written description. Do not send files, screenshots or passwords. Your address and message are processed through Gmail to respond to your request.
 
@@ -24,7 +24,7 @@ Dosyalarınız bilgisayarınızda işlenir. Dosya adları, yolları ve içerikle
 
 Bilgisayarınızda ne kalır? Tercihler, dosya yollarını içerebilen işlem geçmişi, kurtarma günlükleri ve kabul kaydı (metin sürümü, dil ve zaman) silinene veya yenilenene kadar saklanabilir. Uygulamayı kaldırınca bu kayıtlar kalabilir. Bekleyen işlemlerin kurtarma günlüklerini silmeyin.
 
-Microsoft Store, satın alma ve mağaza güncellemelerini yönetir. Fileonaut ödeme bilgilerinizi almaz. Store sürümü GitHub’da güncelleme aramaz. GitHub ne görür? İndirme, güncelleme kontrolü ve sorun bildirimi sırasında GitHub IP adresinizi ve bağlantı bilgilerinizi işleyebilir. GitHub Issues herkese açıktır. Bildirimlerden kişisel bilgileri ve dosya yollarını çıkarın.
+Mağaza sürümünün güncellemelerini Microsoft Store yönetir. Store sürümü GitHub’da güncelleme aramaz. GitHub ne görür? İndirme, güncelleme kontrolü ve sorun bildirimi sırasında GitHub IP adresinizi ve bağlantı bilgilerinizi işleyebilir. GitHub Issues herkese açıktır. Bildirimlerden kişisel bilgileri ve dosya yollarını çıkarın.
 
 Destek için önce sorunu yazıyla anlatın. Dosya, ekran görüntüsü veya parola göndermeyin. Adresiniz ve mesajınız size yanıt vermek için Gmail üzerinden işlenir.
 

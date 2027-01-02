@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const dialog = byId("terms");
     const native = Boolean(window.__TAURI_INTERNALS__);
     const call = (action, input = "") => window.__TAURI__.core.invoke("terms_record", { action, input });
-    let info = { version: "1.0.0-a721e5febbd6" };
+    let info = { version: "1.0.0-10981a33a038" };
     let lang = globalThis.fileonautLocale;
     if (lang !== "tr") lang = "en";
     const t = (tr, en) => lang === "tr" ? tr : en;

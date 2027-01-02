@@ -489,7 +489,6 @@ globalThis.fileonautTurkish = Object.freeze({
     "Do not include private paths, hashes or personal information when sharing.": "Paylaşırken özel yolları, özetleri veya kişisel bilgileri eklemeyin.",
     "About Fileonaut": "Fileonaut hakkında",
     "Version 1.0.0": "Sürüm 1.0.0",
-    "Free on GitHub. A one-time Microsoft Store purchase supports development. Both editions include all file tools. No subscription.": "GitHub sürümü ücretsizdir. Microsoft Store’dan tek seferlik satın alarak geliştirmeye destek olabilirsiniz. İki sürümde de tüm dosya araçları bulunur. Abonelik yoktur.",
     "Fileonaut Core": "Fileonaut Çekirdeği",
     "File operation": "Dosya işlemi",
     "Source": "Kaynak",

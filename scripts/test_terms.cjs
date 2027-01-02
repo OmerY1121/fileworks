@@ -9,11 +9,9 @@ for (const [locale, closure] of [["tr", "talebiniz kapandıktan 90 gün sonra"],
     ["en", "90 days after your request is closed"]]) {
     const privacy = published[locale][1][1];
     const terms = published[locale][0][1].join(" ");
-    assert.ok(terms.includes(locale === "tr" ? "GitHub sürümü ücretsizdir" : "free on GitHub"));
-    assert.doesNotMatch(terms, /\d+[.,]\d{2}\b/);
-    assert.ok(terms.includes(locale === "tr" ? "mağazada gösterilen tutar" : "price shown at checkout"));
-    assert.ok(terms.includes(locale === "tr" ? "tek seferlik" : "one-time"));
-    assert.ok(terms.includes("Microsoft Store") && terms.includes("OmerY1121"));
+    assert.ok(terms.includes("OmerY1121"));
+    assert.ok(terms.includes(locale === "tr" ? "Fileonaut hesabı gerekmez" : "No Fileonaut account is required"));
+    assert.ok(privacy.some(line => line.includes("Microsoft Store") && line.includes("GitHub")));
     assert.ok(privacy[0].includes("OmerY1121"));
     const local = locale === "tr" ? "bilgisayarınızda işlenir" : "processed on your computer";
     const noUpload = locale === "tr" ? "Fileonaut tarafından yüklenmez" : "never uploaded by Fileonaut";
